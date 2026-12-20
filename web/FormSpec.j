@@ -140,6 +140,8 @@ function AZFormTabs()
         ["num", "Periode (µm)", "cornea.folds.periodUm"],
         ["num", "Faltenrichtung (°)", "cornea.folds.axisDeg"],
         ["num", "Bereich Radius (mm)", "cornea.folds.radiusMm"],
+        ["num", "Zentrum x (mm, 0 = optische Achse)", "cornea.folds.x"],
+        ["num", "Zentrum y (mm, 0 = optische Achse)", "cornea.folds.y"],
         ["sec", "Stromatrübung / Haze / Ödem"],
         ["chk", "aktiv", "cornea.haze.enable"],
         ["num", "OPD-RMS (µm)", "cornea.haze.rmsUm"],
@@ -177,6 +179,8 @@ function AZFormTabs()
         ["num", "Faltenperiode (µm)", "keratoplasty.dmek.folds.periodUm"],
         ["num", "Faltenrichtung (°)", "keratoplasty.dmek.folds.axisDeg"],
         ["num", "Faltenbereich Radius (mm)", "keratoplasty.dmek.folds.radiusMm"],
+        ["num", "Faltenzentrum x (mm)", "keratoplasty.dmek.folds.x"],
+        ["num", "Faltenzentrum y (mm)", "keratoplasty.dmek.folds.y"],
         ["note", "Guttae werden im Transplantatbereich automatisch entfernt."]
     ]]);
 
