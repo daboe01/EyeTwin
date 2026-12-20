@@ -24,6 +24,8 @@
 \usepackage{enumitem}
 \usepackage{listings}
 \usepackage[most]{tcolorbox}
+\usepackage{graphicx}
+\graphicspath{{abbildungen/}}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric}
 \usepackage{csquotes}
@@ -186,6 +188,12 @@ nutzt alle Prozessorkerne.
 
 \section{Aufbau}
 
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{uebersicht}
+  \caption{Gesamtansicht: Kopfleiste, Parameter links (Reiter \ui{Auge}), Ergebnis rechts (Netzhautbild des Standardauges, Landolt-Tafel, 4\,mm Pupille, polychromatisch).}\label{abb:uebersicht}
+\end{figure}
+
 \begin{description}[style=nextline,leftmargin=0pt]
   \item[Kopfleiste]
     \ui{Simulieren} (auch Eingabetaste) startet die Rechnung, \ui{Defokuskurve} berechnet die
@@ -236,6 +244,17 @@ nutzt alle Prozessorkerne.
 
 Alle Standardwerte gelten für das emmetrope phake Standardauge (Navarro-Modell mit geschichteter Hornhaut).
 In Klammern steht jeweils der Konfigurationsschlüssel (Kapitel~\ref{kap:api}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.40\textwidth}\centering
+    \includegraphics[width=\linewidth]{parameter_hornhaut}\\[0.5ex]\small Reiter \ui{Hornhaut}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.40\textwidth}\centering
+    \includegraphics[width=\linewidth]{parameter_linse}\\[0.5ex]\small Reiter \ui{Linse/IOL}
+  \end{minipage}
+  \caption{Beispiele der Parameterformulare. Zahlen dürfen mit Komma oder Punkt eingegeben werden.}\label{abb:parameter}
+\end{figure}
 
 \section{Reiter \enquote{Auge}}
 
@@ -517,6 +536,18 @@ unten rechts ist \SI{100}{\micro m} (bei kleinen Bildern \SI{50}{\micro m}) lang
 vergrößern. Der Reiter \ui{Vorlage} zeigt das unveränderte Eingabebild in derselben Abtastung.
 
 \section{PSF/Wellenfront}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{psf_bifokal}
+  \caption{PSF und Wellenfront einer diffraktiv bifokalen IOL bei 6\,mm Pupille: Das scharfe Fernbild ist von den Ringen des defokussierten Nahbildes umgeben (Halos). Die Wellenfront zeigt nur die glatte Basiswellenfront; das diffraktive Profil wirkt in der PSF.}\label{abb:psfbifokal}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{kk_psf}
+  \caption{Keratokonus (5\,mm Pupille): stark asymmetrische PSF mit Koma-Schweif nach unten; die Wellenfront zeigt Defokus und Koma.}\label{abb:kkpsf}
+\end{figure}
 \begin{itemize}[leftmargin=*]
   \item \textbf{PSF:} polychromatische Punktbildfunktion, logarithmisch über 4 Dekaden, Ausschnitt $\pm 12\arcmin$,
         weißer Strich = 5\arcmin. Halos multifokaler Linsen, Koma beim Keratokonus oder Streulicht sind hier direkt sichtbar.
@@ -525,12 +556,24 @@ vergrößern. Der Reiter \ui{Vorlage} zeigt das unveränderte Eingabebild in der
 \end{itemize}
 
 \section{MTF/Zernike}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\textwidth]{mtf_bifokal}
+  \caption{MTF (oben) und Zernike-Koeffizienten (unten), hier für die bifokale IOL bei 6\,mm Pupille. Die gestrichelte orange Kurve ist die Erkennungsschwelle; ihr erster Schnittpunkt mit der MTF bestimmt den geschätzten Visus.}\label{abb:mtf}
+\end{figure}
 Die MTF-Grafik zeigt die radial gemittelte, horizontale und vertikale Modulationsübertragung (polychromatisch),
 die beugungsbegrenzte MTF bei gleicher Pupille sowie die Erkennungsschwelle der Visusschätzung
 (Abschnitt~\ref{sec:visus}). Der Schnittpunkt mit der Schwelle bestimmt den geschätzten Visus.
 Die Zernike-Grafik zeigt die Koeffizienten der Basiswellenfront nach OSA/ANSI ab Ordnung 2.
 
 \section{Defokuskurve}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{defokus_trifokal}
+  \caption{Defokuskurve einer trifokalen IOL (Add 3,5\,dpt, 3,5\,mm Pupille): drei Gipfel für Ferne, Intermediär und Nähe (oben geschätzter Visus, unten Bildqualitätsindex).}\label{abb:defokus}
+\end{figure}
 Für Vergenzen von \ui{von} bis \ui{bis} (Brillenebene, negative Werte = Nähe) werden geschätzter Visus (logMAR)
 und ein Bildqualitätsindex (MTF gewichtet mit der Kontrastempfindlichkeit, relativ zum beugungsbegrenzten Auge)
 berechnet. Die Vergenz wird als zusätzlicher Defokus in der Eintrittspupille aufgeprägt, wie bei einer
@@ -549,11 +592,23 @@ EDOF (SA) & verbreiterter Gipfel zur Nähe hin\\
 \end{center}
 
 \section{Schnittbild}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{schnitt_pkp}
+  \caption{Schnittbild nach perforierender Keratoplastik: Meridionalschnitt mit Strahlengang (oben) und vergrößerte Hornhautschichten (unten).}\label{abb:schnitt}
+\end{figure}
 Vertikaler Meridionalschnitt mit Hornhaut, Iris, Linse/IOL, Brille, Kontaktlinse und Netzhaut sowie
 sieben Strahlen (\SI{555}{nm}) durch die Pupille. Darunter die Hornhautschichten im Zentrum ($\pm\SI{1.5}{mm}$)
 mit stark überhöhter Tiefe – hier sieht man z.\,B.\ Epitheldicke, Keratokonus-Profil oder DSAEK-Lentikel.
 
 \section{Kennzahlen}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{kennzahlen}
+  \caption{Reiter \ui{Kennzahlen}: Tabelle der Kennzahlen, darunter Modellbeschreibung und Zernike-Koeffizienten.}\label{abb:kennzahlen}
+\end{figure}
 
 \begin{longtable}{L{5.0cm}L{9.6cm}}
 \toprule
@@ -607,6 +662,13 @@ Punkte & einzelne gaußförmige Erhebungen (Guttae, Bullae, Mikrozysten) mit Dur
 \bottomrule
 \end{longtable}
 
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{editor}
+  \caption{Hornhaut-Editor: sieben Descemetfalten (rot, Rückfläche/Höhe), Guttae (gelbe Punkte) und eine Stromanarbe (weiß, Streuung), alle Karten überlagert angezeigt. Rechts Werkzeug, Hintergrundfoto, Dateien und Simulation.}\label{abb:editor}
+\end{figure}
+
 \section{Werkzeuge}
 \begin{longtable}{L{3.6cm}L{11.0cm}}
 \toprule
@@ -653,6 +715,17 @@ Tränenfilm-Aufriss (Fleck) & Oberfläche, Dicke $-2$\,µm\\
 \end{longtable}
 
 \section{Hintergrundfoto und Kalibrierung}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}\centering
+    \includegraphics[width=\linewidth]{editor_limbuspunkte}\\[0.5ex]\small Limbuspunkte setzen (orange Punkte)
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}\centering
+    \includegraphics[width=\linewidth]{editor_foto}\\[0.5ex]\small nach der Kalibrierung: Limbuskreis (orange), Pupille (grün) und eingezeichnete Falten
+  \end{minipage}
+  \caption{Fotokalibrierung im Editor mit einem synthetischen Frontalbild. Nach dem Klick auf vier Limbuspunkte und Eingabe von 11,8\,mm WTW liegt das Millimeterraster des Modells korrekt über dem Foto.}\label{abb:kalibrierung}
+\end{figure}
 Damit Befunde an der richtigen Stelle und in richtiger Größe liegen, kann ein Foto des Auges unterlegt werden
 (Spaltlampe, Retroillumination, Topograph, IOLMaster-Frontalbild):
 \begin{enumerate}[leftmargin=*]
@@ -668,6 +741,17 @@ oder perspektivische Verzerrung; frontale Aufnahmen sind daher am besten geeigne
 eines Befundes – Höhe, Dicke oder Trübungsgrad werden weiterhin am Werkzeug eingestellt.
 
 \section{Dateien und Simulation}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}\centering
+    \includegraphics[width=\linewidth]{editor_ergebnis}\\[0.5ex]\small Netzhautbild
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}\centering
+    \includegraphics[width=\linewidth]{editor_psf}\\[0.5ex]\small PSF/Wellenfront
+  \end{minipage}
+  \caption{Ergebnis der in Abbildung~\ref{abb:editor} gezeichneten Befunde: Die Falten erzeugen Streulichtstreifen senkrecht zur Faltenrichtung, die Guttae einen breiten Schleier.}\label{abb:editorergebnis}
+\end{figure}
 \begin{itemize}[leftmargin=*]
   \item \ui{Projekt speichern}/\ui{Projekt laden}: alle Striche (und das kalibrierte Foto) als JSON-Datei.
         Die Gesamtkonfiguration (\ui{Speichern} in der Kopfleiste) enthält das Projekt ebenfalls.
@@ -726,6 +810,13 @@ extrahierte Text und die zugeschnittenen Bilder (lokal).
         automatisch simuliert.
 \end{enumerate}
 
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{iolmaster_analyse}
+  \caption{IOLMaster-Import mit dem \emph{synthetischen} Testausdruck: oben die zugeordneten und zugeschnittenen Bilder, darunter die Auswertung (OCT: Hornhaut blau, Linsengrenzen grün, Kernbereich orange; Frontalbild: Pupille orange, Limbus blau), unten die gelesene Biometrie.}\label{abb:iolmaster}
+\end{figure}
+
 Zuordnung, Zuschnitt, Häkchen und Kalibrierwerte werden im Browser gespeichert – bei gleichbleibendem
 Layout genügt die Einrichtung einmal.
 
@@ -758,6 +849,28 @@ Visus) kalibriert werden.
 
 % =====================================================================================
 \chapter{Klinische Beispielfälle}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}\centering
+    \includegraphics[width=\linewidth]{kk_unkorrigiert}\\[0.5ex]\small Keratokonus, unkorrigiert
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}\centering
+    \includegraphics[width=\linewidth]{kk_rgp}\\[0.5ex]\small mit formstabiler Kontaktlinse
+  \end{minipage}
+  \caption{Beispielfälle 5 und 7 (5\,mm Pupille): Die Tränenlinse unter der formstabilen Kontaktlinse gleicht den größten Teil der irregulären Aberrationen aus.}\label{abb:kk}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}\centering
+    \includegraphics[width=\linewidth]{katarakt}\\[0.5ex]\small Kernkatarakt (RGB)
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}\centering
+    \includegraphics[width=\linewidth]{pkp}\\[0.5ex]\small PKP mit hohem Astigmatismus
+  \end{minipage}
+  \caption{Beispielfälle 15 und 14: Schleier und Gelbstich bei Kernkatarakt; richtungsabhängige Verschmierung durch schrägen Astigmatismus nach PKP.}\label{abb:katpkp}
+\end{figure}
 
 \begin{longtable}{r L{6.4cm} L{7.4cm}}
 \caption{Beispielfälle im Reiter \ui{Auge} $\rightarrow$ \ui{Vorlage}}\label{tab:presets}\\
