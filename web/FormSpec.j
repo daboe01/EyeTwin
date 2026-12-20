@@ -293,7 +293,9 @@ function AZFormTabs()
         ["num", "Scheitelabstand / Vault (µm)", "contact.clearanceUm"],
         ["num", "Mittendicke (µm)", "contact.thickUm"],
         ["num", "Brechungsindex n", "contact.n"],
-        ["num", "Durchmesser (mm)", "contact.diamMm"]
+        ["num", "Durchmesser (mm)", "contact.diamMm"],
+        ["btn", "Überrefraktion in die Kontaktlinse übernehmen", "adoptRefractionCL:"],
+        ["note", "Formstabile Linsen erhalten das sphärische Äquivalent (die Tränenlinse gleicht den Hornhautastigmatismus aus), weiche Linsen Sphäre und Zylinder; Umrechnung von der Brillen- auf die Hornhautebene."]
     ]]);
 
     tabs.push(["Bild", [

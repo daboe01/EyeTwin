@@ -89,4 +89,3 @@ func TestDiseaseStages(t *testing.T) {
 		})
 	}
 }
-

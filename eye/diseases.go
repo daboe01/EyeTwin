@@ -244,7 +244,7 @@ var ebmdTable = []struct {
 //	Maps: unregelmäßige Epitheloberfläche (Höhen-RMS, Korrelationslänge 300 µm) und leichte Trübung,
 //	Dots: intraepitheliale Mikrozysten (Flüssigkeit, n ≈ 1,336 im Epithel n ≈ 1,40),
 //	Fingerprints: gekrümmte, parallele Leisten der Oberfläche (Periode ≈ 100–120 µm).
-func addEBMD(m *Model, cc CorneaCfg, sTear, sEpi *optics.Surface) {
+func addEBMD(m *Model, cc CorneaCfg, sTear, sEpi *optics.Surface, dnS float64) {
 	e := cc.EBMD
 	if !e.Enable {
 		return
@@ -278,7 +278,6 @@ func addEBMD(m *Model, cc CorneaCfg, sTear, sEpi *optics.Surface) {
 		return w
 	}
 	um := 1e-3
-	dnS := cc.NTear - 1
 	// Maps
 	st := e.State * 7919
 	mapF := cachedField(fmt.Sprintf("ebmdM%d_%d", e.Seed, e.State), 12, 0.3, e.Seed+502+st)

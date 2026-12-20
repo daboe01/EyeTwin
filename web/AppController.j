@@ -782,6 +782,41 @@ var AZLabelFont = nil;
     }, function(e) { [me setBusy:NO]; [me setStatus:@"Fehler: " + e]; });
 }
 
+- (void)adoptRefractionCL:(id)sender
+{
+    if (!lastResult || !lastResult.refraction)
+    {
+        [self setStatus:@"Bitte zuerst simulieren."];
+        return;
+    }
+    [self _pushFormsIntoConfig];
+    var r = lastResult.refraction, k = config.contact, d = 0.012;
+    if (!k.enable)
+    {
+        [self setStatus:@"Zuerst „Kontaktlinse tragen“ aktivieren und simulieren (Überrefraktion über der Linse)."];
+        return;
+    }
+    var toC = function(F) { return F / (1 - d * F); };
+    var s1 = toC(r.sphSpec), s2 = toC(r.sphSpec + r.cylSpec);
+    if (k.type === "soft")
+    {
+        // Powervektor-Addition zur vorhandenen Linse
+        var a1 = (k.axis || 0) * Math.PI / 90, a2 = r.axis * Math.PI / 90, c2 = s2 - s1;
+        var M = k.sph + k.cyl / 2 + s1 + c2 / 2;
+        var j0 = -k.cyl / 2 * Math.cos(a1) - c2 / 2 * Math.cos(a2), j45 = -k.cyl / 2 * Math.sin(a1) - c2 / 2 * Math.sin(a2);
+        var cyl = -2 * Math.sqrt(j0 * j0 + j45 * j45), ax = Math.atan2(j45, j0) * 90 / Math.PI;
+        if (ax <= 0) ax += 180;
+        k.sph = Math.round((M - cyl / 2) * 4) / 4;
+        k.cyl = Math.round(cyl * 4) / 4;
+        k.axis = Math.round(ax);
+    }
+    else
+        k.sph = Math.round((k.sph + (s1 + s2) / 2) * 4) / 4;
+    [self _pullConfigIntoForms];
+    [self setStatus:@"Kontaktlinse: " + AZFmt(k.sph, 2) + (k.type === "soft" ? " / " + AZFmt(k.cyl, 2) + " × " + k.axis + "°" : "") + " dpt – simuliere …"];
+    [self simulate:nil];
+}
+
 - (void)adoptRefraction:(id)sender
 {
     if (!lastResult || !lastResult.refraction)

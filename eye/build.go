@@ -48,6 +48,13 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 	}
 	cc := c.Cornea
 	um := 1e-3
+	// Formstabile KL/Sklerallinse: vor dem Tränenfilm liegt die Tränenlinse (gleiche Brechzahl), nicht Luft.
+	// Dünne Phasenstörungen der Oberfläche (Δn Luft/Tränenfilm) werden dann ausgeglichen.
+	tearLens := c.Contact.Enable && !o.BareEye && (c.Contact.Type == "rgp" || c.Contact.Type == "scleral")
+	dnAirTear := cc.NTear - 1
+	if tearLens {
+		dnAirTear = 0
+	}
 
 	// --- Medien ---
 	tear := optics.Cauchy{Name: "Tränenfilm", Nd: cc.NTear, Vd: 55}
@@ -300,6 +307,9 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 			if math.Hypot(x, y) > tb.RadiusMm {
 				return 0
 			}
+			if tearLens {
+				return 0
+			}
 			nt := tear.N(lam)
 			return (nt - 1) * amp * scr.EvalBilinear(x, y)
 		})
@@ -340,7 +350,7 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		m.note("Cornea guttata: %d Guttae (Dichte %.0f/mm², Ø %.0f µm, Höhe %.0f µm)%s", b.Count(), gt.Density, gt.DiamUm, gt.HeightUm,
 			map[bool]string{true: fmt.Sprintf(", im Transplantat (Ø %.1f mm) entfernt", 2*clear), false: ""}[clear > 0])
 	}
-	addEBMD(m, cc, sTear, sEpi)
+	addEBMD(m, cc, sTear, sEpi, dnAirTear)
 	for _, rz := range cc.roughZones {
 		rz := rz
 		f := cachedField(fmt.Sprintf("rough%d", rz.Seed), 12, rz.CorrUm*um, rz.Seed)
@@ -352,7 +362,7 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		if a2 > 0 {
 			f2 = cachedField(fmt.Sprintf("rough2_%d", rz.Seed), 12, rz.Corr2Um*um, rz.Seed+2)
 		}
-		dn := cc.NTear - 1
+		dn := dnAirTear
 		sTear.Phase = append(sTear.Phase, func(x, y, lam float64) float64 {
 			w := 1 - smooth(rz.RadiusMm-0.3, rz.RadiusMm+0.3, math.Hypot(x, y))
 			if w <= 0 {
@@ -370,7 +380,7 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		} else {
 			b = cachedBumps(bl.G)
 		}
-		target, dn := sTear, cc.NTear-1
+		target, dn := sTear, dnAirTear
 		switch bl.At {
 		case "epi":
 			target, dn = sEpi, cc.NEpi-cc.NTear
@@ -398,8 +408,8 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		}
 		behindStroma = append(behindStroma, sStromaPost, sDMPost, sEndo)
 		ls := map[string]layerSurfaces{
-			"surface": {front: []*optics.Surface{sTear, sEpi, sStroma}, phaseAt: sTear, dnFront: cc.NTear - 1,
-				behind: []*optics.Surface{sTear}, shift: -1, dnThick: cc.NTear - 1},
+			"surface": {front: []*optics.Surface{sTear, sEpi, sStroma}, phaseAt: sTear, dnFront: dnAirTear,
+				behind: []*optics.Surface{sTear}, shift: -1, dnThick: dnAirTear},
 			"epi": {front: []*optics.Surface{sEpi, sStroma}, phaseAt: sEpi, dnFront: cc.NEpi - cc.NTear,
 				behind: []*optics.Surface{sTear, sEpi}, shift: -1, dnThick: cc.NEpi - 1},
 			"stroma": {front: []*optics.Surface{sStroma}, phaseAt: sStroma, dnFront: cc.NStroma - cc.NEpi,
