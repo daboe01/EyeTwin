@@ -281,7 +281,9 @@ func addEBMD(m *Model, cc CorneaCfg, sTear, sEpi *optics.Surface, dnS float64) {
 	// Maps
 	st := e.State * 7919
 	mapF := cachedField(fmt.Sprintf("ebmdM%d_%d", e.Seed, e.State), 12, 0.3, e.Seed+502+st)
-	broadF := cachedField(fmt.Sprintf("ebmdB%d_%d", e.Seed, e.State), 12, 1.0, e.Seed+504+st)
+	// mm-Unebenheit (Epithelverdickung über den Arealen, Korrelation 2 mm): über kleiner Pupille v. a.
+	// Sphäre/Zylinder (schwankende Refraktion), mit größerer Pupille zunehmend irreguläre HOA
+	broadF := cachedField(fmt.Sprintf("ebmdB2_%d_%d", e.Seed, e.State), 12, 2.0, e.Seed+504+st)
 	haze := cachedField(fmt.Sprintf("ebmdH%d", e.Seed), 12, 0.015, e.Seed+503)
 	aMap := t.mapRMS * um
 	aHaze := OPDForScatter(0.05 * float64(g))
@@ -293,6 +295,11 @@ func addEBMD(m *Model, cc CorneaCfg, sTear, sEpi *optics.Surface, dnS float64) {
 		fps = append(fps, fp{p.x + 2.5*p.r*math.Cos(a), p.y + 2.5*p.r*math.Sin(a)})
 	}
 	aFP := t.fpAmp * um
+	// Fingerprint-Leisten (Periode ~0,1 mm) werden vom Tränenfilm an der Luftgrenze in Bruchteilen
+	// einer Sekunde eingeebnet (τ ≈ 3μL⁴/(σh³) ≈ 0,01 s); optisch wirken sie nur an der Grenze
+	// Epithel/Tränenfilm (Δn ≈ 0,04) – auch unter einer formstabilen Kontaktlinse.
+	dnFP := cc.NEpi - 1.336
+	fpJit := cachedField(fmt.Sprintf("ebmdJ%d", e.Seed), 12, 0.25, e.Seed+505)
 	pd := t.fpPd * um
 	sTear.Phase = append(sTear.Phase, func(x, y, lam float64) float64 {
 		w := mask(x, y)
@@ -306,22 +313,46 @@ func addEBMD(m *Model, cc CorneaCfg, sTear, sEpi *optics.Surface, dnS float64) {
 				best, bd = i, d
 			}
 		}
-		rr := math.Hypot(x-fps[best].cx, y-fps[best].cy)
-		h := aFP * math.Cos(2*math.Pi*rr/pd)
-		return w * (dnS*h + aHaze*haze.EvalBilinear(x, y))
+		// schmale Leisten (≈ 15 µm) mit unregelmäßigem Abstand statt eines Sinusgitters:
+		// kein kohärentes Beugungsgitter (Geisterbilder), sondern ein schwacher Streuschleier
+		rr := math.Hypot(x-fps[best].cx, y-fps[best].cy) + 0.8*pd*fpJit.EvalBilinear(x, y)
+		u := (rr/pd - math.Round(rr/pd)) * pd
+		h := aFP * math.Exp(-sq(u/(7.5*um)))
+		return w * (dnFP*h + aHaze*haze.EvalBilinear(x, y))
 	})
 	// Maps: unregelmäßige Epitheloberfläche als echte Flächenform (geraytract) → unregelmäßiger
 	// Astigmatismus und schwankende Refraktion; Tränenfilm und Epitheloberfläche folgen gemeinsam.
+	// Der Tränenfilm (einige µm) ebnet kurzwellige Unebenheiten ein: Kapillarnivellierung mit
+	// τ ≈ 3μL⁴/(σh³) ≈ 1 s für L ≈ 0,15 mm, aber > 1 min für L ≈ 0,5 mm. Die feine Komponente
+	// (Korrelation 0,3 mm) bleibt daher überwiegend an der Epithelgrenze (Δn Epithel/Tränenfilm ≈ 0,04,
+	// optisch schwach), an der Luftgrenze nur zu einem Viertel; die mm-Unebenheit folgt voll.
 	aBroad := 2 * aMap
-	surf := func(x, y float64) float64 {
-		w := mask(x, y)
+	const tearPass = 0.25
+	// Höhenänderung läuft über ~1 mm aus (Epithel glättet), nicht an der scharfen Arealgrenze
+	soft := func(x, y float64) float64 {
+		w := 0.0
+		for _, p := range ps {
+			d := math.Hypot(x-p.x, y-p.y) / p.r
+			w = math.Max(w, 1-smooth(0.3, 0.3+1.0/p.r+0.4, d))
+		}
+		return w
+	}
+	surfEpi := func(x, y float64) float64 {
+		w := soft(x, y)
 		if w <= 0 {
 			return 0
 		}
 		return -w * (aMap*mapF.EvalBilinear(x, y) + aBroad*broadF.EvalBilinear(x, y))
 	}
-	addExtra(sTear, surf)
-	addExtra(sEpi, surf)
+	surfTear := func(x, y float64) float64 {
+		w := soft(x, y)
+		if w <= 0 {
+			return 0
+		}
+		return -w * (tearPass*aMap*mapF.EvalBilinear(x, y) + aBroad*broadF.EvalBilinear(x, y))
+	}
+	addExtra(sTear, surfTear)
+	addExtra(sEpi, surfEpi)
 	// Dots: Mikrozysten im Epithel
 	var pts [][4]float64
 	for _, p := range ps {
@@ -340,6 +371,6 @@ func addEBMD(m *Model, cc CorneaCfg, sTear, sEpi *optics.Surface, dnS float64) {
 	if e.Central {
 		cen = "Zentrum betroffen"
 	}
-	m.note("Map-Dot-Fingerprint-Dystrophie %s (%s, Zustand %d): %d Areale; Maps %.1f µm RMS fein (0,3 mm) + doppelt grob (1 mm), %d Mikrozysten, Fingerprint-Leisten %.1f µm (Periode %.0f µm)",
+	m.note("Map-Dot-Fingerprint-Dystrophie %s (%s, Zustand %d): %d Areale; Maps %.1f µm RMS fein (0,3 mm, vom Tränenfilm zu ¾ eingeebnet) + doppelt grob (2 mm), %d Mikrozysten, Fingerprint-Leisten %.1f µm (Abstand ≈ %.0f µm, an der Grenze Epithel/Tränenfilm)",
 		t.text, cen, e.State, len(ps), t.mapRMS, len(pts), t.fpAmp, t.fpPd)
 }

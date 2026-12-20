@@ -431,19 +431,32 @@ Rand; bei zentraler Beteiligung eines mit \SI{1.2}{mm} Radius auf der Achse), je
     \SI{300}{\micro m} Korrelationslänge, dazu leichte Trübung (Streuanteil 0,05 je Stufe);
   \item \textbf{Dots:} intraepitheliale Mikrozysten (20 / 60 / 150 pro mm² im Areal, Ø 20--\SI{50}{\micro m},
     Flüssigkeit $n = 1{,}336$ im Epithel);
-  \item \textbf{Fingerprints:} gekrümmte, parallele Leisten der Oberfläche (Amplitude 0,5 / 1,0 /
-    \SI{1.5}{\micro m}, Periode 120 / 110 / \SI{100}{\micro m}).
+  \item \textbf{Fingerprints:} gekrümmte, schmale Leisten (Breite $\approx\SI{15}{\micro m}$, Höhe 0,5 / 1,0 /
+    \SI{1.5}{\micro m}) in unregelmäßigem Abstand von etwa 120 / 110 / \SI{100}{\micro m}.
 \end{itemize}
-Die Maps sind echte Flächenformen der Oberfläche (Tränenfilm und Epithel folgen gemeinsam; fein
-\SI{0.3}{mm} und doppelt so stark grob \SI{1}{mm} Korrelationslänge) und werden geraytract; sie erzeugen
-unregelmäßigen Astigmatismus und gehen in Zernike-Koeffizienten und Refraktion ein. Fingerprints, Mikrozysten
-und Trübung wirken als dünne Phasenstörung.
+Die Maps sind echte Flächenformen (geraytract): eine feine Komponente (\SI{0.3}{mm} Korrelationslänge) und
+eine doppelt so starke mm-Komponente (\SI{2}{mm}), die zum Rand der Areale über rund \SI{1}{mm} ausläuft.
+Sie erzeugen unregelmäßigen Astigmatismus und gehen in Zernike-Koeffizienten und Refraktion ein.
+
+\emph{Rolle des Tränenfilms:} Der Tränenfilm ebnet kurzwellige Unebenheiten an der Luftgrenze ein
+(Kapillarnivellierung, Zeitkonstante $\tau \approx 3\mu L^4/(\sigma h^3)$: rund \SI{0.01}{s} für die
+Fingerprint-Leisten, etwa \SI{1}{s} für \SI{0.15}{mm}, über eine Minute für \SI{0.5}{mm}). Die Fingerprints
+wirken deshalb nur an der Grenze Epithel/Tränenfilm ($\Delta n \approx 0{,}06$), die feine Map-Komponente
+erreicht die Luftgrenze nur zu einem Viertel; die mm-Komponente folgt voll. Fingerprints, Mikrozysten und
+Trübung wirken als dünne Phasenstörung.
+
+\emph{Pupillenabhängigkeit:} Bei kleiner Pupille dominiert die örtliche Sphäre/Zylinder des Areals unter der
+Pupille (korrigierbar, schwankend), mit größerer Pupille nimmt die irreguläre Aberration zu; der Visus fällt mit
+der Pupille wie bei anderen Oberflächenirregularitäten (Ausprägung 2, bestkorrigiert, Pupille 2 / 4 /
+\SI{6}{mm}: mit zentraler Beteiligung 0,75 / 0,66 / 0,62, ohne 1,15 / 0,87 / 0,61). Umgekehrt verhält sich nur
+ein kleiner, scharf begrenzter zentraler Befund, der kleiner als die Pupille ist (wie eine zentrale Narbe oder
+hintere Schalentrübung): Dann fällt mit weiter Pupille ein wachsender Anteil des Lichts durch klare Hornhaut.
 
 \emph{Schwankende Refraktion:} Das Feld \ui{Zustand / Tag} ändert die Form der locker haftenden
 Epitheloberfläche bei gleicher Lage der Areale (Feld \ui{Zufallssaat}). Bei Ausprägung 2 mit zentraler
-Beteiligung und \SI{4}{mm} Pupille ergeben fünf Zustände Sphären von $-0{,}61$ bis $+0{,}06$\dpt{} und Zylinder
-von $-0{,}10$ bis $-0{,}31$\dpt{} mit wechselnder Achse, Visus 0,52--0,56. Ohne zentrale Beteiligung
-Visus 0,98 / 0,87 / 0,74, mit zentraler Beteiligung 0,73 / 0,56 / 0,47 (Ausprägung 1--3). Werte sind Startwerte
+Beteiligung und \SI{4}{mm} Pupille ergeben fünf Zustände Sphären von $-0{,}53$ bis $+0{,}04$\dpt{} und Zylinder
+von $-0{,}05$ bis $-0{,}37$\dpt{} mit wechselnder Achse, unkorrigierter Visus 0,34--0,81. Ohne zentrale Beteiligung
+Visus 1,0 / 0,89 / 0,54, mit zentraler Beteiligung 0,71 / 0,38 / 0,35 (Ausprägung 1--3, unkorrigiert). Werte sind Startwerte
 (nicht kalibriert).
 
 \subsection{Synthetischer Keratokonus}
@@ -625,7 +638,7 @@ Durchmesser $d$ macht den zentralen Bereich klar. Der Vergleich der Beispielfäl
   also mehr sphärische Aberration als die asphärische Hornhaut. Für Vergleiche deshalb mit Linse simulieren und
   \ui{Überrefraktion in die Kontaktlinse übernehmen} (formstabil: sphärisches Äquivalent; weich: Sphäre und
   Zylinder; Umrechnung auf die Hornhautebene). Bestkorrigiert bei \SI{4}{mm} Pupille: Map-Dot-Fingerprint
-  Ausprägung 3 zentral 0,37 ohne, 0,79 mit formstabiler Linse; Sicca Oxford V 0,63 ohne, 1,07 mit.
+  Ausprägung 3 zentral 0,54 ohne, 0,82 mit formstabiler Linse; Sicca Oxford V 0,63 ohne, 1,07 mit.
 \end{description}
 
 \section{Reiter \enquote{Bild}}\label{sec:bild}
