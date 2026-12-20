@@ -20,6 +20,14 @@
 var AZTrees = [];
 var AZTreeMode = false;
 
+// "pfad" → Wahrheitswert, "pfad=wert" → Vergleich (z. B. "lens.type=iol")
+function AZIsOn(cfg, spec)
+{
+    var k = spec.indexOf("=");
+    if (k < 0) return !!AZGet(cfg, spec);
+    return String(AZGet(cfg, spec.slice(0, k))) === spec.slice(k + 1);
+}
+
 function AZGet(obj, path)
 {
     var p = path.split("."), o = obj;
@@ -528,7 +536,7 @@ var AZLabelFont = nil;
         [scroll setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
         var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(frame) - 18, 100)];
         // aufklappbare Abschnitte nur bei den Erkrankungen, sonst feste Überschriften
-        AZTreeMode = tabs[t][0] === "Erkrankungen";
+        AZTreeMode = tabs[t][0] === "Erkrankungen" || tabs[t][0] === "Linse/IOL";
         var y = [self _buildRows:tabs[t][1] into:doc];
         AZTreeMode = false;
         [doc setFrameSize:CGSizeMake(CGRectGetWidth(frame) - 18, y + 20)];
@@ -564,10 +572,12 @@ var AZLabelFont = nil;
         {
             y += 8;
             var key = "open." + r[1];
-            var enablePath = null;
-            for (var q = i + 1; q < rows.length && rows[q][0] !== "sec"; q++)
-                if (rows[q][0] === "chk" && rows[q][1] === "aktiv") { enablePath = rows[q][2]; break; }
-            // aufklappbar nur Krankheitsbilder (Abschnitte mit „aktiv“) im Reiter Erkrankungen
+            // Schalter des Abschnitts: explizit (["sec", Titel, "pfad" oder "pfad=wert"]),
+            // sonst die Checkbox „aktiv“ bzw. eine Checkbox direkt unter der Überschrift
+            var enablePath = r[2] || null;
+            for (var q = i + 1; !enablePath && q < rows.length && rows[q][0] !== "sec"; q++)
+                if (rows[q][0] === "chk" && (rows[q][1] === "aktiv" || q === i + 1)) { enablePath = rows[q][2]; break; }
+            // aufklappbar nur Abschnitte mit Schalter in den Baum-Reitern (Erkrankungen, Linse/IOL)
             var collapsible = AZTreeMode && !!enablePath;
             var open = collapsible ? AZLoad(key, false) : true;
             var b = null;
@@ -621,7 +631,8 @@ var AZLabelFont = nil;
             [f setBezeled:YES];
             [f setAlignment:CPRightTextAlignment];
             [doc addSubview:f];
-            fields.push({ type: type, path: r[2], control: f });
+            var rng = (type === "num" && r[3] && r[3].length === 2) ? r[3] : (/\(S 0–1\)/.test(r[1]) ? [0, 1] : null);
+            fields.push({ type: type, path: r[2], control: f, range: rng, label: r[1] });
             y += 30;
         }
         else if (type === "chk")
@@ -645,6 +656,9 @@ var AZLabelFont = nil;
                 [p addItemWithTitle:r[3][k][1]];
                 [[p lastItem] setRepresentedObject:r[3][k][0]];
             }
+            p._azPath = r[2];
+            [p setTarget:self];
+            [p setAction:@selector(_popChanged:)];
             [doc addSubview:p];
             fields.push({ type: type, path: r[2], control: p, options: r[3] });
             y += 30;
@@ -735,6 +749,13 @@ var AZLabelFont = nil;
     [self _refreshTrees];
 }
 
+- (void)_popChanged:(id)sender
+{
+    if (config && sender._azPath)
+        AZSet(config, sender._azPath, [[sender selectedItem] representedObject]);
+    [self _refreshTrees];
+}
+
 - (void)_refreshTrees
 {
     for (var i = 0; i < AZTrees.length; i++)
@@ -756,7 +777,7 @@ var AZLabelFont = nil;
         if (t.kind === "sec") t.bottomY = y + t.h;
         if (t.button)
         {
-            var on = t.enablePath && config && AZGet(config, t.enablePath);
+            var on = t.enablePath && config && AZIsOn(config, t.enablePath);
             [t.button setTitle:t.title + (on ? "   ● aktiv" : "")];
             if (t.tri) [t.tri setOpen:t.open animate:animate];
         }
@@ -881,6 +902,7 @@ var AZLabelFont = nil;
 
 - (void)_pushFormsIntoConfig
 {
+    var clamped = [];
     if (ed)
     {
         var use = [edc.use state] === CPOnState;
@@ -896,7 +918,15 @@ var AZLabelFont = nil;
             var s = [f.control stringValue].replace(",", ".").trim(),
                 v = parseFloat(s);
             if (!isNaN(v))
+            {
+                if (f.range && (v < f.range[0] || v > f.range[1]))
+                {
+                    v = Math.min(f.range[1], Math.max(f.range[0], v));
+                    [f.control setStringValue:String(v).replace(".", ",")];
+                    clamped.push((f.label || f.path).replace(/ \(.*$/, "") + " → " + String(v).replace(".", ","));
+                }
                 AZSet(config, f.path, v);
+            }
         }
         else if (f.type === "list")
         {
@@ -908,6 +938,7 @@ var AZLabelFont = nil;
         else if (f.type === "pop")
             AZSet(config, f.path, [[f.control selectedItem] representedObject]);
     }
+    window.AZClamped = clamped;
     [self _refreshTrees];
 }
 
@@ -1315,7 +1346,7 @@ var AZLabelFont = nil;
     {
         [me setBusy:NO];
         [me _showResult:r];
-        [me setStatus:@"Fertig in " + AZFmt((Date.now() - t0) / 1000, 1) + " s (Server " + r.elapsedMs + " ms)." + (r.warnings && r.warnings.length ? "  ⚠ " + r.warnings.length + " Hinweis(e) – siehe Kennzahlen." : "")];
+        [me setStatus:@"Fertig in " + AZFmt((Date.now() - t0) / 1000, 1) + " s (Server " + r.elapsedMs + " ms)." + (r.warnings && r.warnings.length ? "  ⚠ " + r.warnings.length + " Hinweis(e) – siehe Kennzahlen." : "") + (window.AZClamped && window.AZClamped.length ? "  Auf zulässigen Bereich begrenzt: " + window.AZClamped.join(", ") + "." : "")];
         // Defokuskurve gehört zu den alten Parametern: neu rechnen, sobald sie sichtbar ist
         views.tfStale = true;
         if ([rightTabs indexOfTabViewItem:[rightTabs selectedTabViewItem]] === 4)

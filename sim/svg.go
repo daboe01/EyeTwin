@@ -240,6 +240,44 @@ func SchematicSVG(pr *Prepared) string {
 	colors := map[string]string{"Hornhaut": "#2370cd", "Linse": "#00a888", "IOL": "#00a888", "Add-on-IOL": "#6a4ce2", "ICL": "#6a4ce2",
 		"Brille": "#666666", "Kontaktlinse": "#e24d8b", "Netzhaut": "#d28e05", "Iris": "#191919"}
 	drawn := map[string]bool{}
+	// Keratoplastik-Lentikel (DSAEK) als gefülltes Band zwischen Interface und Endothel
+	var ifS, endoS *optics.Surface
+	for _, s := range surfs {
+		switch s.Tag {
+		case "dsaekif":
+			ifS = s
+		case "endo":
+			endoS = s
+		}
+	}
+	lenticule := func(Xf func(float64) float64, Yf func(float64) float64, ylo, yhi float64, n int) string {
+		var top, bot []string
+		for k := 0; k <= n; k++ {
+			y := ylo + (yhi-ylo)*float64(k)/float64(n)
+			top = append(top, fmt.Sprintf("%.2f,%.2f", Xf(ifS.Z(0, y)), Yf(y)))
+		}
+		for k := n; k >= 0; k-- {
+			y := ylo + (yhi-ylo)*float64(k)/float64(n)
+			bot = append(bot, fmt.Sprintf("%.2f,%.2f", Xf(endoS.Z(0, y)), Yf(y)))
+		}
+		return strings.Join(append(top, bot...), " ")
+	}
+	if ifS != nil && endoS != nil {
+		fmt.Fprintf(&b, `<polygon points="%s" fill="#e8743b" fill-opacity="0.45" stroke="#c2551c" stroke-width="0.8"><title>DSAEK-Lentikel</title></polygon>`, lenticule(X, Y, -5.8, 5.8, 160))
+		// Beschriftung unterhalb der Hornhaut mit Hinweislinie
+		ya := 0.0 // unterster Punkt, an dem das Lentikel noch gut sichtbar dick ist
+		tmax := endoS.Z(0, 0) - ifS.Z(0, 0)
+		for y := -5.8; y < 0; y += 0.05 {
+			if endoS.Z(0, y)-ifS.Z(0, y) > 0.6*tmax {
+				ya = y + 0.3
+				break
+			}
+		}
+		ax, ay := X(0.5*(ifS.Z(0, ya)+endoS.Z(0, ya))), Y(ya)
+		tx, ty := ax+10, Y(-7.4)
+		fmt.Fprintf(&b, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#c2551c" stroke-width="0.8"/>`, ax, ay, tx, ty-10)
+		fmt.Fprintf(&b, `<text x="%.1f" y="%.1f" font-size="11" fill="#c2551c" text-anchor="middle" %s>DSAEK-Lentikel</text>`, tx, ty+2, font)
+	}
 	for _, s := range surfs {
 		col := colors[s.Group]
 		if col == "" {
@@ -330,6 +368,19 @@ func SchematicSVG(pr *Prepared) string {
 		zhi += pad
 		IX := func(y float64) float64 { return 40 + (y+1.5)/3*(iw-180) }
 		IY := func(z float64) float64 { return iy + 26 + (z-zlo)/(zhi-zlo)*(ih-34) }
+		if ifS != nil && endoS != nil {
+			// im Inset: x = Höhe y, y = Tiefe z → Achsen vertauscht übergeben
+			var top, bot []string
+			for k := 0; k <= 120; k++ {
+				y := -1.5 + 3*float64(k)/120
+				top = append(top, fmt.Sprintf("%.1f,%.1f", IX(y), IY(ifS.Z(0, y))))
+			}
+			for k := 120; k >= 0; k-- {
+				y := -1.5 + 3*float64(k)/120
+				bot = append(bot, fmt.Sprintf("%.1f,%.1f", IX(y), IY(endoS.Z(0, y))))
+			}
+			fmt.Fprintf(&b, `<polygon points="%s" fill="#e8743b" fill-opacity="0.3" stroke="none"><title>DSAEK-Lentikel</title></polygon>`, strings.Join(append(top, bot...), " "))
+		}
 		for i, s := range corn {
 			col := []string{cS1, cS3, cS2, cS4, "#6a4ce2", "#ee7fac", "#008a17", "#ec4647"}[i%8]
 			var pts []string
