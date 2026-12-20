@@ -1,0 +1,55 @@
+package sim
+
+import (
+	"strings"
+	"testing"
+
+	"augenzwilling/eye"
+)
+
+func metricV(r *Result, prefix string) string {
+	for _, m := range r.Metrics {
+		if strings.HasPrefix(m.Name, prefix) {
+			return m.Value
+		}
+	}
+	return ""
+}
+
+// TestDiseaseStages: Stadien der Krankheitsbilder (Startwerte) – Visus soll mit dem Stadium abnehmen.
+func TestDiseaseStages(t *testing.T) {
+	if testing.Short() {
+		t.Skip()
+	}
+	run := func(name string, f func(c *eye.Config)) {
+		c := eye.Default()
+		c.View.PupilMm = 4
+		f(&c)
+		r, err := Simulate(c)
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		note := ""
+		for _, n := range r.Notes {
+			if strings.Contains(n, "gekoppelt") || strings.HasPrefix(n, "Fuchs") || strings.HasPrefix(n, "Sicca") {
+				note = n
+			}
+		}
+		t.Logf("%-22s Refr %-22s Visus %-18s Strehl %s | %s", name, metricV(r, "Refraktion"), metricV(r, "Gesch"), metricV(r, "Strehl"), note)
+	}
+	for g := 0; g <= 6; g++ {
+		g := g
+		run("Fuchs "+string(rune('0'+g)), func(c *eye.Config) { c.Cornea.Fuchs.Enable = true; c.Cornea.Fuchs.Grade = g })
+	}
+	for s := 1; s <= 4; s++ {
+		s := s
+		run("Keratokonus St. "+string(rune('0'+s)), func(c *eye.Config) {
+			c.Cornea.Keratoconus.Enable = true
+			c.Cornea.Keratoconus.Stage = s
+		})
+	}
+	for g := 0; g <= 5; g++ {
+		g := g
+		run("Sicca Oxford "+string(rune('0'+g)), func(c *eye.Config) { c.Cornea.Sicca.Enable = true; c.Cornea.Sicca.Oxford = g })
+	}
+}

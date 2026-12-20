@@ -51,6 +51,9 @@ type CorneaCfg struct {
 	PostQ      float64 `json:"postQ"`
 
 	Keratoconus KCCfg       `json:"keratoconus"`
+	Fuchs       FuchsCfg    `json:"fuchs"`
+	Sicca       SiccaCfg    `json:"sicca"`
+	extraBumps  []bumpLayer // aus Krankheitsbildern abgeleitete Punktbefunde (intern)
 	Maps        MapsCfg     `json:"maps"`
 	TearBreakup ScreenCfg   `json:"tearBreakup"`
 	Guttae      GuttaeCfg   `json:"guttae"`
@@ -69,6 +72,28 @@ type KCCfg struct {
 	Y          float64 `json:"y"`
 	SigmaMm    float64 `json:"sigmaMm"`
 	EpiCompPct float64 `json:"epiCompPct"` // Epithel-Kompensation (Remodelling) in %
+	// Kopplung Krümmung ↔ Dicke: Stadium (Amsler-Krumeich 1–4) oder Kmax setzen die Vorwölbung,
+	// die dünnste Pachymetrie folgt aus Kmax (oder wird vorgegeben). 0 = Werte oben manuell.
+	PostSigmaMm float64 `json:"postSigmaMm"` // Breite der Rückflächen-Vorwölbung (0 = wie vorn)
+	Stage       int     `json:"stage"`
+	KmaxD       float64 `json:"kmaxD"`
+	MinPachyUm  float64 `json:"minPachyUm"`
+}
+
+// FuchsCfg: Fuchs-Endotheldystrophie nach modifiziertem Krachmer-Stadium (0–6).
+// Das Stadium bestimmt Guttae (Fläche, Dichte) und – gekoppelt – Hornhautdicke, Stromatrübung und Bullae.
+type FuchsCfg struct {
+	Enable        bool    `json:"enable"`
+	Grade         int     `json:"grade"`
+	MeasuredCCTUm float64 `json:"measuredCctUm"` // > 0: gemessene Pachymetrie statt der aus dem Stadium abgeleiteten
+	Seed          int64   `json:"seed"`
+}
+
+// SiccaCfg: trockenes Auge, Färbegrad nach Oxford (0–5).
+type SiccaCfg struct {
+	Enable bool  `json:"enable"`
+	Oxford int   `json:"oxford"`
+	Seed   int64 `json:"seed"`
 }
 
 type MapCfg struct {
@@ -315,6 +340,8 @@ func Default() Config {
 			AntRFlat: 7.72, AntRSteep: 7.72, AntAxis: 0, AntQ: -0.26,
 			PostRFlat: 6.50, PostRSteep: 6.50, PostAxis: 0, PostQ: 0,
 			Keratoconus: KCCfg{AntUm: 60, PostUm: 90, X: 0.3, Y: -0.8, SigmaMm: 1.0, EpiCompPct: 30},
+			Fuchs:       FuchsCfg{Grade: 4, Seed: 13},
+			Sicca:       SiccaCfg{Oxford: 3, Seed: 17},
 			Maps: MapsCfg{
 				Anterior:  MapCfg{Kind: "elevation_bfs", Units: "um", BFSR: 7.8, Step: 0.1},
 				Posterior: MapCfg{Kind: "elevation_bfs", Units: "um", BFSR: 6.4, Step: 0.1},

@@ -89,56 +89,29 @@ function AZFormTabs()
         ["sec", "Befunde und Messdaten"],
         ["btn", "Hornhaut-Editor öffnen (Befunde zeichnen) …", "openCorneaEditor:"],
         ["btn", "Hornhaut-OCT-Schnitte importieren …", "openCorneaOCT:"],
-        ["sec", "Schichtdicken"],
-        ["num", "Tränenfilm (µm)", "cornea.tearUm"],
-        ["num", "Epithel (µm)", "cornea.epiUm"],
-        ["num", "Pachymetrie zentral (µm)", "cornea.cctUm"],
-        ["num", "Descemet (µm)", "cornea.dmUm"],
-        ["num", "Endothel (µm)", "cornea.endoUm"],
-        ["sec", "Brechungsindizes"],
-        ["num", "Tränenfilm", "cornea.nTear"],
-        ["num", "Epithel", "cornea.nEpi"],
-        ["num", "Stroma", "cornea.nStroma"],
-        ["num", "Descemet", "cornea.nDM"],
-        ["num", "Endothel", "cornea.nEndo"],
-        ["num", "Abbe-Zahl Hornhaut", "cornea.vCornea"],
-        ["sec", "Vorderfläche (Tränenfilm)"],
-        ["num", "Radius flach (mm)", "cornea.antRFlat"],
-        ["num", "Radius steil (mm)", "cornea.antRSteep"],
-        ["num", "Achse flacher Meridian (°)", "cornea.antAxis"],
-        ["num", "Asphärizität Q", "cornea.antQ"],
-        ["sec", "Rückfläche"],
-        ["num", "Radius flach (mm)", "cornea.postRFlat"],
-        ["num", "Radius steil (mm)", "cornea.postRSteep"],
-        ["num", "Achse flacher Meridian (°)", "cornea.postAxis"],
-        ["num", "Asphärizität Q", "cornea.postQ"],
-        ["sec", "Keratokonus (synthetisch)"],
-        ["chk", "Keratokonus simulieren", "cornea.keratoconus.enable"],
-        ["num", "Vorwölbung Stroma (µm)", "cornea.keratoconus.antUm"],
-        ["num", "Vorwölbung Rückfläche (µm)", "cornea.keratoconus.postUm"],
+
+        ["sec", "Trockenes Auge (Sicca)"],
+        ["chk", "aktiv", "cornea.sicca.enable"],
+        ["pop", "Färbung (Oxford-Schema)", "cornea.sicca.oxford", [[0, "0 – keine"], [1, "I – minimal"], [2, "II – leicht"], [3, "III – mäßig"], [4, "IV – deutlich"], [5, "V – schwer"]]],
+        ["note", "Setzt Tränenfilm-Unregelmäßigkeit und punktförmige Epitheldefekte. Feineinstellung unten unter „Detailparameter“."],
+
+        ["sec", "Keratokonus"],
+        ["chk", "aktiv", "cornea.keratoconus.enable"],
+        ["pop", "Stadium (Amsler-Krumeich)", "cornea.keratoconus.stage", [[0, "manuell (Detailwerte)"], [1, "1 – Kmax ≈ 48 dpt"], [2, "2 – Kmax ≈ 52 dpt, ≥ 400 µm"], [3, "3 – Kmax ≈ 54,5 dpt, 300–400 µm"], [4, "4 – Kmax ≈ 57 dpt, ≈ 300 µm"]]],
+        ["num", "Kmax (dpt, 0 = aus Stadium)", "cornea.keratoconus.kmaxD"],
+        ["num", "dünnste Pachymetrie (µm, 0 = aus Kmax)", "cornea.keratoconus.minPachyUm"],
         ["num", "Konus x (mm, + = rechts)", "cornea.keratoconus.x"],
         ["num", "Konus y (mm, + = oben)", "cornea.keratoconus.y"],
         ["num", "Konusbreite σ (mm)", "cornea.keratoconus.sigmaMm"],
-        ["num", "Epithel-Kompensation (%)", "cornea.keratoconus.epiCompPct"]
-    ];
-    corneaRows = corneaRows.concat(mapBlock("anterior", "Karte Vorderfläche"));
-    corneaRows.push(["btn", "Beispielkarte (Keratokonus) laden", "loadSampleMap:"]);
-    corneaRows = corneaRows.concat(mapBlock("posterior", "Karte Rückfläche"));
-    corneaRows = corneaRows.concat(mapBlock("pachy", "Karte Pachymetrie (statt Rückfläche)"));
-    corneaRows = corneaRows.concat(mapBlock("epi", "Karte Epitheldicke"));
-    corneaRows = corneaRows.concat([
-        ["sec", "Tränenfilm-Irregularität (Sicca)"],
-        ["chk", "aktiv", "cornea.tearBreakup.enable"],
-        ["num", "Dicken-RMS (µm)", "cornea.tearBreakup.rmsUm"],
-        ["num", "Korrelationslänge (µm)", "cornea.tearBreakup.corrUm"],
-        ["num", "Bereich Radius (mm)", "cornea.tearBreakup.radiusMm"],
-        ["sec", "Cornea guttata (Fuchs)"],
-        ["chk", "aktiv", "cornea.guttae.enable"],
-        ["num", "Dichte (1/mm²)", "cornea.guttae.density"],
-        ["num", "Durchmesser (µm)", "cornea.guttae.diamUm"],
-        ["num", "Höhe (µm)", "cornea.guttae.heightUm"],
-        ["num", "Bereich Radius (mm)", "cornea.guttae.radiusMm"],
-        ["num", "Zentrale Häufung (0–1)", "cornea.guttae.central"],
+        ["num", "Epithel-Kompensation (%)", "cornea.keratoconus.epiCompPct"],
+        ["note", "Kopplung: Kmax bestimmt die Vorwölbung, die Ausdünnung am Apex folgt aus Kmax (oder der eingegebenen Pachymetrie) und hebt die Rückfläche an."],
+
+        ["sec", "Fuchs-Endotheldystrophie"],
+        ["chk", "aktiv", "cornea.fuchs.enable"],
+        ["pop", "Stadium (mod. Krachmer)", "cornea.fuchs.grade", [[0, "0 – keine Guttae"], [1, "1 – 1–12 zentrale Guttae"], [2, "2 – > 12, nicht konfluent"], [3, "3 – konfluent Ø 1–2 mm"], [4, "4 – konfluent Ø 2–5 mm"], [5, "5 – konfluent Ø > 5 mm"], [6, "6 – wie 5 + Ödem"]]],
+        ["num", "gemessene Pachymetrie (µm, 0 = aus Stadium)", "cornea.fuchs.measuredCctUm"],
+        ["note", "Kopplung: Das Stadium setzt Guttae und Dickenzunahme; eine gemessene Pachymetrie bestimmt stattdessen Ödem, Stromatrübung und Bullae."],
+
         ["sec", "Descemetfalten"],
         ["chk", "aktiv", "cornea.folds.enable"],
         ["num", "Amplitude (µm)", "cornea.folds.ampUm"],
@@ -147,12 +120,61 @@ function AZFormTabs()
         ["num", "Bereich Radius (mm)", "cornea.folds.radiusMm"],
         ["num", "Zentrum x (mm, 0 = optische Achse)", "cornea.folds.x"],
         ["num", "Zentrum y (mm, 0 = optische Achse)", "cornea.folds.y"],
-        ["sec", "Stromatrübung / Haze / Ödem"],
-        ["chk", "aktiv", "cornea.haze.enable"],
+
+        ["sec", "Narben, Infiltrate, Ödem"],
+        ["note", "Narben, Infiltrate, Leukome und Bandkeratopathie werden im Hornhaut-Editor eingezeichnet (Vorlagen)."],
+        ["chk", "diffuse Stromatrübung (Haze/Ödem)", "cornea.haze.enable"],
         ["num", "OPD-RMS (µm)", "cornea.haze.rmsUm"],
         ["num", "Korrelationslänge (µm)", "cornea.haze.corrUm"],
         ["num", "Bereich Radius (mm)", "cornea.haze.radiusMm"],
-        ["num", "Amplitudentransmission", "cornea.haze.trans"]
+        ["num", "Amplitudentransmission", "cornea.haze.trans"],
+
+        ["sec", "Grundgeometrie: Vorderfläche (Tränenfilm)"],
+        ["num", "Radius flach (mm)", "cornea.antRFlat"],
+        ["num", "Radius steil (mm)", "cornea.antRSteep"],
+        ["num", "Achse flacher Meridian (°)", "cornea.antAxis"],
+        ["num", "Asphärizität Q", "cornea.antQ"],
+        ["sec", "Grundgeometrie: Rückfläche"],
+        ["num", "Radius flach (mm)", "cornea.postRFlat"],
+        ["num", "Radius steil (mm)", "cornea.postRSteep"],
+        ["num", "Achse flacher Meridian (°)", "cornea.postAxis"],
+        ["num", "Asphärizität Q", "cornea.postQ"],
+        ["sec", "Grundgeometrie: Schichtdicken (gesund)"],
+        ["num", "Tränenfilm (µm)", "cornea.tearUm"],
+        ["num", "Epithel (µm)", "cornea.epiUm"],
+        ["num", "Pachymetrie zentral (µm)", "cornea.cctUm"],
+        ["num", "Descemet (µm)", "cornea.dmUm"],
+        ["num", "Endothel (µm)", "cornea.endoUm"]
+    ];
+    corneaRows = corneaRows.concat(mapBlock("anterior", "Topographie: Karte Vorderfläche"));
+    corneaRows.push(["btn", "Beispielkarte (Keratokonus) laden", "loadSampleMap:"]);
+    corneaRows = corneaRows.concat(mapBlock("posterior", "Topographie: Karte Rückfläche"));
+    corneaRows = corneaRows.concat(mapBlock("pachy", "Topographie: Pachymetriekarte (statt Rückfläche)"));
+    corneaRows = corneaRows.concat(mapBlock("epi", "Topographie: Epitheldickenkarte"));
+    corneaRows = corneaRows.concat([
+        ["sec", "Detailparameter: Tränenfilm-Unregelmäßigkeit"],
+        ["chk", "aktiv (manuell)", "cornea.tearBreakup.enable"],
+        ["num", "Dicken-RMS (µm)", "cornea.tearBreakup.rmsUm"],
+        ["num", "Korrelationslänge (µm)", "cornea.tearBreakup.corrUm"],
+        ["num", "Bereich Radius (mm)", "cornea.tearBreakup.radiusMm"],
+        ["sec", "Detailparameter: Keratokonus (bei Stadium „manuell“)"],
+        ["num", "Vorwölbung Stroma (µm)", "cornea.keratoconus.antUm"],
+        ["num", "Vorwölbung Rückfläche (µm)", "cornea.keratoconus.postUm"],
+        ["num", "Breite Rückfläche σ (mm, 0 = wie vorn)", "cornea.keratoconus.postSigmaMm"],
+        ["sec", "Detailparameter: Cornea guttata (ohne Fuchs-Stadium)"],
+        ["chk", "aktiv (manuell)", "cornea.guttae.enable"],
+        ["num", "Dichte (1/mm²)", "cornea.guttae.density"],
+        ["num", "Durchmesser (µm)", "cornea.guttae.diamUm"],
+        ["num", "Höhe (µm)", "cornea.guttae.heightUm"],
+        ["num", "Bereich Radius (mm)", "cornea.guttae.radiusMm"],
+        ["num", "Zentrale Häufung (0–1)", "cornea.guttae.central"],
+        ["sec", "Detailparameter: Brechungsindizes"],
+        ["num", "Tränenfilm", "cornea.nTear"],
+        ["num", "Epithel", "cornea.nEpi"],
+        ["num", "Stroma", "cornea.nStroma"],
+        ["num", "Descemet", "cornea.nDM"],
+        ["num", "Endothel", "cornea.nEndo"],
+        ["num", "Abbe-Zahl Hornhaut", "cornea.vCornea"]
     ]);
     tabs.push(["Hornhaut", corneaRows]);
 

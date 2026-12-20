@@ -41,7 +41,11 @@ type BuildOpts struct {
 
 // Build erzeugt das optische System.
 func Build(c Config, o BuildOpts) (*Model, error) {
+	derived := deriveDiseases(&c)
 	m := &Model{Cfg: c}
+	for _, n := range derived {
+		m.note("%s", n)
+	}
 	cc := c.Cornea
 	um := 1e-3
 
@@ -126,7 +130,11 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 	var postExtra []optics.SagFunc
 	if kc.Enable {
 		P := kc.PostUm * um
-		postExtra = append(postExtra, func(x, y float64) float64 { return -P * gauss2(x, y, kc.X, kc.Y, kc.SigmaMm) })
+		ps := kc.SigmaMm
+		if kc.PostSigmaMm > 0 {
+			ps = kc.PostSigmaMm
+		}
+		postExtra = append(postExtra, func(x, y float64) float64 { return -P * gauss2(x, y, kc.X, kc.Y, ps) })
 	}
 	if cc.Maps.Posterior.Enable && cc.Maps.Posterior.CSV != "" {
 		base, f, note, err := elevationSurface(cc.Maps.Posterior)
@@ -331,6 +339,15 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		})
 		m.note("Cornea guttata: %d Guttae (Dichte %.0f/mm², Ø %.0f µm, Höhe %.0f µm)%s", b.Count(), gt.Density, gt.DiamUm, gt.HeightUm,
 			map[bool]string{true: fmt.Sprintf(", im Transplantat (Ø %.1f mm) entfernt", 2*clear), false: ""}[clear > 0])
+	}
+	for _, bl := range cc.extraBumps {
+		b := cachedBumps(bl.G)
+		target, dn := sTear, cc.NTear-1
+		if bl.At == "epi" {
+			target, dn = sEpi, cc.NEpi-cc.NTear
+		}
+		target.Phase = append(target.Phase, func(x, y, lam float64) float64 { return dn * b.Height(x, y) })
+		m.note("%s: %d Stück (Ø %.0f µm, Höhe %+.0f µm)", bl.Name, b.Count(), bl.G.DiamUm, bl.G.HeightUm)
 	}
 	if cc.Folds.Enable {
 		sStromaPost.Phase = append(sStromaPost.Phase, foldsPhase(cc.Folds, cc.NStroma, c.Eye.NAqueous))

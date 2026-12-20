@@ -538,9 +538,10 @@ var AZLabelFont = nil;
             [n setLineBreakMode:CPLineBreakByWordWrapping];
             [n setFont:[CPFont systemFontOfSize:11.0]];
             [n setTextColor:[CPColor grayColor]];
-            [n setFrame:CGRectMake(lx, y, 388, 34)];
+            var nh = Math.max(1, Math.ceil(r[1].length / 66)) * 14 + 4;
+            [n setFrame:CGRectMake(lx, y, 388, nh)];
             [doc addSubview:n];
-            y += 38;
+            y += nh + 4;
         }
         else if (type === "preset")
         {

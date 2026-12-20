@@ -292,6 +292,52 @@ n Kammerwasser / Glaskörper & 1,3374 / 1,336 & Brechungsindizes (bei 587,6\,nm)
 
 \section{Reiter \enquote{Hornhaut}}
 
+Der Reiter ist nach Krankheitsbildern gegliedert: oben \enquote{Befunde und Messdaten} (Editor, OCT), dann
+\enquote{Trockenes Auge (Sicca)}, \enquote{Keratokonus}, \enquote{Fuchs-Endotheldystrophie},
+\enquote{Descemetfalten} und \enquote{Narben, Infiltrate, Ödem}, danach die gesunde Grundgeometrie, die
+Topographiekarten und ganz unten die Detailparameter.
+
+\subsection{Krankheitsbilder mit gekoppelten Parametern}\label{sec:krankheitsbilder}
+Für drei Krankheitsbilder genügt ein Stadium; das Programm setzt daraus mehrere physikalisch zusammenhängende
+Größen. Die Zuordnungen sind Startwerte, angelehnt an die genannten Einteilungen, aber nicht an Patientendaten
+kalibriert. Was tatsächlich gesetzt wurde, steht unter \ui{Kennzahlen} $\rightarrow$ \ui{Modell}.
+
+\paragraph{Trockenes Auge, Oxford-Schema 0–V.} Der Färbegrad setzt die Unregelmäßigkeit des Tränenfilms
+(Dicken-RMS 0 / 0,06 / 0,12 / 0,20 / 0,30 / \SI{0.40}{\micro m}, Korrelationslänge \SI{400}{\micro m}) und
+punktförmige Epitheldefekte (0 / 0,25 / 0,8 / 2,5 / 8 / 25 pro mm², Ø \SI{60}{\micro m}, Tiefe \SI{3}{\micro m};
+je Stufe etwa eine halbe log-Einheit mehr, wie im Oxford-Schema). Ein manuell eingestellter, stärkerer
+Tränenfilm-Wert hat Vorrang.
+
+\paragraph{Keratokonus, Kopplung Krümmung~$\leftrightarrow$~Dicke.} Stadium nach Amsler-Krumeich (1--4) oder
+direkt Kmax bestimmt die Vorwölbung: Bei einem Gauß-Konus der Breite $\sigma$ nimmt die Scheitelbrechkraft um
+$\Delta K = 337{,}5\cdot A/\sigma^2$ zu ($A$ = Vorwölbung der Oberfläche in mm). Die Ausdünnung am Apex folgt
+aus Kmax (48\dpt: \SI{60}{\micro m}, 52: 110, 54,5: 190, 57: 290, 62: \SI{380}{\micro m}; Stadium 2 damit
+$\geq$\SI{400}{\micro m}, Stadium 3 etwa 300--400, Stadium 4 etwa \SI{300}{\micro m}) oder aus der eingegebenen
+dünnsten Pachymetrie. Die Rückfläche wölbt sich um Vorwölbung plus Ausdünnung vor, verteilt auf die doppelte
+Breite. Bei \SI{4}{mm} Pupille ergibt sich unkorrigiert ein Visus von etwa 0,47 / 0,38 / 0,30 / 0,25 für
+Stadium 1--4. Der lokale Gauß-Konus liefert weniger Myopie und Astigmatismus als in der Amsler-Krumeich-Einteilung
+angegeben; für echte Fälle besser Topographiekarten importieren.
+
+\paragraph{Fuchs-Endotheldystrophie, Kopplung Guttae~$\leftrightarrow$~Dicke.} Das modifizierte
+Krachmer-Stadium setzt Fläche und Dichte der Guttae und die Zunahme der Pachymetrie:
+
+\begin{longtable}{L{1.4cm}L{3.9cm}L{2.6cm}L{2.2cm}L{3.6cm}}
+\toprule
+\textbf{St.} & \textbf{Guttae} & \textbf{Dichte, Bereich} & \textbf{Pachy} & \textbf{Weiteres}\\\midrule\endhead
+1 & 1--12 zentral & 4/mm², $r$ \SI{1}{mm} & $+5$\,µm & --\\
+2 & > 12, nicht konfluent & 40/mm², $r$ \SI{1.5}{mm} & $+10$\,µm & --\\
+3 & konfluent Ø 1--2\,mm & 300/mm², $r$ \SI{1}{mm} & $+20$\,µm & --\\
+4 & konfluent Ø 2--5\,mm & 400/mm², $r$ \SI{1.75}{mm} & $+35$\,µm & Stroma-Streuung $S=0{,}05$\\
+5 & konfluent Ø > 5\,mm & 500/mm², $r$ \SI{3}{mm} & $+60$\,µm & $S=0{,}10$\\
+6 & wie 5 mit Ödem & 600/mm², $r$ \SI{3}{mm} & $+120$\,µm & $S=0{,}30$, epitheliale Bullae\\
+\bottomrule
+\end{longtable}
+
+Wird eine gemessene Pachymetrie eingetragen, bestimmt sie das Ödem; Stroma-Streuung
+($S = (\Delta d - 30)/300$, höchstens 0,4) und Bullae ($\Delta d > \SI{90}{\micro m}$) folgen der Dickenzunahme
+$\Delta d$ gegenüber der gesunden Pachymetrie. Visus bei \SI{4}{mm} Pupille im Modell: Stadium 0--3 etwa 1,1,
+Stadium 4: 1,0, Stadium 5: 0,96, Stadium 6: 0,3.
+
 \subsection{Schichtdicken und Brechungsindizes}
 
 \begin{longtable}{L{3.4cm}L{2.2cm}L{1.8cm}L{7.0cm}}
