@@ -17,6 +17,8 @@
 // JS-Hilfsfunktionen
 // --------------------------------------------------------------------------------
 
+var AZTrees = [];
+
 function AZGet(obj, path)
 {
     var p = path.split("."), o = obj;
@@ -466,21 +468,47 @@ var AZLabelFont = nil;
 - (float)_buildRows:(CPArray)rows into:(CPView)doc
 {
     var y = 8, lx = 10, cx = 238, cw = 160;
+    // Baumstruktur: "sec" = aufklappbarer Abschnitt, "sub" = aufklappbarer Unterabschnitt (z. B. Details)
+    var tree = { doc: doc, items: [] }, sec = -1, sub = -1;
     for (var i = 0; i < rows.length; i++)
     {
-        var r = rows[i], type = r[0];
-        if (type === "sec")
+        var r = rows[i], type = r[0], n0 = [[doc subviews] count], y0 = y;
+        if (type === "sec" || type === "sub")
         {
-            y += 8;
-            var l = [CPTextField labelWithTitle:r[1]];
-            [l setFont:[CPFont boldSystemFontOfSize:13.0]];
-            [l setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
-            [l setFrame:CGRectMake(lx, y, 380, 20)];
-            [doc addSubview:l];
-            var line = [[CPBox alloc] initWithFrame:CGRectMake(lx, y + 21, 390, 1)];
-            [line setBoxType:CPBoxSeparator];
-            [doc addSubview:line];
-            y += 28;
+            var isSec = type === "sec";
+            y += isSec ? 8 : 2;
+            var key = "open." + (isSec ? "" : (tree.items[sec] ? tree.items[sec].title : "") + "/") + r[1];
+            var enablePath = null;
+            if (isSec)
+                for (var q = i + 1; q < rows.length && rows[q][0] !== "sec"; q++)
+                    if (rows[q][0] === "chk" && rows[q][1] === "aktiv") { enablePath = rows[q][2]; break; }
+            var open = AZLoad(key, isSec ? !/^Detail/.test(r[1]) && !enablePath : false);
+            var b = [[CPButton alloc] initWithFrame:CGRectMake(isSec ? lx - 4 : lx + 10, y, 390, isSec ? 22 : 20)];
+            [b setBordered:NO];
+            [b setAlignment:CPLeftTextAlignment];
+            [b setFont:isSec ? [CPFont boldSystemFontOfSize:13.0] : [CPFont systemFontOfSize:12.0]];
+            [b setTextColor:[CPColor colorWithHexString:isSec ? @"1b3a5c" : @"4a6785"]];
+            [b setTarget:self];
+            [b setAction:@selector(_toggleTreeItem:)];
+            [doc addSubview:b];
+            if (isSec)
+            {
+                var line = [[CPBox alloc] initWithFrame:CGRectMake(lx, y + 23, 390, 1)];
+                [line setBoxType:CPBoxSeparator];
+                [doc addSubview:line];
+            }
+            y += isSec ? 30 : 24;
+            var it = { kind: type, title: r[1], open: open, key: key, button: b, enablePath: enablePath };
+            b._azTree = tree;
+            b._azItem = it;
+            if (isSec) { sec = tree.items.length; sub = -1; }
+            else sub = tree.items.length;
+            tree.items.push(it);
+            it.views = [doc subviews].slice(n0);
+            it.h = y - y0;
+            it.sec = sec;
+            it.sub = isSec ? -1 : sub;
+            continue;
         }
         else if (type === "num" || type === "list")
         {
@@ -498,6 +526,9 @@ var AZLabelFont = nil;
             var cb = [CPCheckBox checkBoxWithTitle:r[1]];
             [cb setFrameOrigin:CGPointMake(lx, y + 3)];
             [cb sizeToFit];
+            cb._azPath = r[2];
+            [cb setTarget:self];
+            [cb setAction:@selector(_chkChanged:)];
             [doc addSubview:cb];
             fields.push({ type: type, path: r[2], control: cb });
             y += 26;
@@ -574,8 +605,71 @@ var AZLabelFont = nil;
             fields.push({ type: "presetpop", control: pp });
             y += 32;
         }
+        var row = { kind: "row", sec: sec, sub: sub, h: y - y0 };
+        row.views = [doc subviews].slice(n0);
+        tree.items.push(row);
     }
+    // Ausgangslagen merken
+    for (var k = 0; k < tree.items.length; k++)
+    {
+        var t = tree.items[k];
+        t.origins = t.views.map(function(v) { var o = [v frame].origin; return { x: o.x, y: o.y }; });
+    }
+    var yy = 8;
+    for (var k = 0; k < tree.items.length; k++)
+    {
+        tree.items[k].y0 = yy;
+        yy += tree.items[k].h;
+    }
+    AZTrees.push(tree);
+    return [self _layoutTree:tree];
+}
+
+- (void)_chkChanged:(id)sender
+{
+    if (config && sender._azPath)
+        AZSet(config, sender._azPath, [sender state] === CPOnState);
+    [self _refreshTrees];
+}
+
+- (void)_refreshTrees
+{
+    for (var i = 0; i < AZTrees.length; i++)
+        [self _layoutTree:AZTrees[i]];
+}
+
+- (float)_layoutTree:(JSObject)tree
+{
+    var y = 8, items = tree.items;
+    for (var k = 0; k < items.length; k++)
+    {
+        var t = items[k], vis = true;
+        if (t.kind !== "sec" && t.sec >= 0 && !items[t.sec].open) vis = false;
+        if (t.kind === "row" && t.sub >= 0 && !items[t.sub].open) vis = false;
+        if (t.button)
+        {
+            var on = t.enablePath && config && AZGet(config, t.enablePath);
+            [t.button setTitle:(t.open ? "▾ " : "▸ ") + t.title + (on ? "   ● aktiv" : "")];
+        }
+        for (var j = 0; j < t.views.length; j++)
+        {
+            var v = t.views[j];
+            [v setHidden:!vis];
+            if (vis) [v setFrameOrigin:CGPointMake(t.origins[j].x, t.origins[j].y - t.y0 + y)];
+        }
+        if (vis) y += t.h;
+    }
+    var f = [tree.doc frame];
+    [tree.doc setFrameSize:CGSizeMake(CGRectGetWidth(f), y + 20)];
     return y;
+}
+
+- (void)_toggleTreeItem:(id)sender
+{
+    var it = sender._azItem;
+    it.open = !it.open;
+    AZStore(it.key, it.open);
+    [self _layoutTree:sender._azTree];
 }
 
 - (void)_label:(CPString)t at:(CGPoint)p into:(CPView)doc
@@ -612,6 +706,7 @@ var AZLabelFont = nil;
     }
     if (ed)
         [self _edSync];
+    [self _refreshTrees];
 }
 
 - (void)_pushFormsIntoConfig
@@ -643,6 +738,7 @@ var AZLabelFont = nil;
         else if (f.type === "pop")
             AZSet(config, f.path, [[f.control selectedItem] representedObject]);
     }
+    [self _refreshTrees];
 }
 
 - (void)pickFile:(id)sender
