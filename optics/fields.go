@@ -248,3 +248,24 @@ func (b *Bumps) Count() int {
 	}
 	return n
 }
+
+// NewBumpsFrom erzeugt Erhebungen aus einer Punktliste {x, y, Durchmesser (FWHM, mm), Höhe (mm)}.
+func NewBumpsFrom(pts [][4]float64) *Bumps {
+	maxD := 0.01
+	for _, p := range pts {
+		maxD = math.Max(maxD, p[2])
+	}
+	b := &Bumps{cell: maxD * 2, cells: map[[2]int][]bump{}}
+	for _, p := range pts {
+		s := p[2] / 2.3548
+		if s <= 0 {
+			continue
+		}
+		key := [2]int{int(math.Floor(p[0] / b.cell)), int(math.Floor(p[1] / b.cell))}
+		b.cells[key] = append(b.cells[key], bump{p[0], p[1], p[3], s * s})
+		if 3*s > b.cut {
+			b.cut = 3 * s
+		}
+	}
+	return b
+}

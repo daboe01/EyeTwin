@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"os/exec"
@@ -15,6 +16,7 @@ import (
 
 	"augenzwilling/eye"
 	"augenzwilling/iolm"
+	"augenzwilling/optics"
 	"augenzwilling/sim"
 )
 
@@ -210,6 +212,49 @@ func main() {
 		out["changes"] = changes
 		out["warnings"] = warns
 		writeJSON(w, out)
+	})
+	mux.HandleFunc("/api/maptogrid", func(w http.ResponseWriter, r *http.Request) {
+		// CSV-Karte auf das Raster des Editors abtasten
+		req := struct {
+			CSV    string  `json:"csv"`
+			Step   float64 `json:"step"`
+			Factor float64 `json:"factor"` // Multiplikator für die Werte (z. B. 1000 für mm → µm)
+			X0     float64 `json:"x0"`
+			Y0     float64 `json:"y0"`
+			DStep  float64 `json:"dstep"`
+			NX     int     `json:"nx"`
+			NY     int     `json:"ny"`
+		}{Step: 0.1, Factor: 1}
+		if err := decodeConfig(r, &req); err != nil {
+			fail(w, err)
+			return
+		}
+		g, note, err := eye.ParseMapCSV(req.CSV, req.Step, req.Factor)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		if req.NX <= 0 || req.NY <= 0 || req.NX*req.NY > 4000000 || req.DStep <= 0 {
+			fail(w, fmt.Errorf("ungültiges Zielraster"))
+			return
+		}
+		out := &optics.Grid{X0: req.X0, Y0: req.Y0, DX: req.DStep, DY: req.DStep, NX: req.NX, NY: req.NY, V: make([]float64, req.NX*req.NY)}
+		xmin, xmax := g.X0, g.X0+float64(g.NX-1)*g.DX
+		ymin, ymax := g.Y0, g.Y0+float64(g.NY-1)*g.DY
+		mn, mx := math.Inf(1), math.Inf(-1)
+		for j := 0; j < req.NY; j++ {
+			y := req.Y0 + float64(j)*req.DStep
+			for i := 0; i < req.NX; i++ {
+				x := req.X0 + float64(i)*req.DStep
+				if x < xmin || x > xmax || y < ymin || y > ymax {
+					continue
+				}
+				v := g.Eval(x, y)
+				out.V[j*req.NX+i] = v
+				mn, mx = math.Min(mn, v), math.Max(mx, v)
+			}
+		}
+		writeJSON(w, map[string]interface{}{"data": eye.EncodeGrid(out), "note": note, "min": mn, "max": mx})
 	})
 	if dir != "" {
 		mux.Handle("/", http.FileServer(http.Dir(dir)))

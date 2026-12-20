@@ -289,6 +289,29 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		m.note("Descemetfalten: Amplitude %.1f µm, Periode %.0f µm", cc.Folds.AmpUm, cc.Folds.PeriodUm)
 	}
 
+	// --- gezeichnete / importierte Ebenen-Karten ---
+	if len(cc.Layers) > 0 {
+		nA := c.Eye.NAqueous
+		behindStroma := []*optics.Surface{}
+		if dsaekInterface != nil {
+			behindStroma = append(behindStroma, dsaekInterface)
+		}
+		behindStroma = append(behindStroma, sStromaPost, sDMPost, sEndo)
+		ls := map[string]layerSurfaces{
+			"surface": {front: []*optics.Surface{sTear}, phaseAt: sTear, dnFront: cc.NTear - 1,
+				behind: []*optics.Surface{sTear}, shift: -1, dnThick: cc.NTear - 1},
+			"epi": {front: []*optics.Surface{sEpi}, phaseAt: sEpi, dnFront: cc.NEpi - cc.NTear,
+				behind: []*optics.Surface{sTear, sEpi}, shift: -1, dnThick: cc.NEpi - 1},
+			"stroma": {front: []*optics.Surface{sStroma}, phaseAt: sStroma, dnFront: cc.NStroma - cc.NEpi,
+				behind: behindStroma, shift: 1, dnThick: cc.NStroma - nA},
+			"back": {front: []*optics.Surface{sStromaPost, sDMPost, sEndo}, phaseAt: sEndo, dnFront: nA - cc.NStroma,
+				behind: []*optics.Surface{sDMPost, sEndo}, shift: 1, dnThick: cc.NDM - nA},
+		}
+		if err := applyLayerMaps(m, cc.Layers, ls); err != nil {
+			return nil, err
+		}
+	}
+
 	// --- Brille ---
 	if c.Spectacles.Enable && !o.BareEye {
 		sp := c.Spectacles

@@ -146,6 +146,67 @@ var AZLabelFont = nil;
 
 @end
 
+
+// --------------------------------------------------------------------------------
+// AZCanvasView – Zeichenfläche des Hornhaut-Editors (HTML-Canvas in einer CPView)
+// --------------------------------------------------------------------------------
+
+@implementation AZCanvasView : CPView
+{
+    JSObject    editor @accessors;
+    id          controller @accessors;
+}
+
+- (id)initWithFrame:(CGRect)aFrame
+{
+    self = [super initWithFrame:aFrame];
+    if (self)
+    {
+        var c = document.createElement("canvas");
+        c.width = 600;
+        c.height = 600;
+        c.style.position = "absolute";
+        c.style.left = "0px";
+        c.style.top = "0px";
+        c.style.cursor = "crosshair";
+        _DOMElement.appendChild(c);
+        editor = new AZCorneaEditor(c);
+        c.addEventListener("mousemove", function(e)
+        {
+            var r = c.getBoundingClientRect();
+            editor.hover(e.clientX - r.left, e.clientY - r.top);
+            AZFlush();
+        });
+    }
+    return self;
+}
+
+- (CGPoint)_p:(CPEvent)e
+{
+    return [self convertPoint:[e locationInWindow] fromView:nil];
+}
+
+- (void)mouseDown:(CPEvent)e
+{
+    [controller _edSync];
+    var p = [self _p:e];
+    editor.pointer("down", p.x, p.y);
+}
+
+- (void)mouseDragged:(CPEvent)e
+{
+    var p = [self _p:e];
+    editor.pointer("move", p.x, p.y);
+}
+
+- (void)mouseUp:(CPEvent)e
+{
+    var p = [self _p:e];
+    editor.pointer("up", p.x, p.y);
+}
+
+@end
+
 // --------------------------------------------------------------------------------
 // AppController
 // --------------------------------------------------------------------------------
@@ -188,6 +249,12 @@ var AZLabelFont = nil;
     JSObject        iolmChecks;
     JSObject        iolmRoles;
     CPTextView      iolmReport;
+
+    // Hornhaut-Editor
+    JSObject        ed;
+    JSObject        edc;        // Bedienelemente
+    CPTextField     edStatus;
+    CPTextField     edSummary;
 }
 
 - (void)applicationDidFinishLaunching:(CPNotification)aNotification
@@ -492,10 +559,18 @@ var AZLabelFont = nil;
         else if (f.type === "file")
             [f.control setStringValue:v ? ("geladen: " + Math.round(v.length / 1024) + " kB") : @"keine Datei"];
     }
+    if (ed)
+        [self _edSync];
 }
 
 - (void)_pushFormsIntoConfig
 {
+    if (ed)
+    {
+        var use = [edc.use state] === CPOnState;
+        config.cornea.layers = use ? ed.toLayerMaps() : [];
+        config.cornea.editor = ed.isEmpty() && !ed.bg ? null : ed.exportProject(true);
+    }
     for (var i = 0; i < fields.length; i++)
     {
         var f = fields[i];
@@ -609,6 +684,10 @@ var AZLabelFont = nil;
             })(base, c);
             config = base;
             [me _pullConfigIntoForms];
+            if (ed)
+            {
+                ed.importProject(config.cornea && config.cornea.editor ? config.cornea.editor : null, function() { [me _edChanged]; AZFlush(); });
+            }
             [me setStatus:@"Konfiguration „" + name + "“ geladen."];
         }
         catch (e)
@@ -737,7 +816,7 @@ var AZLabelFont = nil;
     [wf setImageScaling:CPImageScaleProportionallyUpOrDown];
     [c3 addSubview:wf];
     views.wavefront = wf;
-    [self _tab:@"PSF & Wellenfront" view:c3];
+    [self _tab:@"PSF/Wellenfront" view:c3];
 
     // MTF & Zernike
     var sv4 = [[CPScrollView alloc] initWithFrame:CGRectMake(0, 0, W, H)];
@@ -751,7 +830,7 @@ var AZLabelFont = nil;
     views.mtf = mtf;
     views.zernike = zer;
     [sv4 setDocumentView:d4];
-    [self _tab:@"MTF & Zernike" view:sv4];
+    [self _tab:@"MTF/Zernike" view:sv4];
 
     // Defokuskurve
     var c5 = [[CPView alloc] initWithFrame:CGRectMake(0, 0, W, H)];
@@ -812,9 +891,10 @@ var AZLabelFont = nil;
     [notesView setFont:[CPFont systemFontOfSize:12.0]];
     [ns setDocumentView:notesView];
     [c7 addSubview:ns];
-    [self _tab:@"Kennzahlen & Hinweise" view:c7];
+    [self _tab:@"Kennzahlen" view:c7];
 
-    [self _tab:@"IOLMaster-Import" view:[self _buildIOLMasterTab:CGRectMake(0, 0, W, H)]];
+    [self _tab:@"Hornhaut-Editor" view:[self _buildEditorTab:CGRectMake(0, 0, W, H)]];
+    [self _tab:@"IOLMaster" view:[self _buildIOLMasterTab:CGRectMake(0, 0, W, H)]];
 }
 
 - (void)changeZoom:(id)sender
@@ -855,8 +935,9 @@ var AZLabelFont = nil;
     [self _pushFormsIntoConfig];
     [self setBusy:YES];
     [self setStatus:@"Raytracing und Beugungsrechnung laufen …"];
-    var me = self, t0 = Date.now();
-    AZPost("api/simulate", config, function(r)
+    var me = self, t0 = Date.now(), payload = AZCopy(config);
+    if (payload.cornea) payload.cornea.editor = null;
+    AZPost("api/simulate", payload, function(r)
     {
         [me setBusy:NO];
         [me _showResult:r];
@@ -1229,6 +1310,8 @@ var AZLabelFont = nil;
     };
     if (r.lens)
         setOv("anterior", r.lens.overlay, r.lens.ok ? ("Linsendichte-Index " + AZFmt(r.lens.index, 3) + " → Kerngrad " + AZFmt(r.lens.nuclear, 2) + "\n" + r.lens.note) : r.lens.note);
+    iolm.lastPupil = r.pupil || null;
+    iolm.lastFrontal = iolmRoles.frontal.data || null;
     if (r.pupil)
         setOv("frontal", r.pupil.overlay, r.pupil.ok ? ("Pupille " + AZFmt(r.pupil.pupilMm, 2) + " mm\n" + r.pupil.note) : r.pupil.note);
     if (r.foveaNote)
@@ -1248,6 +1331,343 @@ var AZLabelFont = nil;
         t += "\n\nHinweise:\n" + r.warnings.map(function(w) { return "  ⚠ " + w; }).join("\n");
     t += "\n\nGrenzen: Der OCT-Linsendichte-Index ist ein heuristisches Maß aus dem komprimierten PDF-Bild und muss an eigenen Daten (z. B. LOCS III, Visus) kalibriert werden (Felder „OCT-Index für Grad 0/1“). Ohne gemessene Refraktion beruht die Linsenbrechkraft auf dem Navarro-Modell.";
     [iolmReport setString:t];
+}
+
+// --------------------------------------------------------------------------------
+// Hornhaut-Editor
+// --------------------------------------------------------------------------------
+
+- (CPView)_buildEditorTab:(CGRect)f
+{
+    var sv = [[CPScrollView alloc] initWithFrame:f];
+    [sv setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [sv setAutohidesScrollers:YES];
+    var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 925, 1010)];
+    var cv = [[AZCanvasView alloc] initWithFrame:CGRectMake(10, 10, 600, 600)];
+    [cv setController:self];
+    [doc addSubview:cv];
+    ed = [cv editor];
+    var me = self;
+
+    edStatus = [CPTextField labelWithTitle:@"Zeichnen: Maus gedrückt halten und ziehen. Linie, Kreis und Gauß-Hügel: vom Startpunkt aus aufziehen."];
+    [edStatus setFrame:CGRectMake(10, 616, 600, 20)];
+    [edStatus setFont:[CPFont systemFontOfSize:11.0]];
+    [doc addSubview:edStatus];
+    ed.onStatus = function(t) { [edStatus setStringValue:t]; };
+
+    var help = [CPTextField labelWithTitle:@"Aufsicht aus Sicht des Untersuchers (x nach rechts, y nach oben, Ursprung = optische Achse). Jede Schicht hat eigene Karten; der Editor zeigt die gewählte Schicht/Größe. Höhen: + = Verschiebung nach vorn. Werte der Vorlagen sind Startwerte, nicht kalibriert."];
+    [help setLineBreakMode:CPLineBreakByWordWrapping];
+    [help setFrame:CGRectMake(10, 638, 600, 44)];
+    [help setFont:[CPFont systemFontOfSize:11.0]];
+    [help setTextColor:[CPColor colorWithHexString:@"666666"]];
+    [doc addSubview:help];
+
+    edSummary = [CPTextField labelWithTitle:@""];
+    [edSummary setLineBreakMode:CPLineBreakByWordWrapping];
+    [edSummary setFrame:CGRectMake(10, 690, 600, 140)];
+    [edSummary setFont:[CPFont systemFontOfSize:12.0]];
+    [doc addSubview:edSummary];
+    ed.onChange = function() { [me _edChanged]; };
+
+    edc = {};
+    var x = 620, y = 10, lw = 128, cw = 172;
+    var lab = function(t, yy) {
+        var l = [CPTextField labelWithTitle:t];
+        [l setFrame:CGRectMake(x, yy + 4, lw, 20)];
+        [l setFont:[CPFont systemFontOfSize:12.0]];
+        [doc addSubview:l];
+        return l;
+    };
+    var sec = function(t) {
+        y += 6;
+        var l = [CPTextField labelWithTitle:t];
+        [l setFont:[CPFont boldSystemFontOfSize:13.0]];
+        [l setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
+        [l setFrame:CGRectMake(x, y, 350, 20)];
+        [doc addSubview:l];
+        y += 24;
+    };
+    var pop = function(label, items, key) {
+        lab(label, y);
+        var p = [[CPPopUpButton alloc] initWithFrame:CGRectMake(x + lw, y, cw, 26) pullsDown:NO];
+        for (var i = 0; i < items.length; i++)
+        {
+            [p addItemWithTitle:items[i][1]];
+            [[p lastItem] setRepresentedObject:items[i][0]];
+        }
+        [p setTarget:me];
+        [p setAction:@selector(_edSync)];
+        [doc addSubview:p];
+        edc[key] = p;
+        y += 30;
+        return p;
+    };
+    var fld = function(label, val, key) {
+        lab(label, y);
+        var t = [[CPTextField alloc] initWithFrame:CGRectMake(x + lw, y, 80, 26)];
+        [t setEditable:YES];
+        [t setBezeled:YES];
+        [t setAlignment:CPRightTextAlignment];
+        [t setStringValue:String(val).replace(".", ",")];
+        [t setTarget:me];
+        [t setAction:@selector(_edSync)];
+        [doc addSubview:t];
+        edc[key] = t;
+        y += 30;
+        return t;
+    };
+    var btn = function(title, sel, xx, w) {
+        var b = [[CPButton alloc] initWithFrame:CGRectMake(xx, y, w, 26)];
+        [b setTitle:title];
+        [b setTarget:me];
+        [b setAction:sel];
+        [doc addSubview:b];
+        return b;
+    };
+
+    sec("Werkzeug");
+    var presets = [["", "– Befund-Vorlage wählen –"]].concat(AZCorneaEditor.PRESETS.map(function(p, i) { return [i, p[0]]; }));
+    var pp = pop("Vorlage", presets, "preset");
+    [pp setAction:@selector(_edPreset:)];
+    pop("Schicht", AZCorneaEditor.LAYERS, "layer");
+    pop("Größe", AZCorneaEditor.KINDS, "kind");
+    pop("Werkzeug", AZCorneaEditor.TOOLS, "tool");
+    fld("Wert", 4, "value");
+    fld("Breite (µm)", 60, "width");
+    var soft = [CPCheckBox checkBoxWithTitle:@"weicher Rand / Profil"];
+    [soft setFrameOrigin:CGPointMake(x + lw, y + 3)];
+    [soft sizeToFit];
+    [soft setState:CPOnState];
+    [soft setTarget:me];
+    [soft setAction:@selector(_edSync)];
+    [doc addSubview:soft];
+    edc.soft = soft;
+    y += 28;
+    fld("Korrelationslänge (µm)", 20, "corrUm");
+    fld("Punktdichte (1/mm²)", 400, "density");
+    fld("Punkt-Ø (µm)", 20, "pdiam");
+    fld("Punkt-Höhe (µm)", -5, "pheight");
+    btn("Rückgängig", @selector(_edUndo:), x, 97);
+    btn("Karte leeren", @selector(_edClearLayer:), x + 101, 97);
+    btn("Alles leeren", @selector(_edClearAll:), x + 202, 98);
+    y += 32;
+    var all = [CPCheckBox checkBoxWithTitle:@"alle Schichten/Größen anzeigen"];
+    [all setFrameOrigin:CGPointMake(x, y + 3)];
+    [all sizeToFit];
+    [all setTarget:me];
+    [all setAction:@selector(_edSync)];
+    [doc addSubview:all];
+    edc.showAll = all;
+    y += 28;
+
+    sec("Hintergrundfoto");
+    btn("Foto laden …", @selector(_edPhoto:), x, 148);
+    btn("IOLMaster-Bild", @selector(_edIOLM:), x + 152, 148);
+    y += 32;
+    btn("Limbus-Punkte setzen", @selector(_edLimbus:), x, 148);
+    btn("Limbus übernehmen", @selector(_edLimbusDone:), x + 152, 148);
+    y += 32;
+    btn("Pupillenmitte setzen", @selector(_edPupil:), x, 148);
+    btn("Foto entfernen", @selector(_edPhotoRemove:), x + 152, 148);
+    y += 32;
+    fld("Limbus-Ø / WTW (mm)", 11.8, "wtw");
+    lab("Deckkraft", y);
+    var sl = [[CPSlider alloc] initWithFrame:CGRectMake(x + lw, y + 2, cw, 24)];
+    [sl setMinValue:0.1];
+    [sl setMaxValue:1.0];
+    [sl setDoubleValue:0.8];
+    [sl setTarget:me];
+    [sl setAction:@selector(_edOpacity:)];
+    [sl setContinuous:YES];
+    [doc addSubview:sl];
+    y += 32;
+
+    sec("Dateien");
+    btn("Projekt speichern", @selector(_edSave:), x, 148);
+    btn("Projekt laden …", @selector(_edLoad:), x + 152, 148);
+    y += 32;
+    btn("CSV in Karte laden …", @selector(_edCSVIn:), x, 148);
+    btn("Karte als CSV", @selector(_edCSVOut:), x + 152, 148);
+    y += 32;
+    var unit = [[CPPopUpButton alloc] initWithFrame:CGRectMake(x, y, 300, 26) pullsDown:NO];
+    [unit addItemsWithTitles:["CSV-Werte in µm bzw. Anteil 0–1", "CSV-Werte in mm (Höhe/Dicke)"]];
+    [doc addSubview:unit];
+    edc.csvUnit = unit;
+    y += 34;
+
+    sec("Simulation");
+    var use = [CPCheckBox checkBoxWithTitle:@"Befunde in Simulation verwenden"];
+    [use setFrameOrigin:CGPointMake(x, y + 3)];
+    [use sizeToFit];
+    [use setState:CPOnState];
+    [doc addSubview:use];
+    edc.use = use;
+    y += 30;
+    var go = btn("Übernehmen & simulieren", @selector(_edApply:), x, 300);
+    y += 40;
+
+    [doc setFrameSize:CGSizeMake(925, MAX(y, 840))];
+    [sv setDocumentView:doc];
+    [self _edSync];
+    [self _edChanged];
+    return sv;
+}
+
+- (JSObject)_edVal:(CPString)key
+{
+    var c = edc[key];
+    if ([c isKindOfClass:[CPPopUpButton class]])
+        return [[c selectedItem] representedObject];
+    if ([c isKindOfClass:[CPCheckBox class]])
+        return [c state] === CPOnState;
+    var v = parseFloat([c stringValue].replace(",", "."));
+    return isNaN(v) ? 0 : v;
+}
+
+- (void)_edSelect:(CPPopUpButton)p value:(id)v
+{
+    for (var i = 0; i < [p numberOfItems]; i++)
+        if ([[p itemAtIndex:i] representedObject] == v)
+            [p selectItemAtIndex:i];
+}
+
+- (void)_edSync
+{
+    if (!ed) return;
+    ed.setTool({
+        layer: [self _edVal:"layer"], kind: [self _edVal:"kind"], tool: [self _edVal:"tool"],
+        value: [self _edVal:"value"], width: [self _edVal:"width"], soft: [self _edVal:"soft"],
+        corrUm: [self _edVal:"corrUm"], density: [self _edVal:"density"], pdiam: [self _edVal:"pdiam"], pheight: [self _edVal:"pheight"]
+    });
+    ed.showAll = [self _edVal:"showAll"];
+    ed.wtw = [self _edVal:"wtw"] || 11.8;
+    if (config && config.view)
+    {
+        var pf = nil;
+        for (var i = 0; i < fields.length; i++)
+            if (fields[i].path === "view.pupilMm") pf = fields[i].control;
+        var pv = pf ? parseFloat([pf stringValue].replace(",", ".")) : config.view.pupilMm;
+        ed.pupilMm = isNaN(pv) ? 4 : pv;
+    }
+    ed.render();
+}
+
+- (void)_edPreset:(id)sender
+{
+    var idx = [[sender selectedItem] representedObject];
+    if (idx === "" || idx === null || idx === undefined) return;
+    var p = AZCorneaEditor.PRESETS[idx][1];
+    [self _edSelect:edc.layer value:p.layer];
+    [self _edSelect:edc.kind value:p.kind];
+    [self _edSelect:edc.tool value:p.tool];
+    var set = function(k, v) { if (v !== undefined) [edc[k] setStringValue:String(v).replace(".", ",")]; };
+    set("value", p.value);
+    set("width", p.width);
+    set("corrUm", p.corrUm);
+    set("density", p.density);
+    set("pdiam", p.pdiam);
+    set("pheight", p.pheight);
+    [edc.soft setState:p.soft === false ? CPOffState : CPOnState];
+    [self _edSync];
+    var hint = { line: "Linie aufziehen", circle: "Kreis vom Mittelpunkt aus aufziehen", gauss: "Hügel vom Mittelpunkt aus aufziehen (Radius ≈ 2σ)", brush: "mit gedrückter Maus malen", spray: "mit gedrückter Maus über den Bereich streichen" }[p.tool] || "";
+    [edStatus setStringValue:@"Vorlage „" + AZCorneaEditor.PRESETS[idx][0] + "“: " + hint + "."];
+}
+
+- (void)_edChanged
+{
+    [edSummary setStringValue:@"Gezeichnete Befunde:\n" + ed.summary()];
+}
+
+- (void)_edUndo:(id)s { ed.undo(); }
+- (void)_edClearLayer:(id)s { [self _edSync]; ed.clearLayer(); }
+- (void)_edClearAll:(id)s { ed.clearAll(); }
+- (void)_edOpacity:(id)s { ed.setOpacity([s doubleValue]); }
+- (void)_edPhotoRemove:(id)s { ed.removeBackground(); }
+
+- (void)_edPhoto:(id)sender
+{
+    AZPickFile("image/*", "dataurl", function(data, name)
+    {
+        ed.setBackground(data, null, function() { [edStatus setStringValue:@"Foto „" + name + "“ geladen – jetzt Limbus-Punkte setzen, um den Maßstab festzulegen."]; AZFlush(); });
+    });
+}
+
+- (void)_edIOLM:(id)sender
+{
+    var p = iolm.lastPupil, me = self;
+    if (!p || !p.ok || !iolm.lastFrontal)
+    {
+        [edStatus setStringValue:@"Kein ausgewertetes IOLMaster-Frontalbild – zuerst im Reiter „IOLMaster“ analysieren."];
+        return;
+    }
+    ed.setBackground(iolm.lastFrontal, { a: p.mmPerPx, pcx: p.cx, pcy: p.cy, wtw: p.limbusPx * p.mmPerPx }, function()
+    {
+        ed.bg.limbus = { cx: p.cx, cy: p.cy, r: p.limbusPx / 2 };
+        [me _edSync];
+        [edc.wtw setStringValue:String((p.limbusPx * p.mmPerPx).toFixed(1)).replace(".", ",")];
+        [edStatus setStringValue:@"IOLMaster-Frontalbild kalibriert übernommen (" + (1000 * p.mmPerPx).toFixed(1) + " µm/px, Ursprung = Pupillenmitte)."];
+        AZFlush();
+    });
+}
+
+- (void)_edLimbus:(id)s { [self _edSync]; [edStatus setStringValue:ed.startCalib("limbus")]; }
+- (void)_edPupil:(id)s { [edStatus setStringValue:ed.startCalib("pupil")]; }
+- (void)_edLimbusDone:(id)s { [self _edSync]; [edStatus setStringValue:ed.finishLimbus([self _edVal:"wtw"])]; }
+
+- (void)_edSave:(id)sender
+{
+    AZDownload("hornhaut-befund.json", JSON.stringify(ed.exportProject(true)));
+}
+
+- (void)_edLoad:(id)sender
+{
+    var me = self;
+    AZPickFile(".json,application/json", "text", function(text, name)
+    {
+        try
+        {
+            var p = JSON.parse(text);
+            if (p.cornea && p.cornea.editor) p = p.cornea.editor;
+            ed.importProject(p, function() { [me _edChanged]; [edStatus setStringValue:@"Projekt „" + name + "“ geladen."]; AZFlush(); });
+        }
+        catch (e) { [edStatus setStringValue:@"Keine gültige Projektdatei: " + e]; }
+    });
+}
+
+- (void)_edCSVIn:(id)sender
+{
+    [self _edSync];
+    var me = self, t = ed.tool, factor = [edc.csvUnit indexOfSelectedItem] === 1 ? 1000 : 1;
+    if (t.kind === "points") { [edStatus setStringValue:@"CSV-Import ist für Punkte nicht möglich – andere Größe wählen."]; return; }
+    AZPickFile(".csv,.txt,.tsv", "text", function(text, name)
+    {
+        var N = AZCorneaEditor.N, st = AZCorneaEditor.STEP, x0 = -AZCorneaEditor.EXT + st / 2;
+        AZPost("api/maptogrid", { csv: text, step: 0.1, factor: factor, x0: x0, y0: x0, dstep: st, nx: N, ny: N }, function(r)
+        {
+            ed.addGrid(t.layer, t.kind, r.data);
+            [edStatus setStringValue:@"„" + name + "“ → " + t.layer + "/" + t.kind + ": " + r.note + " (Werte " + AZFmt(r.min, 2) + " … " + AZFmt(r.max, 2) + ")"];
+        }, function(e) { [edStatus setStringValue:@"CSV nicht lesbar: " + e]; });
+    });
+}
+
+- (void)_edCSVOut:(id)sender
+{
+    [self _edSync];
+    var csv = ed.exportCSV();
+    if (!csv) { [edStatus setStringValue:@"Die gewählte Karte ist leer."]; return; }
+    var blob = new Blob([csv], { type: "text/csv" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "karte-" + ed.tool.layer + "-" + ed.tool.kind + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function() { document.body.removeChild(a); }, 100);
+}
+
+- (void)_edApply:(id)sender
+{
+    [edc.use setState:CPOnState];
+    [self simulate:nil];
+    [rightTabs selectTabViewItemAtIndex:0];
 }
 
 @end

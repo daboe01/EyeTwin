@@ -50,12 +50,14 @@ type CorneaCfg struct {
 	PostAxis   float64 `json:"postAxis"`
 	PostQ      float64 `json:"postQ"`
 
-	Keratoconus KCCfg     `json:"keratoconus"`
-	Maps        MapsCfg   `json:"maps"`
-	TearBreakup ScreenCfg `json:"tearBreakup"`
-	Guttae      GuttaeCfg `json:"guttae"`
-	Folds       FoldsCfg  `json:"folds"`
-	Haze        ScreenCfg `json:"haze"`
+	Keratoconus KCCfg       `json:"keratoconus"`
+	Maps        MapsCfg     `json:"maps"`
+	TearBreakup ScreenCfg   `json:"tearBreakup"`
+	Guttae      GuttaeCfg   `json:"guttae"`
+	Folds       FoldsCfg    `json:"folds"`
+	Haze        ScreenCfg   `json:"haze"`
+	Layers      []LayerMap  `json:"layers"` // gezeichnete/importierte Befunde (Editor)
+	Editor      interface{} `json:"editor"` // Zeichenprojekt des Editors (nur für die Oberfläche)
 }
 
 // KCCfg: synthetischer Keratokonus (gaußförmige Vorwölbung).

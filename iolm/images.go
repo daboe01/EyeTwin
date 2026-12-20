@@ -264,8 +264,10 @@ type PupilResult struct {
 	PupilPx  float64 `json:"pupilPx"`
 	LimbusPx float64 `json:"limbusPx"`
 	MmPerPx  float64 `json:"mmPerPx"`
-	DecX     float64 `json:"decX"` // Pupillenzentrum relativ zum Limbuszentrum (mm)
-	DecY     float64 `json:"decY"`
+	Cx       float64 `json:"cx"` // Pupillenzentrum (Pixel)
+	Cy       float64 `json:"cy"`
+	Width    int     `json:"width"`
+	Height   int     `json:"height"`
 	Overlay  string  `json:"overlay"`
 	Note     string  `json:"note"`
 }
@@ -378,6 +380,7 @@ func AnalyzeFrontal(g *Gray, wtw float64) PupilResult {
 	res.OK = true
 	res.PupilPx, res.LimbusPx, res.MmPerPx = 2*rp, 2*rl, mm
 	res.PupilMm = 2 * rp * mm
+	res.Cx, res.Cy, res.Width, res.Height = cx, cy, g.W, g.H
 	o := overlay(g)
 	circle(o, cx, cy, rp, color.RGBA{244, 114, 48, 255})
 	circle(o, cx, cy, rl, color.RGBA{37, 125, 224, 255})

@@ -197,8 +197,8 @@ nutzt alle Prozessorkerne.
     \ui{Bild}). Zahlen dürfen mit Komma oder Punkt eingegeben werden. Änderungen wirken erst beim
     nächsten \ui{Simulieren}.
   \item[Rechte Seite: Ergebnisse]
-    \ui{Netzhautbild}, \ui{Vorlage}, \ui{PSF \& Wellenfront}, \ui{MTF \& Zernike}, \ui{Defokuskurve},
-    \ui{Schnittbild}, \ui{Kennzahlen \& Hinweise}, \ui{IOLMaster-Import}.
+    \ui{Netzhautbild}, \ui{Vorlage}, \ui{PSF/Wellenfront}, \ui{MTF/Zernike}, \ui{Defokuskurve},
+    \ui{Schnittbild}, \ui{Kennzahlen}, \ui{Hornhaut-Editor}, \ui{IOLMaster}.
 \end{description}
 
 \section{Typischer Arbeitsablauf}
@@ -207,7 +207,7 @@ nutzt alle Prozessorkerne.
   \item Im Reiter \ui{Auge} unter \ui{Vorlage} einen Beispielfall wählen und \ui{Laden} drücken – oder
         Parameter einzeln setzen.
   \item \ui{Simulieren}. Das Netzhautbild erscheint; die Statuszeile meldet Warnungen.
-  \item Im Reiter \ui{Kennzahlen \& Hinweise} Refraktion, Visusschätzung und die Modellbeschreibung prüfen.
+  \item Im Reiter \ui{Kennzahlen} Refraktion, Visusschätzung und die Modellbeschreibung prüfen.
   \item Korrektur ergänzen, z.\,B. im Reiter \ui{Korrektur} mit
         \ui{Berechnete Refraktion als Brille übernehmen}, und erneut simulieren.
   \item Für Multifokallinsen oder Presbyopie \ui{Defokuskurve} berechnen.
@@ -516,7 +516,7 @@ Die Zeile über dem Bild gibt den Maßstab an (Bogenminuten und µm Netzhaut pro
 unten rechts ist \SI{100}{\micro m} (bei kleinen Bildern \SI{50}{\micro m}) lang. Mit \ui{Zoom} lässt sich
 vergrößern. Der Reiter \ui{Vorlage} zeigt das unveränderte Eingabebild in derselben Abtastung.
 
-\section{PSF und Wellenfront}
+\section{PSF/Wellenfront}
 \begin{itemize}[leftmargin=*]
   \item \textbf{PSF:} polychromatische Punktbildfunktion, logarithmisch über 4 Dekaden, Ausschnitt $\pm 12\arcmin$,
         weißer Strich = 5\arcmin. Halos multifokaler Linsen, Koma beim Keratokonus oder Streulicht sind hier direkt sichtbar.
@@ -524,7 +524,7 @@ vergrößern. Der Reiter \ui{Vorlage} zeigt das unveränderte Eingabebild in der
         negativ, rot = positiv). Diffraktive Profile und Streuschirme sind darin bewusst \emph{nicht} enthalten.
 \end{itemize}
 
-\section{MTF und Zernike}
+\section{MTF/Zernike}
 Die MTF-Grafik zeigt die radial gemittelte, horizontale und vertikale Modulationsübertragung (polychromatisch),
 die beugungsbegrenzte MTF bei gleicher Pupille sowie die Erkennungsschwelle der Visusschätzung
 (Abschnitt~\ref{sec:visus}). Der Schnittpunkt mit der Schwelle bestimmt den geschätzten Visus.
@@ -553,7 +553,7 @@ Vertikaler Meridionalschnitt mit Hornhaut, Iris, Linse/IOL, Brille, Kontaktlinse
 sieben Strahlen (\SI{555}{nm}) durch die Pupille. Darunter die Hornhautschichten im Zentrum ($\pm\SI{1.5}{mm}$)
 mit stark überhöhter Tiefe – hier sieht man z.\,B.\ Epitheldicke, Keratokonus-Profil oder DSAEK-Lentikel.
 
-\section{Kennzahlen und Hinweise}
+\section{Kennzahlen}
 
 \begin{longtable}{L{5.0cm}L{9.6cm}}
 \toprule
@@ -574,6 +574,117 @@ PSF-Raster & tatsächliches $N$, Abtastung und Pupillenabtastpunkte (das Raster 
 
 Unter der Tabelle stehen Warnungen, die Modellbeschreibung (z.\,B.\ berechnete IOL-Stärke, aktive Pathologien)
 und alle Zernike-Koeffizienten bis zur 6.\ Ordnung.
+
+% =====================================================================================
+\chapter{Hornhaut-Editor}\label{kap:editor}
+
+\section{Idee}
+Im Reiter \ui{Hornhaut-Editor} lassen sich beliebige Hornhautbefunde grafisch einzeichnen – unabhängig von
+den fest eingebauten Pathologien. Gezeichnet wird in der Aufsicht (Blick des Untersuchers, $x$ nach rechts,
+$y$ nach oben, Ursprung = optische Achse) auf \emph{Karten}. Jede Karte gehört zu einer \emph{Schicht} und einer
+\emph{Größe}. Alle Striche werden als Vektoren gespeichert und für die Simulation auf ein Raster von
+$600\times600$ Punkten ($\pm\SI{6}{mm}$, \SI{20}{\micro m}) gerechnet.
+
+\begin{longtable}{L{3.6cm}L{11.0cm}}
+\toprule
+\textbf{Schicht} & \textbf{betroffene Flächen}\\\midrule\endhead
+Oberfläche & Grenzfläche Luft/Tränenfilm\\
+Epithel & Grenzfläche Tränenfilm/Epithel; Dicke = Epitheldicke\\
+Bowman/Stroma & Grenzfläche Epithel/Stroma; Volumenbefunde des Stromas; Dicke = Stromadicke\\
+Rückfläche & Descemet und Endothel bewegen sich gemeinsam als hintere Lamelle (Grenze zum Kammerwasser)\\
+\bottomrule
+\end{longtable}
+
+\begin{longtable}{L{3.6cm}L{11.0cm}}
+\toprule
+\textbf{Größe} & \textbf{Bedeutung und physikalische Umsetzung}\\\midrule\endhead
+Höhe (µm) & Verschiebung der Grenzfläche, \emph{positiv = nach vorn} (zum Betrachter). Grobe Anteile (über ca.\ \SI{0.15}{mm}) werden in die Fläche eingerechnet und geraytract, feine Anteile wirken als dünne Phasenstörung $\Delta\mathrm{OPL} = h\,(n_\text{hinten}-n_\text{vorn})$.\\
+Dicke (µm) & Dickenänderung der Schicht. Bei Oberfläche und Epithel wandert die Vorderfläche nach vorn, bei Stroma und Rückfläche wandern die dahinterliegenden Flächen nach hinten (z.\,B.\ Ödem).\\
+Streuung (0–1) & Streuanteil $S$ eines feinkörnigen Phasenschirms mit wählbarer Korrelationslänge ($S = 1-e^{-\sigma_\varphi^2}$, Abschnitt~\ref{sec:streuung}). Kleine Korrelationslängen: Schleier; große: Kleinwinkelstreuung.\\
+Absorption (0–1) & Lichtverlust $A$; Transmission $1-A$.\\
+Δ optischer Weg (µm) & zusätzlicher optischer Weg, z.\,B.\ Brechzahländerung $\times$ Dicke eines Bereichs.\\
+Punkte & einzelne gaußförmige Erhebungen (Guttae, Bullae, Mikrozysten) mit Durchmesser und Höhe; optisch $\Delta\mathrm{OPL} = h\,\Delta n$ der Grenzfläche.\\
+\bottomrule
+\end{longtable}
+
+\section{Werkzeuge}
+\begin{longtable}{L{3.6cm}L{11.0cm}}
+\toprule
+\textbf{Werkzeug} & \textbf{Bedienung}\\\midrule\endhead
+Pinsel & mit gedrückter Maustaste malen; \ui{Breite} = Halbwertsbreite (weicher Rand) bzw.\ volle Breite (harter Rand)\\
+Linie & vom Start- zum Endpunkt aufziehen; mit weichem Profil ergibt sich ein Grat – ideal für Falten und Striae\\
+Kreis/Scheibe & vom Mittelpunkt aus aufziehen; \ui{Breite} = Breite des weichen Randes\\
+Gauß-Hügel & vom Mittelpunkt aus aufziehen; Radius $\approx 2\sigma$ (Konus, Ödem, Salzmann-Knötchen)\\
+Streuer & über den Bereich streichen; erzeugt Punkte mit \ui{Punktdichte}, \ui{Punkt-Ø} und \ui{Punkt-Höhe} (Größen streuen ±40\,\%)\\
+Radierer & löscht in der gewählten Karte (bei Punkten: Punkte im Bereich)\\
+\bottomrule
+\end{longtable}
+
+Werte addieren sich bei Höhe, Dicke und Δ Weglänge; Streuung und Absorption werden multiplikativ kombiniert
+($1-(1-A_1)(1-A_2)$). \ui{Rückgängig} entfernt den letzten Strich, \ui{Karte leeren} alle Striche der gewählten
+Schicht/Größe. Mit \ui{alle Schichten/Größen anzeigen} werden alle Karten überlagert. Die Statuszeile zeigt
+Position (mm) und Kartenwert unter dem Mauszeiger. Grün eingezeichnet ist die Pupille, weiß die 6-mm-Zone,
+orange der Limbus.
+
+\section{Befund-Vorlagen}
+Die Vorlagen stellen Schicht, Größe, Werkzeug und Startwerte ein; danach wird der Befund gezeichnet und die Werte
+bei Bedarf angepasst.
+
+\begin{longtable}{L{4.6cm}L{10.0cm}}
+\toprule
+\textbf{Vorlage} & \textbf{Einstellung}\\\midrule\endhead
+Descemetfalte & Rückfläche, Höhe 4\,µm, Linie, Breite \SI{60}{\micro m}\\
+LASIK-Flap-Stria & Oberfläche, Höhe 2\,µm, Linie, Breite \SI{80}{\micro m}\\
+Narbe (z.\,B.\ nach Ulkus) & Stroma, Streuung 0,7, Kreis, Korrelationslänge \SI{15}{\micro m}\\
+Narbe: Abflachung & Oberfläche, Höhe $-15$\,µm, Gauß-Hügel\\
+Haze nach PRK & Stroma, Streuung 0,3, Gauß-Hügel\\
+Infiltrat & Stroma, Absorption 0,6, Kreis\\
+Stromaödem (Dicke/Trübung) & Stroma, Dicke $+80$\,µm bzw.\ Streuung 0,25, Gauß-Hügel\\
+Epitheliale Bullae & Oberfläche, Punkte \SI{100}{\micro m}, $+10$\,µm, 25/mm²\\
+Epitheliale Mikrozysten & Epithel, Punkte \SI{20}{\micro m}, $+5$\,µm, 150/mm²\\
+Guttae (Fuchs) & Rückfläche, Punkte \SI{20}{\micro m}, $-5$\,µm (nach hinten), 600/mm²\\
+Bandkeratopathie & Stroma, Absorption 0,6, Pinsel \SI{1.5}{mm}\\
+Salzmann-Knötchen & Oberfläche, Höhe $+40$\,µm, Gauß-Hügel\\
+Ektasie (Oberfläche/Rückfläche) & Höhe $+40$ bzw.\ $+60$\,µm, Gauß-Hügel\\
+Epithelverdickung & Epithel, Dicke $+20$\,µm\\
+CXL-Demarkationslinie & Stroma, Streuung 0,15, Kreis\\
+Tränenfilm-Aufriss (Fleck) & Oberfläche, Dicke $-2$\,µm\\
+\bottomrule
+\end{longtable}
+
+\section{Hintergrundfoto und Kalibrierung}
+Damit Befunde an der richtigen Stelle und in richtiger Größe liegen, kann ein Foto des Auges unterlegt werden
+(Spaltlampe, Retroillumination, Topograph, IOLMaster-Frontalbild):
+\begin{enumerate}[leftmargin=*]
+  \item \ui{Foto laden \dots} – das Foto erscheint zunächst ungefähr eingepasst.
+  \item \ui{Limbus-Punkte setzen} und mindestens drei Punkte rund um den Limbus anklicken, dann \ui{Limbus übernehmen}.
+        Aus dem angepassten Kreis und dem eingetragenen \ui{Limbus-Ø / WTW} folgt der Maßstab (µm pro Bildpunkt).
+  \item \ui{Pupillenmitte setzen} und die Pupillenmitte anklicken – sie wird Ursprung (optische Achse).
+  \item Mit \ui{Deckkraft} lässt sich das Foto abschwächen, um die Karten besser zu sehen.
+\end{enumerate}
+\ui{IOLMaster-Bild} übernimmt das zuletzt im Reiter \ui{IOLMaster} ausgewertete Frontalbild mit automatisch
+erkannter Pupille und Limbus bereits kalibriert. Die Kalibrierung gleicht Maßstab und Lage aus, keine Verkippung
+oder perspektivische Verzerrung; frontale Aufnahmen sind daher am besten geeignet. Das Foto zeigt nur die Lage
+eines Befundes – Höhe, Dicke oder Trübungsgrad werden weiterhin am Werkzeug eingestellt.
+
+\section{Dateien und Simulation}
+\begin{itemize}[leftmargin=*]
+  \item \ui{Projekt speichern}/\ui{Projekt laden}: alle Striche (und das kalibrierte Foto) als JSON-Datei.
+        Die Gesamtkonfiguration (\ui{Speichern} in der Kopfleiste) enthält das Projekt ebenfalls.
+  \item \ui{CSV in Karte laden \dots}: eine beliebige Matrix (Format wie in Abschnitt~\ref{sec:karten}) wird auf das
+        Editorraster abgetastet und der gewählten Schicht/Größe hinzugefügt – z.\,B.\ eine Faltenkarte aus anderer
+        Software. Einheit: µm bzw.\ Anteil 0–1 oder mm.
+  \item \ui{Karte als CSV}: exportiert die gewählte Karte (Raster \SI{40}{\micro m}).
+  \item \ui{Übernehmen \& simulieren} rechnet mit den gezeichneten Befunden. Ist
+        \ui{Befunde in Simulation verwenden} gesetzt, gehen sie auch bei jedem normalen \ui{Simulieren} ein; die
+        Beispielfälle lassen das Gezeichnete unverändert.
+\end{itemize}
+
+\begin{hinweis}[Prüfung]
+Eine im Editor gezeichnete Faltenkarte ergibt dieselbe Bildverschlechterung wie das eingebaute Faltenmodell
+(Strehl 0,042 gegenüber 0,038); ein Oberflächenhügel unterhalb der Mitte erzeugt Myopisierung und negative vertikale
+Koma; Absorption 0,5 halbiert die Transmission (\texttt{go test ./sim -run TestLayerMaps -v}).
+\end{hinweis}
 
 % =====================================================================================
 \chapter{IOLMaster-Import}\label{kap:iolmaster}
@@ -598,7 +709,7 @@ extrahierte Text und die zugeschnittenen Bilder (lokal).
 
 \section{Ablauf}
 \begin{enumerate}[leftmargin=*]
-  \item Reiter \ui{IOLMaster-Import} öffnen und \ui{PDF-Ausdruck laden \dots} wählen.
+  \item Reiter \ui{IOLMaster} öffnen und \ui{PDF-Ausdruck laden \dots} wählen.
   \item Die Seite mit den meisten Biometriebegriffen wird erkannt; ihr Text erscheint unten (links/rechts getrennt).
   \item Für jede der drei Bildrollen wird automatisch ein eingebettetes Bild vorgeschlagen
         (breit $\rightarrow$ OCT, hoch $\rightarrow$ Makula, sonst Frontalbild; Spalte links/rechts $\rightarrow$ Auge).
@@ -870,6 +981,8 @@ IOLMaster-Bildanalyse (synthetisch) & Pupille 3,12\,mm (Soll 3,15\,mm); OCT-Inde
   \item \textbf{Abtastgrenzen:} Sehr feine Strukturen (Guttae $<$ Pupillenabtastung) streuen über das ganze
         PSF-Feld; die Energie bleibt erhalten, die Winkelverteilung ist dann nur genähert. Größeres $N$ hilft.
   \item \textbf{IOLMaster-Import:} nur mit synthetischen Daten geprüft (Kapitel~\ref{kap:iolmaster}).
+  \item \textbf{Editor:} Karten liegen in der Aufsicht (kein freies 3D-Volumen); die Tiefe einer Trübung innerhalb des
+        Stromas ist optisch nahezu ohne Bedeutung. Die Werte der Befund-Vorlagen sind Startwerte.
 \end{itemize}
 
 % =====================================================================================
@@ -884,6 +997,7 @@ IOLMaster-Bildanalyse (synthetisch) & Pupille 3,12\,mm (Soll 3,15\,mm); OCT-Inde
 \texttt{POST /api/throughfocus} & \texttt{\{config, from, to, step\}} $\rightarrow$ Defokuskurve\\
 \texttt{POST /api/solveiol} & Konfiguration $\rightarrow$ IOL-Stärke für \cfg{lens.iol.targetD}\\
 \texttt{POST /api/iolmaster} & Text, Bilder und Optionen $\rightarrow$ angepasste Konfiguration und Befunde\\
+\texttt{POST /api/maptogrid} & CSV-Karte $\rightarrow$ Editorraster (base64, float32)\\
 \bottomrule
 \end{longtable}
 
@@ -919,7 +1033,7 @@ Die vollständige Konfiguration mit allen Standardwerten liefert \texttt{GET /ap
 \toprule
 \textbf{Schlüssel} & \textbf{Inhalt}\\\midrule\endhead
 \cfg{eye} & Achslänge, Vorderkammertiefe, Netzhautradius, Irisebene, Indizes\\
-\cfg{cornea} & Schichten, Indizes, Flächen, \cfg{keratoconus}, \cfg{maps} (\cfg{anterior}, \cfg{posterior}, \cfg{pachy}, \cfg{epi}), \cfg{tearBreakup}, \cfg{guttae}, \cfg{folds}, \cfg{haze}\\
+\cfg{cornea} & Schichten, Indizes, Flächen, \cfg{keratoconus}, \cfg{maps} (\cfg{anterior}, \cfg{posterior}, \cfg{pachy}, \cfg{epi}), \cfg{tearBreakup}, \cfg{guttae}, \cfg{folds}, \cfg{haze}, \cfg{layers} (Ebenen-Karten: \cfg{layer}, \cfg{kind}, Raster als base64-float32 oder \cfg{points}), \cfg{editor} (Zeichenprojekt)\\
 \cfg{keratoplasty} & \cfg{type} (\texttt{none}, \texttt{pk}, \texttt{dsaek}, \texttt{dmek}) und je ein Unterbereich\\
 \cfg{lens} & \cfg{type} (\texttt{navarro}, \texttt{grin}, \texttt{iol}, \texttt{aphakic}), \cfg{iol}, \cfg{cataract}, \cfg{thickMm}, \cfg{nOffset}\\
 \cfg{addon} & \cfg{enable}, \cfg{kind} (\texttt{sulcus}, \texttt{icl}), \cfg{iol}\\
@@ -943,7 +1057,7 @@ IOL-Designs im Schlüssel \cfg{design}: \texttt{monofocal}, \texttt{diff\_bifoca
 \texttt{sim} & Pupillen, Wellenfront, PSF, Faltung, Zernike, Refraktion, MTF, Visus, Defokuskurve, SVG-Grafiken, Tests\\
 \texttt{iolm} & IOLMaster: Textparser, OCT-Linsendichte, Pupillen-/Limbuserkennung, Übernahme\\
 \texttt{fft} & parallele Radix-2-FFT\\
-\texttt{web} & \texttt{AppController.j} (Oberfläche), \texttt{FormSpec.j} (Formulare, deklarativ), \texttt{Presets.j} (Beispielfälle), \texttt{lib/IOLMasterPDF.js} (PDF-Auslese)\\
+\texttt{web} & \texttt{AppController.j} (Oberfläche), \texttt{FormSpec.j} (Formulare, deklarativ), \texttt{Presets.j} (Beispielfälle), \texttt{lib/IOLMasterPDF.js} (PDF-Auslese), \texttt{lib/CorneaEditor.js} (Zeichenlogik des Editors)\\
 \bottomrule
 \end{longtable}
 

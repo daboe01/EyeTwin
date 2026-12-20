@@ -95,7 +95,24 @@ chromatische Aberration des Standardauges zwischen 450 und 650 nm beträgt 1,3 d
 - Keratokonus (5 mm): HOA 1,5 µm, vertikale Koma −1,3 µm; mit formstabiler KL 0,4 µm; mit weicher KL unverändert
 - Defokuskurven: monofokal (1 Gipfel), bifokal (0 und −2,5 dpt), trifokal (0 / −1,25 / −2,5 dpt), EDOF verbreitert
 
-## IOLMaster-Import (Reiter „IOLMaster-Import“)
+## Hornhaut-Editor (Reiter „Hornhaut-Editor“)
+
+Beliebige Hornhautbefunde lassen sich grafisch einzeichnen. Gezeichnet wird in der Aufsicht auf Karten je
+**Schicht** und **Größe**:
+
+- **Schichten:** Oberfläche, Epithel, Bowman/Stroma, Rückfläche (Descemet/Endothel)
+- **Größen:** Höhe, Dicke, Streuung, Absorption, Δ optischer Weg, Punkte
+- **Werkzeuge:** Pinsel, Linie (Falten/Striae), Kreis, Gauß-Hügel, Streuer (Guttae, Bullae, Mikrozysten), Radierer
+- **Befund-Vorlagen**, z. B. Descemetfalte, Flap-Stria, Narbe, Haze, Infiltrat, Ödem, Bandkeratopathie,
+  Salzmann-Knötchen, Ektasie, CXL-Demarkationslinie
+- **Hintergrundfoto** mit Kalibrierung über Limbuspunkte, WTW und Pupillenmitte, oder automatisch aus dem
+  IOLMaster-Frontalbild
+- **Dateien:** Projekt speichern/laden, CSV in Karte laden, Karte als CSV exportieren
+
+Höhen und Dicken werden in die Flächen eingerechnet (grobe Anteile geraytract, feine als Phasenstörung).
+Streuung, Absorption und Punkte wirken als dünne Phasen- bzw. Amplitudenschirme in der jeweiligen Schicht.
+
+## IOLMaster-Import (Reiter „IOLMaster“)
 
 Der Import nutzt den IOLMaster-700-Ausdruck **physikalisch**, also anders als der
 ML-Ansatz von Arens et al. (JMIR AI 2026), der die drei Kontrollbilder als Merkmalsvektoren verwendet:
@@ -150,7 +167,7 @@ eye/          Konfiguration, Modellaufbau, IOL-Designs, Katarakt, Kartenimport
 sim/          Pupillen, Wellenfront, PSF/FFT, Faltung, Zernike, Refraktion, MTF, Defokuskurve, SVG-Grafiken
 iolm/         IOLMaster: Textparser, OCT-Linsendichte, Pupillen-/Limbuserkennung, Übernahme
 fft/          Radix-2-FFT (parallel)
-web/          Cappuccino-Oberfläche (AppController.j, FormSpec.j, Presets.j, lib/IOLMasterPDF.js, pdf.js)
+web/          Cappuccino-Oberfläche (AppController.j, FormSpec.j, Presets.j, lib/IOLMasterPDF.js, lib/CorneaEditor.js, pdf.js)
 testdata/     synthetischer Testausdruck + Generator
 docs/         ausführliches Handbuch (LaTeX + PDF)
 ```
@@ -161,6 +178,7 @@ docs/         ausführliches Handbuch (LaTeX + PDF)
 - `POST /api/simulate`: Konfiguration (JSON, fehlende Felder = Standard) → Bilder, Kennzahlen, Zernike
 - `POST /api/throughfocus`: `{config, from, to, step}` → Defokuskurve
 - `POST /api/solveiol`: Konfiguration → IOL-Stärke für `lens.iol.targetD`
+- `POST /api/maptogrid`: CSV-Karte → Editorraster (base64, float32)
 - `POST /api/iolmaster`: `{config, textLeft, textRight, eye, anterior, frontal, fovea, apply, calibrate, refSE, d0, d1}` → angepasste Konfiguration + Befunde
 
 Konfigurationen lassen sich in der Oberfläche speichern und laden (JSON).
