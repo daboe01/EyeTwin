@@ -304,6 +304,7 @@ var AZLabelFont = nil;
     [contentView addSubview:leftTabs];
 
     rightTabs = [[CPTabView alloc] initWithFrame:CGRectMake(leftW, barH, W - leftW - 4, H - barH - 4)];
+    [rightTabs setDelegate:self];
     [rightTabs setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
     [contentView addSubview:rightTabs];
 
@@ -975,6 +976,10 @@ var AZLabelFont = nil;
         [me setBusy:NO];
         [me _showResult:r];
         [me setStatus:@"Fertig in " + AZFmt((Date.now() - t0) / 1000, 1) + " s (Server " + r.elapsedMs + " ms)." + (r.warnings && r.warnings.length ? "  ⚠ " + r.warnings.length + " Hinweis(e) – siehe Kennzahlen." : "")];
+        // Defokuskurve gehört zu den alten Parametern: neu rechnen, sobald sie sichtbar ist
+        views.tfStale = true;
+        if ([rightTabs indexOfTabViewItem:[rightTabs selectedTabViewItem]] === 4)
+            [me throughFocus:nil];
     }, function(e)
     {
         [me setBusy:NO];
@@ -1008,6 +1013,12 @@ var AZLabelFont = nil;
     [notesView setString:txt];
 }
 
+- (void)tabView:(CPTabView)tv didSelectTabViewItem:(CPTabViewItem)item
+{
+    if (tv === rightTabs && [tv indexOfTabViewItem:item] === 4 && views.tfStale && !busy)
+        [self throughFocus:nil];
+}
+
 - (void)throughFocus:(id)sender
 {
     if (busy || !config) return;
@@ -1020,8 +1031,10 @@ var AZLabelFont = nil;
     AZPost("api/throughfocus", req, function(r)
     {
         [me setBusy:NO];
+        views.tfStale = false;
         [me _showImage:"tf" url:AZSvgURL(r.svg) size:AZSvgSize(r.svg) zoom:1];
-        [rightTabs selectTabViewItemAtIndex:4];
+        if ([rightTabs indexOfTabViewItem:[rightTabs selectedTabViewItem]] !== 4)
+            [rightTabs selectTabViewItemAtIndex:4];
         var best = r.points.reduce(function(a, b) { return b.logMAR < a.logMAR ? b : a; });
         [me setStatus:@"Defokuskurve fertig – bestes logMAR " + AZFmt(best.logMAR, 2) + " bei " + AZFmt(best.vergenceD, 2) + " dpt (Schätzung)."];
     }, function(e) { [me setBusy:NO]; [me setStatus:@"Fehler: " + e]; });
