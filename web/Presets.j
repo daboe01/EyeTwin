@@ -1,0 +1,37 @@
+/*
+ * Presets.j – klinische Beispielfälle (verändern eine frische Standardkonfiguration).
+ */
+
+function AZPresets()
+{
+    return [
+        ["Gesundes Auge (Standard)", function(c) { }],
+        ["Myopie −3 dpt, unkorrigiert", function(c) { c.eye.axialLength = 25.05; }],
+        ["Myopie −3 dpt mit Brille", function(c) { c.eye.axialLength = 25.05; c.spectacles.enable = true; c.spectacles.sph = -3.0; }],
+        ["Astigmatismus nach der Regel 2 dpt", function(c) { c.cornea.antRSteep = 7.42; c.cornea.antAxis = 180; }],
+        ["Keratokonus, unkorrigiert", function(c) { c.cornea.keratoconus.enable = true; c.view.pupilMm = 5; }],
+        ["Keratokonus mit Brille", function(c) { c.cornea.keratoconus.enable = true; c.view.pupilMm = 5; c.spectacles.enable = true; c.spectacles.sph = -2.25; c.spectacles.cyl = -1.25; c.spectacles.axis = 160; }],
+        ["Keratokonus mit formstabiler KL", function(c) { c.cornea.keratoconus.enable = true; c.view.pupilMm = 5; c.contact.enable = true; c.contact.type = "rgp"; c.contact.baseCurveMm = 7.3; c.contact.sph = -2.5; }],
+        ["Keratokonus mit weicher KL", function(c) { c.cornea.keratoconus.enable = true; c.view.pupilMm = 5; c.contact.enable = true; c.contact.type = "soft"; c.contact.sph = -2.75; c.contact.thickUm = 100; c.contact.n = 1.43; }],
+        ["Trockenes Auge (Tränenfilmaufriss)", function(c) { c.cornea.tearBreakup.enable = true; c.cornea.tearBreakup.rmsUm = 0.5; c.view.pupilMm = 5; }],
+        ["Fuchs-Dystrophie (Guttae + Ödem)", function(c) { c.cornea.guttae.enable = true; c.cornea.guttae.density = 800; c.cornea.haze.enable = true; c.cornea.cctUm = 640; c.view.pupilMm = 4; c.sim.gridN = 1024; }],
+        ["Fuchs nach DMEK", function(c) { c.cornea.guttae.enable = true; c.cornea.guttae.density = 800; c.keratoplasty.type = "dmek"; c.view.pupilMm = 4; c.sim.gridN = 1024; }],
+        ["DMEK mit Transplantatfalten", function(c) { c.keratoplasty.type = "dmek"; c.keratoplasty.dmek.folds.enable = true; c.keratoplasty.dmek.folds.ampUm = 6; c.view.pupilMm = 4; }],
+        ["DSAEK (Hyperopieshift)", function(c) { c.keratoplasty.type = "dsaek"; c.view.pupilMm = 4; }],
+        ["PKP mit hohem Astigmatismus", function(c) { c.keratoplasty.type = "pk"; c.view.pupilMm = 4; }],
+        ["Kernkatarakt (mittel, RGB)", function(c) { c.lens.cataract.enable = true; c.lens.cataract.nuclear = 0.6; c.lens.cataract.brunescence = 0.6; c.sim.spectral = "rgb"; c.sim.gridN = 1024; }],
+        ["Hintere Schalentrübung (PSC), Pupille 3 mm", function(c) { c.lens.cataract.enable = true; c.lens.cataract.nuclear = 0.1; c.lens.cataract.brunescence = 0.1; c.lens.cataract.psc = 0.7; c.view.pupilMm = 3; c.sim.gridN = 1024; }],
+        ["Rindenkatarakt (Speichen), Pupille 6 mm", function(c) { c.lens.cataract.enable = true; c.lens.cataract.nuclear = 0.1; c.lens.cataract.brunescence = 0.1; c.lens.cataract.cortical = 0.8; c.view.pupilMm = 6; c.sim.gridN = 1024; }],
+        ["Pseudophakie monofokal", function(c) { c.lens.type = "iol"; }],
+        ["Pseudophakie torisch, 15° verdreht", function(c) { c.lens.type = "iol"; c.cornea.antRSteep = 7.42; c.cornea.antAxis = 180; c.lens.iol.cylD = 3.0; c.lens.iol.cylAxis = 15; }],
+        ["Trifokale IOL – Ferne", function(c) { c.lens.type = "iol"; c.lens.iol.design = "diff_trifocal"; c.lens.iol.addD = 3.5; c.view.pupilMm = 3.5; }],
+        ["Trifokale IOL – Lesen 40 cm", function(c) { c.lens.type = "iol"; c.lens.iol.design = "diff_trifocal"; c.lens.iol.addD = 3.5; c.view.pupilMm = 3.0; c.view.objectDistM = 0.4; }],
+        ["Bifokale IOL bei großer Pupille (Halos)", function(c) { c.lens.type = "iol"; c.lens.iol.design = "diff_bifocal"; c.lens.iol.addD = 4.0; c.view.pupilMm = 6.0; c.sim.gridN = 1024; }],
+        ["EDOF-IOL (sphärische Aberration)", function(c) { c.lens.type = "iol"; c.lens.iol.design = "edof_sa"; c.view.pupilMm = 3.5; }],
+        ["Pseudophakie + trifokales Add-on", function(c) { c.lens.type = "iol"; c.addon.enable = true; c.addon.iol.design = "diff_trifocal"; c.addon.iol.addD = 3.5; c.view.pupilMm = 3.5; }],
+        ["Phake ICL bei Myopie −8 dpt", function(c) { c.eye.axialLength = 26.75; c.addon.enable = true; c.addon.kind = "icl"; c.addon.iol.powerD = -8.5; c.addon.iol.n = 1.45; }],
+        ["Nachstar (Fibrose)", function(c) { c.lens.type = "iol"; c.pco.enable = true; c.pco.severity = 0.6; c.sim.gridN = 1024; }],
+        ["Nachstar nach YAG-Kapsulotomie", function(c) { c.lens.type = "iol"; c.pco.enable = true; c.pco.severity = 0.6; c.pco.yagMm = 3.5; c.sim.gridN = 1024; }],
+        ["Lesen 40 cm, phak, 45 Jahre (1,5 dpt Akk.)", function(c) { c.view.objectDistM = 0.4; c.view.accommodationD = 1.5; }]
+    ];
+}

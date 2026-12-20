@@ -1,0 +1,348 @@
+package sim
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"augenzwilling/optics"
+)
+
+// Farben (validierte kategoriale Reihenfolge) und Textfarben
+const (
+	cS1   = "#257de0"
+	cS2   = "#f47230"
+	cS3   = "#00b894"
+	cS4   = "#f2a600"
+	cInk  = "#191919"
+	cInk2 = "#666666"
+	cGrid = "#e6e6e6"
+	font  = `font-family="Helvetica, Arial, sans-serif"`
+)
+
+type chart struct {
+	b              strings.Builder
+	W, H           float64
+	l, r, t, bm    float64
+	x0, x1, y0, y1 float64
+}
+
+func newChart(W, H, x0, x1, y0, y1 float64) *chart {
+	c := &chart{W: W, H: H, l: 52, r: 16, t: 28, bm: 40, x0: x0, x1: x1, y0: y0, y1: y1}
+	fmt.Fprintf(&c.b, `<svg xmlns="http://www.w3.org/2000/svg" width="%.0f" height="%.0f" viewBox="0 0 %.0f %.0f"><rect width="100%%" height="100%%" fill="#ffffff"/>`, W, H, W, H)
+	return c
+}
+func (c *chart) X(v float64) float64 { return c.l + (v-c.x0)/(c.x1-c.x0)*(c.W-c.l-c.r) }
+func (c *chart) Y(v float64) float64 { return c.H - c.bm - (v-c.y0)/(c.y1-c.y0)*(c.H-c.t-c.bm) }
+
+func (c *chart) axes(xt, yt []float64, xfmt, yfmt func(float64) string, xlabel, ylabel, title string) {
+	for _, v := range yt {
+		y := c.Y(v)
+		fmt.Fprintf(&c.b, `<line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s" stroke-width="1"/>`, c.l, c.W-c.r, y, y, cGrid)
+		fmt.Fprintf(&c.b, `<text x="%.1f" y="%.1f" font-size="11" fill="%s" text-anchor="end" %s>%s</text>`, c.l-6, y+4, cInk2, font, yfmt(v))
+	}
+	for _, v := range xt {
+		x := c.X(v)
+		fmt.Fprintf(&c.b, `<line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s" stroke-width="1"/>`, x, x, c.H-c.bm, c.H-c.bm+4, cInk2)
+		fmt.Fprintf(&c.b, `<text x="%.1f" y="%.1f" font-size="11" fill="%s" text-anchor="middle" %s>%s</text>`, x, c.H-c.bm+17, cInk2, font, xfmt(v))
+	}
+	fmt.Fprintf(&c.b, `<line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s" stroke-width="1"/>`, c.l, c.W-c.r, c.H-c.bm, c.H-c.bm, cInk2)
+	fmt.Fprintf(&c.b, `<text x="%.1f" y="%.1f" font-size="11" fill="%s" text-anchor="middle" %s>%s</text>`, (c.l+c.W-c.r)/2, c.H-6, cInk2, font, xlabel)
+	fmt.Fprintf(&c.b, `<text x="12" y="%.1f" font-size="11" fill="%s" text-anchor="middle" transform="rotate(-90 12 %.1f)" %s>%s</text>`, (c.t+c.H-c.bm)/2, cInk2, (c.t+c.H-c.bm)/2, font, ylabel)
+	fmt.Fprintf(&c.b, `<text x="%.1f" y="17" font-size="13" font-weight="bold" fill="%s" %s>%s</text>`, c.l, cInk, font, title)
+}
+
+func (c *chart) line(xs, ys []float64, col string, dash string, w float64) {
+	var pts []string
+	for i := range xs {
+		if math.IsNaN(ys[i]) {
+			continue
+		}
+		y := math.Max(c.y0, math.Min(c.y1, ys[i]))
+		if c.y0 > c.y1 {
+			y = math.Max(c.y1, math.Min(c.y0, ys[i]))
+		}
+		if xs[i] < math.Min(c.x0, c.x1)-1e-9 || xs[i] > math.Max(c.x0, c.x1)+1e-9 {
+			continue
+		}
+		pts = append(pts, fmt.Sprintf("%.1f,%.1f", c.X(xs[i]), c.Y(y)))
+	}
+	da := ""
+	if dash != "" {
+		da = fmt.Sprintf(` stroke-dasharray="%s"`, dash)
+	}
+	fmt.Fprintf(&c.b, `<polyline points="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-linejoin="round"%s/>`, strings.Join(pts, " "), col, w, da)
+}
+
+func (c *chart) legend(items [][3]string, x, y float64) {
+	for i, it := range items {
+		yy := y + float64(i)*16
+		da := ""
+		if it[2] != "" {
+			da = fmt.Sprintf(` stroke-dasharray="%s"`, it[2])
+		}
+		fmt.Fprintf(&c.b, `<line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s" stroke-width="2"%s/>`, x, x+22, yy, yy, it[1], da)
+		fmt.Fprintf(&c.b, `<text x="%.1f" y="%.1f" font-size="11" fill="%s" %s>%s</text>`, x+28, yy+4, cInk, font, it[0])
+	}
+}
+
+func (c *chart) end() string { c.b.WriteString("</svg>"); return c.b.String() }
+
+func mtfSVG(f, rad, hor, ver []float64, dl func(float64) float64) string {
+	c := newChart(620, 340, 0, 60, 0, 1)
+	c.axes([]float64{0, 10, 20, 30, 40, 50, 60}, []float64{0, 0.2, 0.4, 0.6, 0.8, 1},
+		func(v float64) string { return fmt.Sprintf("%.0f", v) }, func(v float64) string { return fmt.Sprintf("%.1f", v) },
+		"Ortsfrequenz (Zyklen/Grad)", "Modulationsübertragung", "MTF (polychromatisch, Luminanz)")
+	dlv := make([]float64, len(f))
+	thr := make([]float64, len(f))
+	for i, v := range f {
+		dlv[i] = dl(v)
+		thr[i] = recognitionFactor / neuralCSF(v)
+	}
+	c.line(f, dlv, cInk2, "2 3", 1.5)
+	c.line(f, thr, cS2, "6 3", 1.5)
+	c.line(f, hor, cS3, "", 1.5)
+	c.line(f, ver, cS4, "", 1.5)
+	c.line(f, rad, cS1, "", 2.5)
+	c.legend([][3]string{{"radial gemittelt", cS1, ""}, {"horizontal", cS3, ""}, {"vertikal", cS4, ""},
+		{"beugungsbegrenzt", cInk2, "2 3"}, {"Erkennungsschwelle", cS2, "6 3"}}, 440, 46)
+	return c.end()
+}
+
+func zernikeSVG(z []ZernikeTerm) string {
+	terms := z
+	if len(terms) > 3 {
+		terms = terms[3:]
+	}
+	mx := 0.05
+	for _, t := range terms {
+		mx = math.Max(mx, math.Abs(t.Um))
+	}
+	mx = niceCeil(mx)
+	W := 620.0
+	c := newChart(W, 320, 0, float64(len(terms)), -mx, mx)
+	c.bm = 58
+	ticks := []float64{-mx, -mx / 2, 0, mx / 2, mx}
+	c.axes(nil, ticks, nil, func(v float64) string { return fmt.Sprintf("%.2f", v) }, "", "Koeffizient (µm, OSA)", "Zernike-Koeffizienten (Basiswellenfront, 555 nm)")
+	bw := (c.X(1) - c.X(0)) * 0.7
+	for i, t := range terms {
+		x := c.X(float64(i)+0.5) - bw/2
+		y0 := c.Y(0)
+		y1 := c.Y(t.Um)
+		top := math.Min(y0, y1)
+		h := math.Abs(y1 - y0)
+		col := cS1
+		if t.Um < 0 {
+			col = cS2
+		}
+		fmt.Fprintf(&c.b, `<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="2" fill="%s"><title>%s: %.3f µm</title></rect>`, x, top, bw, math.Max(h, 0.5), col, t.Name, t.Um)
+		lx := c.X(float64(i) + 0.5)
+		ly := c.H - c.bm + 10
+		fmt.Fprintf(&c.b, `<text x="%.1f" y="%.1f" font-size="9" fill="%s" text-anchor="end" transform="rotate(-60 %.1f %.1f)" %s>Z%d,%d</text>`, lx, ly, cInk2, lx, ly, font, t.N, t.M)
+	}
+	fmt.Fprintf(&c.b, `<line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s"/>`, c.l, c.W-c.r, c.Y(0), c.Y(0), cInk2)
+	return c.end()
+}
+
+func niceCeil(v float64) float64 {
+	e := math.Pow(10, math.Floor(math.Log10(v)))
+	for _, m := range []float64{1, 2, 2.5, 5, 10} {
+		if m*e >= v {
+			return m * e
+		}
+	}
+	return 10 * e
+}
+
+func throughFocusSVG(p []TFPoint) string {
+	if len(p) == 0 {
+		return ""
+	}
+	xs := make([]float64, len(p))
+	lm := make([]float64, len(p))
+	vs := make([]float64, len(p))
+	for i, q := range p {
+		xs[i] = q.VergenceD
+		lm[i] = q.LogMAR
+		vs[i] = q.VSMTF
+	}
+	x0, x1 := xs[len(xs)-1], xs[0] // Plus links → Minus rechts? Konvention: +1 links, -4 rechts
+	if x0 < x1 {
+		x0, x1 = x1, x0
+	}
+	var ticks []float64
+	for v := math.Ceil(x1); v <= x0+1e-9; v += 0.5 {
+		ticks = append(ticks, v)
+	}
+	// Panel 1: logMAR (oben besser)
+	c := newChart(640, 300, x0, x1, 1.0, -0.3)
+	c.axes(ticks, []float64{1.0, 0.8, 0.6, 0.4, 0.2, 0, -0.2},
+		func(v float64) string { return fmt.Sprintf("%+.1f", v) }, func(v float64) string { return fmt.Sprintf("%.1f", v) },
+		"Defokus / Vergenz in Brillenebene (dpt)  –  negative Werte = Nähe", "logMAR (geschätzt)", "Defokuskurve: geschätzter Visus")
+	c.line(xs, lm, cS1, "", 2.5)
+	for i := range xs {
+		fmt.Fprintf(&c.b, `<circle cx="%.1f" cy="%.1f" r="4" fill="%s" stroke="#fff" stroke-width="2"><title>%+.2f dpt: logMAR %.2f (Visus %.2f)</title></circle>`, c.X(xs[i]), c.Y(math.Max(-0.3, math.Min(1, lm[i]))), cS1, xs[i], lm[i], p[i].VA)
+	}
+	// Beschriftung typischer Distanzen
+	for _, d := range []struct {
+		v float64
+		s string
+	}{{0, "Ferne"}, {-1.5, "66 cm"}, {-2.5, "40 cm"}} {
+		if d.v <= x0 && d.v >= x1 {
+			fmt.Fprintf(&c.b, `<text x="%.1f" y="%.1f" font-size="10" fill="%s" text-anchor="middle" %s>%s</text>`, c.X(d.v), c.t+10, cInk2, font, d.s)
+		}
+	}
+	s1 := c.end()
+	// Panel 2: Bildqualitätsindex
+	c2 := newChart(640, 220, x0, x1, 0, 1.0)
+	mv := 0.0
+	for _, v := range vs {
+		mv = math.Max(mv, v)
+	}
+	if mv > 1 {
+		c2.y1 = niceCeil(mv)
+	}
+	c2.axes(ticks, []float64{0, c2.y1 / 2, c2.y1}, func(v float64) string { return fmt.Sprintf("%+.1f", v) }, func(v float64) string { return fmt.Sprintf("%.2f", v) },
+		"Defokus / Vergenz in Brillenebene (dpt)", "rel. zu beugungsbegr.", "Bildqualität (MTF gewichtet mit Kontrastempfindlichkeit)")
+	c2.line(xs, vs, cS3, "", 2.5)
+	s2 := c2.end()
+	// beide Panels untereinander in einer SVG
+	return fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="520" viewBox="0 0 640 520"><g>%s</g><g transform="translate(0,300)">%s</g></svg>`, stripSVG(s1), stripSVG(s2))
+}
+
+func stripSVG(s string) string {
+	i := strings.Index(s, ">")
+	return strings.TrimSuffix(s[i+1:], "</svg>")
+}
+
+// SchematicSVG zeichnet einen Meridionalschnitt (y-z) mit Strahlengang.
+func SchematicSVG(pr *Prepared) string {
+	m := pr.Model
+	surfs := m.Sys.Surfaces
+	zmin := surfs[0].Z0 - 2
+	if zmin > -2 {
+		zmin = -2
+	}
+	zmax := m.ZRetina + 1
+	W := 900.0
+	sc := (W - 40) / (zmax - zmin)
+	ymax := 8.0
+	H := 2*ymax*sc + 40
+	if H > 420 {
+		sc = (420 - 40) / (2 * ymax)
+		H = 420
+	}
+	X := func(z float64) float64 { return 20 + (z-zmin)*sc }
+	Y := func(y float64) float64 { return H/2 - y*sc }
+	var b strings.Builder
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%.0f" height="%.0f" viewBox="0 0 %.0f %.0f"><rect width="100%%" height="100%%" fill="#ffffff"/>`, W, H+170, W, H+170)
+	fmt.Fprintf(&b, `<line x1="10" x2="%.0f" y1="%.1f" y2="%.1f" stroke="%s" stroke-dasharray="4 4"/>`, W-10, Y(0), Y(0), cGrid)
+	colors := map[string]string{"Hornhaut": "#2370cd", "Linse": "#00a888", "IOL": "#00a888", "Add-on-IOL": "#6a4ce2", "ICL": "#6a4ce2",
+		"Brille": "#666666", "Kontaktlinse": "#e24d8b", "Netzhaut": "#d28e05", "Iris": "#191919"}
+	drawn := map[string]bool{}
+	for _, s := range surfs {
+		col := colors[s.Group]
+		if col == "" {
+			col = cInk2
+		}
+		semi := 5.8
+		switch s.Group {
+		case "Linse":
+			semi = 4.4
+		case "IOL", "Add-on-IOL", "ICL":
+			semi = s.Semi
+		case "Brille":
+			semi = 8
+		case "Kontaktlinse":
+			semi = math.Min(s.Semi, 7)
+			if semi == 0 {
+				semi = 6.5
+			}
+		case "Netzhaut":
+			semi = 7.5
+		}
+		if s.Group == "Hornhaut" && s.Tag != "tear" && s.Tag != "endo" {
+			continue
+		}
+		if s.Group == "Iris" {
+			fmt.Fprintf(&b, `<line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s" stroke-width="4"/>`, X(s.Z0), X(s.Z0), Y(s.Semi), Y(6), col)
+			fmt.Fprintf(&b, `<line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s" stroke-width="4"/>`, X(s.Z0), X(s.Z0), Y(-s.Semi), Y(-6), col)
+			continue
+		}
+		if s.Kind == optics.Dummy && s.Group != "Netzhaut" {
+			continue
+		}
+		var pts []string
+		for k := 0; k <= 80; k++ {
+			y := -semi + 2*semi*float64(k)/80
+			pts = append(pts, fmt.Sprintf("%.1f,%.1f", X(s.Z(0, y)), Y(y)))
+		}
+		fmt.Fprintf(&b, `<polyline points="%s" fill="none" stroke="%s" stroke-width="1.8"><title>%s</title></polyline>`, strings.Join(pts, " "), col, s.Name)
+		if !drawn[s.Group] {
+			drawn[s.Group] = true
+			fmt.Fprintf(&b, `<text x="%.1f" y="%.1f" font-size="11" fill="%s" text-anchor="middle" %s>%s</text>`, X(s.Z(0, semi)), Y(semi)-6, cInk, font, s.Group)
+		}
+	}
+	// Strahlen (555 nm) in der y-z-Ebene
+	for k := -3; k <= 3; k++ {
+		y := pr.Geo.REP * float64(k) / 3 * 0.98
+		p, d, _ := pr.Launch.ray(0, y)
+		r := m.Sys.Trace(p, d, 555, optics.TraceOpts{Until: m.RetinaIdx, RecordPath: true})
+		var pts []string
+		for _, q := range r.Path {
+			z := math.Max(q.Z, zmin)
+			yy := q.Y
+			if q.Z < zmin && len(r.Path) > 1 {
+				yy = q.Y + d.Y/d.Z*(zmin-q.Z)
+			}
+			pts = append(pts, fmt.Sprintf("%.1f,%.1f", X(z), Y(yy)))
+		}
+		col := cS2
+		if !r.Valid {
+			col = "#bbbbbb"
+		}
+		fmt.Fprintf(&b, `<polyline points="%s" fill="none" stroke="%s" stroke-width="0.9" opacity="0.85"/>`, strings.Join(pts, " "), col)
+	}
+	fmt.Fprintf(&b, `<text x="20" y="16" font-size="13" font-weight="bold" fill="%s" %s>Meridionalschnitt (vertikal) mit Strahlengang 555 nm</text>`, cInk, font)
+	// Inset: Hornhautschichten vergrößert (zentrale ±1 mm, z gedehnt)
+	iy := H + 10
+	ih := 150.0
+	iw := W - 40
+	fmt.Fprintf(&b, `<rect x="20" y="%.1f" width="%.1f" height="%.1f" fill="#f9f9f9" stroke="%s"/>`, iy, iw, ih, cGrid)
+	fmt.Fprintf(&b, `<text x="28" y="%.1f" font-size="12" font-weight="bold" fill="%s" %s>Hornhautschichten, zentral ±1,5 mm (Tiefe stark überhöht)</text>`, iy+16, cInk, font)
+	var corn []*optics.Surface
+	for _, s := range surfs {
+		if s.Group == "Hornhaut" || s.Group == "Kontaktlinse" {
+			corn = append(corn, s)
+		}
+	}
+	if len(corn) > 0 {
+		zlo, zhi := math.Inf(1), math.Inf(-1)
+		for _, s := range corn {
+			for _, y := range []float64{-1.5, 0, 1.5} {
+				zz := s.Z(0, y)
+				zlo = math.Min(zlo, zz)
+				zhi = math.Max(zhi, zz)
+			}
+		}
+		pad := (zhi - zlo) * 0.08
+		zlo -= pad
+		zhi += pad
+		IX := func(y float64) float64 { return 40 + (y+1.5)/3*(iw-180) }
+		IY := func(z float64) float64 { return iy + 26 + (z-zlo)/(zhi-zlo)*(ih-34) }
+		for i, s := range corn {
+			col := []string{cS1, cS3, cS2, cS4, "#6a4ce2", "#ee7fac", "#008a17", "#ec4647"}[i%8]
+			var pts []string
+			for k := 0; k <= 120; k++ {
+				y := -1.5 + 3*float64(k)/120
+				pts = append(pts, fmt.Sprintf("%.1f,%.1f", IX(y), IY(s.Z(0, y))))
+			}
+			fmt.Fprintf(&b, `<polyline points="%s" fill="none" stroke="%s" stroke-width="1.4"><title>%s</title></polyline>`, strings.Join(pts, " "), col, s.Name)
+			ly := iy + 30 + float64(i)*12
+			fmt.Fprintf(&b, `<line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s" stroke-width="2"/>`, iw-120, iw-100, ly, ly, col)
+			fmt.Fprintf(&b, `<text x="%.1f" y="%.1f" font-size="10" fill="%s" %s>%s</text>`, iw-96, ly+3, cInk, font, s.Name)
+		}
+	}
+	b.WriteString("</svg>")
+	return b.String()
+}

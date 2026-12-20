@@ -1,0 +1,949 @@
+package sim
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"math"
+	"sort"
+	"time"
+
+	"augenzwilling/eye"
+	"augenzwilling/fft"
+	"augenzwilling/optics"
+)
+
+const arcminRad = math.Pi / 180 / 60
+
+// Spektrale Gewichte: Wellenlängen und Kanalgewichte (R,G,B) sowie V(λ).
+var spectralNm = []float64{440, 465, 490, 515, 540, 565, 590, 615, 640, 665}
+
+func vLambda(l float64) float64 { // Näherung der photopischen Hellempfindlichkeit
+	return math.Exp(-0.5 * sq((l-557)/46))
+}
+
+func channelWeights(mode string, mono float64) ([]float64, [3][]float64, []float64) {
+	if mode == "mono" {
+		w := []float64{1}
+		return []float64{mono}, [3][]float64{w, w, w}, w
+	}
+	lams := spectralNm
+	cent := [3]float64{605, 545, 460}
+	sig := [3]float64{35, 35, 28}
+	var cw [3][]float64
+	for c := 0; c < 3; c++ {
+		cw[c] = make([]float64, len(lams))
+		s := 0.0
+		for i, l := range lams {
+			cw[c][i] = math.Exp(-0.5 * sq((l-cent[c])/sig[c]))
+			s += cw[c][i]
+		}
+		for i := range cw[c] {
+			cw[c][i] /= s
+		}
+	}
+	lw := make([]float64, len(lams))
+	s := 0.0
+	for i, l := range lams {
+		lw[i] = vLambda(l)
+		s += lw[i]
+	}
+	for i := range lw {
+		lw[i] /= s
+	}
+	if mode == "luminance" {
+		return lams, [3][]float64{lw, lw, lw}, lw
+	}
+	return lams, cw, lw
+}
+
+// Prepared enthält Modell und Geometrie für eine Konfiguration.
+type Prepared struct {
+	Cfg      eye.Config
+	Model    *eye.Model
+	Geo      Geometry
+	Launch   Launch
+	Screens  []int
+	RefNm    float64
+	P        optics.Vec3 // Bildpunkt (Fovea)
+	R        float64     // Radius der Bezugskugel
+	Notes    []string
+	Warnings []string
+}
+
+// Prepare baut das Modell inkl. IOL-Berechnung, Pupillen und Netzhautmaßstab.
+func Prepare(c eye.Config) (*Prepared, error) {
+	ref := 555.0
+	if c.Sim.Spectral == "mono" && c.Sim.MonoNm > 0 {
+		ref = c.Sim.MonoNm
+	}
+	pr := &Prepared{Cfg: c, RefNm: ref}
+	opts := eye.BuildOpts{}
+	if c.Lens.Type == "iol" && c.Lens.IOL.AutoPower {
+		p, err := SolveIOL(c)
+		if err != nil {
+			pr.Warnings = append(pr.Warnings, "IOL-Berechnung: "+err.Error())
+		} else {
+			opts.UseIOLOverride = true
+			opts.IOLPower = p
+			pr.Notes = append(pr.Notes, fmt.Sprintf("IOL-Stärke automatisch berechnet für Zielrefraktion %+.2f dpt: %.2f dpt (exakt), in 0,5er-Stufe: %.1f dpt", c.Lens.IOL.TargetD, p, math.Round(p*2)/2))
+			opts.IOLPower = math.Round(p*2) / 2
+		}
+	}
+	// Irisradius aus klinischer (Eintritts-)Pupille des Auges ohne Brille/KL
+	bareOpts := opts
+	bareOpts.BareEye = true
+	bare, err := eye.Build(c, bareOpts)
+	if err != nil {
+		return nil, err
+	}
+	irisR := irisFromEP(bare, c.View.PupilMm/2, ref)
+	opts.IrisR = irisR
+	m, err := eye.Build(c, opts)
+	if err != nil {
+		return nil, err
+	}
+	pr.Model = m
+	zEP, mag, zXP, err := findPupils(m, ref)
+	_ = mag
+	if err != nil {
+		return nil, err
+	}
+	rEP := epFromIris(m, irisR, ref)
+	if math.IsNaN(rEP) {
+		rEP = irisR * mag
+	}
+	pr.Geo = Geometry{ZEP: zEP, MagEP: rEP / irisR, ZXP: zXP, IrisR: irisR, REP: rEP}
+	pr.Launch = Launch{ThX: c.View.FieldXDeg * math.Pi / 180, ThY: c.View.FieldYDeg * math.Pi / 180, ObjDist: c.View.ObjectDistM * 1000, ZEP: zEP}
+	for i, s := range m.Sys.Surfaces {
+		if len(s.Phase) > 0 || len(s.Amp) > 0 {
+			pr.Screens = append(pr.Screens, i)
+		}
+	}
+	if err := pr.locate(ref); err != nil {
+		return nil, err
+	}
+	// Netzhautmaßstab: Hauptstrahlen ±0.5°
+	pr.Geo.RetinaUmPerArcmin = pr.retinaScale(ref)
+	pr.Notes = append(pr.Notes, m.Notes...)
+	pr.Warnings = append(pr.Warnings, m.Warnings...)
+	return pr, nil
+}
+
+// locate bestimmt Bildpunkt P (Hauptstrahl ∩ Netzhaut) und Bezugskugelradius.
+func (pr *Prepared) locate(lam float64) error {
+	m := pr.Model
+	p, d, _ := pr.Launch.ray(0, 0)
+	r := m.Sys.Trace(p, d, lam, optics.TraceOpts{Until: m.RetinaIdx, IgnoreStop: true})
+	if !r.Valid {
+		return fmt.Errorf("Hauptstrahl erreicht die Netzhaut nicht")
+	}
+	pr.P = r.Hits[m.RetinaIdx]
+	rl := m.Sys.Trace(p, d, lam, optics.TraceOpts{Until: m.RetinaIdx - 1, IgnoreStop: true})
+	t := (pr.Geo.ZXP - rl.P.Z) / rl.D.Z
+	E := rl.P.AddScaled(rl.D, t)
+	pr.R = E.Sub(pr.P).Norm()
+	return nil
+}
+
+func (pr *Prepared) retinaScale(lam float64) float64 {
+	m := pr.Model
+	pts := []optics.Vec3{}
+	for _, s := range []float64{-1, 1} {
+		l := pr.Launch
+		l.ThX += s * 0.5 * math.Pi / 180
+		p, d, _ := l.ray(0, 0)
+		r := m.Sys.Trace(p, d, lam, optics.TraceOpts{Until: m.RetinaIdx, IgnoreStop: true})
+		if !r.Valid {
+			return 4.9
+		}
+		pts = append(pts, r.Hits[m.RetinaIdx])
+	}
+	mm := pts[0].Sub(pts[1]).Norm()
+	return mm * 1000 / 60 // µm pro Bogenminute (1° = 60')
+}
+
+// PupilAt berechnet die Pupillenfunktion bei Wellenlänge lam.
+func (pr *Prepared) PupilAt(lam float64, o PupilOpts) (*Pupil, *coarseData, error) {
+	nC := pr.Cfg.Sim.CoarseN
+	if nC < 32 {
+		nC = 32
+	}
+	cd, _, err := traceCoarse(pr.Model, pr.Geo, pr.Launch, lam, nC, pr.Screens, pr.P, pr.R)
+	if err != nil {
+		return nil, nil, err
+	}
+	pu := buildPupil(pr.Model, pr.Geo, cd, pr.Screens, lam, o)
+	return pu, cd, nil
+}
+
+// Result ist die Antwort der Simulation.
+type Result struct {
+	RetinaImage    string             `json:"retinaImage"`
+	InputImage     string             `json:"inputImage"`
+	PSFImage       string             `json:"psfImage"`
+	WavefrontImage string             `json:"wavefrontImage"`
+	SchematicSVG   string             `json:"schematicSvg"`
+	MTFSVG         string             `json:"mtfSvg"`
+	ZernikeSVG     string             `json:"zernikeSvg"`
+	Metrics        []KV               `json:"metrics"`
+	Zernike        []ZernikeTerm      `json:"zernike"`
+	Refraction     map[string]float64 `json:"refraction"`
+	Notes          []string           `json:"notes"`
+	Warnings       []string           `json:"warnings"`
+	UmPerPixel     float64            `json:"umPerPixel"`
+	ArcminPerPixel float64            `json:"arcminPerPixel"`
+	ImageWidth     int                `json:"imageWidth"`
+	ImageHeight    int                `json:"imageHeight"`
+	ElapsedMs      int64              `json:"elapsedMs"`
+	IOLPower       float64            `json:"iolPower"`
+}
+
+type KV struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+type ZernikeTerm struct {
+	J    int     `json:"j"`
+	N    int     `json:"n"`
+	M    int     `json:"m"`
+	Name string  `json:"name"`
+	Um   float64 `json:"um"`
+}
+
+// Simulate führt die vollständige Simulation aus.
+func Simulate(c eye.Config) (*Result, error) {
+	t0 := time.Now()
+	pr, err := Prepare(c)
+	if err != nil {
+		return nil, err
+	}
+	res := &Result{Notes: pr.Notes, Warnings: pr.Warnings, IOLPower: pr.Model.IOLPower}
+	N := c.Sim.GridN
+	if N <= 0 || !fft.IsPow2(N) {
+		N = 512
+	}
+	dth := c.Sim.SampleArcmin
+	if dth <= 0 {
+		dth = 0.15
+	}
+	DTheta := dth * arcminRad
+	lams, cw, lw := channelWeights(c.Sim.Spectral, c.Sim.MonoNm)
+	// Raster prüfen: Pupille muss ins Feld passen
+	for N < 2048 {
+		minLam := lams[0]
+		for _, l := range lams {
+			minLam = math.Min(minLam, l)
+		}
+		samples := 2 * pr.Geo.REP / (minLam * 1e-6 / (float64(N) * DTheta))
+		if samples <= 0.9*float64(N) {
+			break
+		}
+		N *= 2
+		res.Notes = append(res.Notes, fmt.Sprintf("Raster auf N=%d erhöht (Pupille passt sonst nicht ins Abtastfeld)", N))
+	}
+	psfs := make([][]float64, len(lams))
+	var refPupil *Pupil
+	refIdx := 0
+	for i, l := range lams {
+		if math.Abs(l-pr.RefNm) < math.Abs(lams[refIdx]-pr.RefNm) {
+			refIdx = i
+		}
+	}
+	for i, l := range lams {
+		pu, _, err := pr.PupilAt(l, PupilOpts{N: N, DTheta: DTheta, StilesCraw: c.Sim.StilesCrawford})
+		if err != nil {
+			return nil, err
+		}
+		if pu.Valid == 0 {
+			return nil, fmt.Errorf("kein Strahl erreicht die Netzhaut (λ=%.0f nm)", l)
+		}
+		psfs[i] = pu.PSF()
+		if i == refIdx {
+			refPupil = pu
+		}
+		if pu.Lost > pu.Valid/50 {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("%.1f %% der Pupillenstrahlen ungültig (λ=%.0f nm)", 100*float64(pu.Lost)/float64(pu.Valid+pu.Lost), l))
+		}
+	}
+	// Referenz-Pupille bei RefNm (für Zernike, falls nicht im Satz)
+	if math.Abs(lams[refIdx]-pr.RefNm) > 1 {
+		refPupil, _, _ = pr.PupilAt(pr.RefNm, PupilOpts{N: N, DTheta: DTheta, StilesCraw: c.Sim.StilesCrawford})
+	}
+	// Kanal-PSFs
+	var chPSF [3][]float64
+	for ch := 0; ch < 3; ch++ {
+		p := make([]float64, N*N)
+		for i := range lams {
+			w := cw[ch][i]
+			if w == 0 {
+				continue
+			}
+			for k, v := range psfs[i] {
+				p[k] += w * v
+			}
+		}
+		chPSF[ch] = p
+	}
+	lumPSF := make([]float64, N*N)
+	for i := range lams {
+		for k, v := range psfs[i] {
+			lumPSF[k] += lw[i] * v
+		}
+	}
+
+	// --- Bild ---
+	var img *Img
+	if c.Image.Source == "upload" && c.Image.DataURL != "" {
+		var note string
+		img, note, err = DecodeImage(c.Image.DataURL, c.Image.WidthArcmin, dth, 1400)
+		if err != nil {
+			return nil, err
+		}
+		if note != "" {
+			res.Warnings = append(res.Warnings, note)
+		}
+	} else {
+		img = LandoltChart(c.Image.Rows, dth, c.Image.Contrast, c.Image.Seed)
+	}
+	// PSF-Ausschnitt (Energie ≥ 99.5 % bzw. max. Größe)
+	K := cropSize(lumPSF, N, img.W, img.H)
+	out := newImg(img.W, img.H, 0)
+	out.Arcmin = dth
+	out.Labels = img.Labels
+	trans := 0.0
+	for ch := 0; ch < 3; ch++ {
+		crop, inside, total := cropPSF(chPSF[ch], N, K)
+		veil := total - inside
+		out.C[ch] = Convolve(img.C[ch], img.W, img.H, crop, K, veil)
+		trans += total / 3
+	}
+	scale := 1.0
+	if c.Sim.Normalize && trans > 0.02 {
+		scale = 1 / trans
+	}
+	for ch := 0; ch < 3; ch++ {
+		for i := range out.C[ch] {
+			out.C[ch][i] *= scale
+		}
+	}
+	// Beschriftungsstreifen scharf übernehmen
+	for y := 0; y < img.H; y++ {
+		for x := 0; x < img.LabelW && x < img.W; x++ {
+			for ch := 0; ch < 3; ch++ {
+				out.C[ch][y*img.W+x] = 1
+			}
+		}
+	}
+	drawLabels(img, 0.25)
+	drawLabels(out, 0.25)
+	umpp := pr.Geo.RetinaUmPerArcmin * dth
+	if c.Sim.ShowFovea {
+		drawFovea(out, umpp)
+	}
+	drawScaleBar(out, umpp, c.Sim.Retinal)
+	res.InputImage = EncodePNG(img, false, 1)
+	res.RetinaImage = EncodePNG(out, c.Sim.Retinal, 1)
+	res.UmPerPixel = umpp
+	res.ArcminPerPixel = dth
+	res.ImageWidth, res.ImageHeight = img.W, img.H
+
+	// --- PSF-Bild (Luminanz, log) ---
+	res.PSFImage = psfImage(lumPSF, N, dth, pr.Geo.RetinaUmPerArcmin)
+
+	// --- Wellenfront / Zernike ---
+	rn := pr.Geo.REP
+	zc := FitZernike(refPupil.BaseOPD, refPupil.N, refPupil.DP, rn, 6)
+	for j, v := range zc {
+		n, m := ZernikeNM(j)
+		res.Zernike = append(res.Zernike, ZernikeTerm{J: j, N: n, M: m, Name: ZernikeName(j), Um: v})
+	}
+	res.WavefrontImage = wavefrontImage(refPupil, zc, rn)
+	rf := RefractionFromZernike(zc, rn)
+	dSpec := (pr.Geo.ZEP + 12) / 1000
+	toSpec := func(F float64) float64 { return Vertex(F, dSpec) }
+	sS := toSpec(rf.Sph)
+	cS := toSpec(rf.Sph+rf.Cyl) - sS
+	res.Refraction = map[string]float64{
+		"M": rf.M, "J0": rf.J0, "J45": rf.J45, "sph": rf.Sph, "cyl": rf.Cyl, "axis": rf.Axis,
+		"sphSpec": sS, "cylSpec": cS, "mParax": rf.MParax, "mParaxSpec": toSpec(rf.MParax),
+	}
+	// --- MTF ---
+	mtfF, mtfR, mtfH, mtfV, mtfS := radialOTF(lumPSF, N, dth)
+	dl := func(f float64) float64 { return mtfDL(f, 2*pr.Geo.REP, pr.RefNm) }
+	va := estimateVA(mtfF, mtfS)
+	res.MTFSVG = mtfSVG(mtfF, mtfR, mtfH, mtfV, dl)
+	res.ZernikeSVG = zernikeSVG(res.Zernike)
+	res.SchematicSVG = SchematicSVG(pr)
+
+	// --- Kennzahlen ---
+	strehl := strehlRatio(refPupil)
+	hoa := 0.0
+	tot := 0.0
+	for j, v := range zc {
+		n, _ := ZernikeNM(j)
+		if n >= 3 {
+			hoa += v * v
+		}
+		if n >= 2 {
+			tot += v * v
+		}
+	}
+	z := pr.Geo
+	kv := func(n, f string, a ...interface{}) { res.Metrics = append(res.Metrics, KV{n, fmt.Sprintf(f, a...)}) }
+	kv("Refraktion (Brillenebene 12 mm)", "%+.2f / %+.2f × %.0f°", sS, cS, rf.Axis)
+	kv("Sphärisches Äquivalent (Zernike / paraxial)", "%+.2f / %+.2f dpt", toSpec(rf.M), toSpec(rf.MParax))
+	kv("J0 / J45", "%+.2f / %+.2f dpt", rf.J0, rf.J45)
+	kv("Geschätzter Visus (MTF × neuronale Schwelle)", "%s (logMAR %.2f)", fmtVisus(math.Round(va*100)/100), -math.Log10(math.Max(va, 0.01)))
+	kv(fmt.Sprintf("Strehl-Verhältnis (λ=%.0f nm, inkl. Profile)", pr.RefNm), "%.3f", strehl)
+	kv("RMS Wellenfront gesamt (n≥2) / HOA (n≥3)", "%.3f / %.3f µm", math.Sqrt(tot), math.Sqrt(hoa))
+	kv("Sphärische Aberration Z(4,0)", "%+.3f µm", zc[12])
+	kv("Koma (vert./horiz.)", "%+.3f / %+.3f µm", zc[7], zc[8])
+	kv("Eintrittspupille Ø / Lage", "%.2f mm / %.2f mm hinter HH-Scheitel", 2*z.REP, z.ZEP)
+	kv("Irisöffnung Ø (physisch)", "%.2f mm", 2*z.IrisR)
+	kv("Netzhautmaßstab", "%.2f µm/′ (%.0f µm/°)", z.RetinaUmPerArcmin, z.RetinaUmPerArcmin*60)
+	kv("Transmission (inkl. Trübungen)", "%.1f %%", trans*100)
+	kv("Bildausschnitt", "%.0f′ × %.0f′ (%.0f × %.0f µm Netzhaut)", float64(img.W)*dth, float64(img.H)*dth, float64(img.W)*umpp, float64(img.H)*umpp)
+	if pr.Model.IOLPower != 0 {
+		kv("IOL-Stärke", "%.2f dpt", pr.Model.IOLPower)
+	}
+	kv("Wellenlängen", "%v nm", lams)
+	kv("PSF-Raster", "N=%d, %.3f′/px, Pupille %.0f Abtastpunkte", N, dth, 2*z.REP/refPupil.DP)
+	res.ElapsedMs = time.Since(t0).Milliseconds()
+	return res, nil
+}
+
+// cropSize wählt die PSF-Ausschnittsgröße (Zweierpotenz).
+func cropSize(psf []float64, N, W, H int) int {
+	total := 0.0
+	for _, v := range psf {
+		total += v
+	}
+	c := N / 2
+	K := 64
+	for K < N {
+		in := 0.0
+		for y := c - K/2; y < c+K/2; y++ {
+			for x := c - K/2; x < c+K/2; x++ {
+				in += psf[y*N+x]
+			}
+		}
+		if in >= 0.995*total {
+			break
+		}
+		K *= 2
+	}
+	if K > 1024 {
+		K = 1024
+	}
+	return K
+}
+
+// cropPSF schneidet die PSF aus und dreht die y-Achse in Bildrichtung (Zeilen nach unten).
+func cropPSF(psf []float64, N, K int) ([]float64, float64, float64) {
+	out := make([]float64, K*K)
+	c := N / 2
+	in, total := 0.0, 0.0
+	for _, v := range psf {
+		total += v
+	}
+	for y := 0; y < K; y++ {
+		sy := c + (K/2 - y) // Bildzeile y nach unten = θy abnehmend
+		if sy < 0 || sy >= N {
+			continue
+		}
+		for x := 0; x < K; x++ {
+			sx := c + x - K/2
+			if sx < 0 || sx >= N {
+				continue
+			}
+			v := psf[sy*N+sx]
+			out[y*K+x] = v
+			in += v
+		}
+	}
+	return out, in, total
+}
+
+func drawFovea(im *Img, umpp float64) {
+	cx, cy := float64(im.W)/2, float64(im.H)/2
+	for _, d := range []float64{350, 1500} { // Foveola, Fovea
+		r := d / 2 / umpp
+		for k := 0; k < 2000; k++ {
+			a := 2 * math.Pi * float64(k) / 2000
+			x := int(cx + r*math.Cos(a))
+			y := int(cy + r*math.Sin(a))
+			if x >= 0 && y >= 0 && x < im.W && y < im.H {
+				im.C[0][y*im.W+x] = 0.9
+				im.C[1][y*im.W+x] = 0.25
+				im.C[2][y*im.W+x] = 0.1
+			}
+		}
+	}
+}
+
+func drawScaleBar(im *Img, umpp float64, flipped bool) {
+	// 50 oder 100 µm Balken unten rechts (vor eventueller Drehung)
+	L := 100.0
+	if L/umpp > float64(im.W)/3 {
+		L = 50
+	}
+	px := int(L / umpp)
+	h := maxI(2, im.H/150)
+	x1 := im.W - 8
+	x0 := x1 - px
+	y0 := im.H - 8 - h
+	if flipped { // nach Drehung soll der Balken unten rechts erscheinen
+		x0, x1 = 8, 8+px
+		y0 = 8
+	}
+	for y := y0; y < y0+h; y++ {
+		for x := x0; x < x1; x++ {
+			if x >= 0 && y >= 0 && x < im.W && y < im.H {
+				for c := 0; c < 3; c++ {
+					im.C[c][y*im.W+x] = 0
+				}
+				im.C[0][y*im.W+x] = 0.8
+			}
+		}
+	}
+}
+
+func maxI(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func psfImage(psf []float64, N int, dth, umPerArcmin float64) string {
+	// Ausschnitt ±12′ (bzw. Feld), logarithmisch über 4 Dekaden
+	half := int(math.Min(float64(N/2), 12/dth))
+	S := 2 * half
+	mx := 0.0
+	for _, v := range psf {
+		mx = math.Max(mx, v)
+	}
+	scale := 1
+	if S < 256 {
+		scale = int(math.Ceil(256 / float64(S)))
+	}
+	img := image.NewRGBA(image.Rect(0, 0, S*scale, S*scale))
+	c := N / 2
+	for y := 0; y < S; y++ {
+		for x := 0; x < S; x++ {
+			v := psf[(c+half-1-y)*N+c-half+x] / mx
+			t := 0.0
+			if v > 1e-4 {
+				t = (math.Log10(v) + 4) / 4
+			}
+			col := viridis(t)
+			for dy := 0; dy < scale; dy++ {
+				for dx := 0; dx < scale; dx++ {
+					img.SetRGBA(x*scale+dx, y*scale+dy, col)
+				}
+			}
+		}
+	}
+	// Skalenstrich 5′
+	px := int(5 / dth * float64(scale))
+	for x := 6; x < 6+px && x < S*scale; x++ {
+		for y := S*scale - 10; y < S*scale-7; y++ {
+			img.SetRGBA(x, y, color.RGBA{255, 255, 255, 255})
+		}
+	}
+	return pngURL(img)
+}
+
+func wavefrontImage(pu *Pupil, zc []float64, rn float64) string {
+	// Wellenfront (ohne Piston/Tilt) in µm, divergierende Skala
+	N := pu.N
+	half := int(math.Ceil(rn/pu.DP)) + 2
+	S := 2 * half
+	vals := make([]float64, S*S)
+	mx := 0.0
+	c := N / 2
+	for y := 0; y < S; y++ {
+		for x := 0; x < S; x++ {
+			sy := c + half - 1 - y
+			sx := c - half + x
+			v := math.NaN()
+			if sy >= 0 && sy < N && sx >= 0 && sx < N {
+				o := pu.BaseOPD[sy*N+sx]
+				if !math.IsNaN(o) {
+					px := (float64(sx) - float64(N/2)) * pu.DP / rn
+					py := (float64(sy) - float64(N/2)) * pu.DP / rn
+					rho := math.Hypot(px, py)
+					th := math.Atan2(py, px)
+					w := -o * 1000
+					for j := 0; j < 3 && j < len(zc); j++ {
+						w -= zc[j] * Zernike(j, math.Min(rho, 1), th)
+					}
+					v = w
+					mx = math.Max(mx, math.Abs(w))
+				}
+			}
+			vals[y*S+x] = v
+		}
+	}
+	sz := 256
+	img := image.NewRGBA(image.Rect(0, 0, sz, sz))
+	for y := 0; y < sz; y++ {
+		for x := 0; x < sz; x++ {
+			v := vals[(y*S/sz)*S+x*S/sz]
+			if math.IsNaN(v) || mx == 0 {
+				img.SetRGBA(x, y, color.RGBA{0, 0, 0, 0})
+				continue
+			}
+			img.SetRGBA(x, y, diverging(v/mx))
+		}
+	}
+	return pngURL(img)
+}
+
+func strehlRatio(pu *Pupil) float64 {
+	// Maximum der tatsächlichen PSF / Maximum der PSF gleicher Amplitude ohne Phasenfehler
+	N := pu.N
+	psf := pu.PSF()
+	mx := 0.0
+	for _, v := range psf {
+		mx = math.Max(mx, v)
+	}
+	ideal := &Pupil{N: N, DP: pu.DP, Re: make([]float64, N*N), Im: make([]float64, N*N), Ideal: pu.Ideal, REP: pu.REP}
+	for k := range pu.Re {
+		ideal.Re[k] = math.Hypot(pu.Re[k], pu.Im[k])
+	}
+	ip := ideal.PSF()
+	imx := 0.0
+	for _, v := range ip {
+		imx = math.Max(imx, v)
+	}
+	if imx == 0 {
+		return 0
+	}
+	return mx / imx
+}
+
+// radialMTF: radial gemittelte MTF, horizontale/vertikale Schnitte sowie radial gemittelter
+// Realteil der (auf den PSF-Schwerpunkt zentrierten) OTF – Kontrastumkehr wird negativ.
+func radialMTF(psf []float64, N int, dth float64) (f, rad, hor, ver []float64) {
+	f, rad, hor, ver, _ = radialOTF(psf, N, dth)
+	return
+}
+
+func radialOTF(psf []float64, N int, dth float64) (f, rad, hor, ver, signed []float64) {
+	a := make([]complex128, N*N)
+	sx, sy, st := 0.0, 0.0, 0.0
+	for j := 0; j < N; j++ {
+		for i := 0; i < N; i++ {
+			v := psf[j*N+i]
+			sx += v * float64(i-N/2)
+			sy += v * float64(j-N/2)
+			st += v
+		}
+	}
+	cx, cy := sx/st, sy/st
+	// in FFT-Ursprung verschieben (ifftshift)
+	for j := 0; j < N; j++ {
+		for i := 0; i < N; i++ {
+			a[((j+N/2)%N)*N+(i+N/2)%N] = complex(psf[j*N+i], 0)
+		}
+	}
+	fft.FFT2(a, N, N, false)
+	dc := real(a[0])
+	df := 1 / (float64(N) * dth / 60) // cpd pro Bin
+	nb := int(math.Min(float64(N/2), 80/df))
+	sum := make([]float64, nb+1)
+	ssum := make([]float64, nb+1)
+	cnt := make([]float64, nb+1)
+	for j := 0; j < N; j++ {
+		fy := j
+		if j > N/2 {
+			fy = j - N
+		}
+		for i := 0; i < N; i++ {
+			fx := i
+			if i > N/2 {
+				fx = i - N
+			}
+			r := math.Hypot(float64(fx), float64(fy))
+			b := int(math.Round(r))
+			if b > nb {
+				continue
+			}
+			v := a[j*N+i] / complex(dc, 0)
+			ph := 2 * math.Pi * (float64(fx)*cx + float64(fy)*cy) / float64(N)
+			rv := real(v)*math.Cos(ph) - imag(v)*math.Sin(ph)
+			sum[b] += math.Hypot(real(v), imag(v))
+			ssum[b] += rv
+			cnt[b]++
+		}
+	}
+	for b := 0; b <= nb; b++ {
+		f = append(f, float64(b)*df)
+		rad = append(rad, sum[b]/math.Max(cnt[b], 1))
+		signed = append(signed, ssum[b]/math.Max(cnt[b], 1))
+		hor = append(hor, math.Hypot(real(a[b]), imag(a[b]))/dc)
+		ver = append(ver, math.Hypot(real(a[b*N]), imag(a[b*N]))/dc)
+	}
+	return
+}
+
+// mtfDL: beugungsbegrenzte MTF einer Kreispupille (D mm, λ nm), f in cpd.
+func mtfDL(f, D, lam float64) float64 {
+	fc := D / (lam * 1e-6) * math.Pi / 180 // cpd
+	s := f / fc
+	if s >= 1 {
+		return 0
+	}
+	return 2 / math.Pi * (math.Acos(s) - s*math.Sqrt(1-s*s))
+}
+
+// neuronale Kontrastempfindlichkeit (Näherung an interferometrische Messungen):
+// Schwelle 1 bei ~60 cpd.
+func neuralCSF(f float64) float64 { return 250 * math.Exp(-0.092*f) }
+
+// estimateVA: erste Grenzfrequenz, bei der MTF·CSF_neural unter 1 fällt → Dezimalvisus = f/30.
+// (Pseudo-Auflösung jenseits eines Kontrastnulldurchgangs wird bewusst ignoriert.)
+// recognitionFactor: Erkennen der Landolt-Lücke erfordert einen Kontrast oberhalb der reinen
+// Detektionsschwelle (Faktor ~2).
+const recognitionFactor = 2.0
+
+func estimateVA(f, mtf []float64) float64 {
+	k := recognitionFactor
+	for i := 1; i < len(f); i++ {
+		p0 := mtf[i-1] * neuralCSF(f[i-1])
+		p1 := mtf[i] * neuralCSF(f[i])
+		if p0 >= k && p1 < k {
+			t := (p0 - k) / (p0 - p1)
+			return (f[i-1] + t*(f[i]-f[i-1])) / 30
+		}
+	}
+	if len(f) > 0 && mtf[len(mtf)-1]*neuralCSF(f[len(f)-1]) >= k {
+		return f[len(f)-1] / 30
+	}
+	return 0
+}
+
+func csfMS(f float64) float64 { // Mannos-Sakrison
+	return 2.6 * (0.0192 + 0.114*f) * math.Exp(-math.Pow(0.114*f, 1.1))
+}
+
+// ThroughFocus berechnet Defokuskurve (Vergenz in Brillenebene) mit Visusschätzung.
+type TFPoint struct {
+	VergenceD float64 `json:"vergenceD"`
+	VA        float64 `json:"va"`
+	LogMAR    float64 `json:"logMAR"`
+	VSMTF     float64 `json:"vsmtf"`
+}
+
+type TFResult struct {
+	Points []TFPoint `json:"points"`
+	SVG    string    `json:"svg"`
+	Notes  []string  `json:"notes"`
+}
+
+func ThroughFocus(c eye.Config, from, to, step float64) (*TFResult, error) {
+	pr, err := Prepare(c)
+	if err != nil {
+		return nil, err
+	}
+	N := 256
+	dth := 0.25
+	D := dth * arcminRad
+	lams := []float64{450, 475, 500, 525, 550, 575, 600, 625, 650}
+	if c.Sim.Spectral == "mono" {
+		lams = []float64{pr.RefNm}
+	}
+	ws := make([]float64, len(lams))
+	s := 0.0
+	for i, l := range lams {
+		ws[i] = vLambda(l)
+		s += ws[i]
+	}
+	type pc struct {
+		cd  *coarseData
+		lam float64
+	}
+	var cds []pc
+	for _, l := range lams {
+		cd, _, err := traceCoarse(pr.Model, pr.Geo, pr.Launch, l, maxI(64, c.Sim.CoarseN), pr.Screens, pr.P, pr.R)
+		if err != nil {
+			return nil, err
+		}
+		cds = append(cds, pc{cd, l})
+	}
+	dSpec := (pr.Geo.ZEP + 12) / 1000
+	// Referenz beugungsbegrenzt
+	dl := func(f float64) float64 { return mtfDL(f, 2*pr.Geo.REP, 555) }
+	ref := 0.0
+	for f := 0.5; f < 60; f += 0.5 {
+		ref += dl(f) * csfMS(f)
+	}
+	res := &TFResult{}
+	var vs []float64
+	for v := from; v <= to+1e-9; v += step {
+		vs = append(vs, v)
+	}
+	sort.Float64s(vs)
+	for _, v := range vs {
+		// Vergenz v in Brillenebene → Vergenz in EP-Ebene
+		vEP := v / (1 - dSpec*v)
+		psf := make([]float64, N*N)
+		for i, p := range cds {
+			pu := buildPupil(pr.Model, pr.Geo, p.cd, pr.Screens, p.lam, PupilOpts{N: N, DTheta: D, StilesCraw: c.Sim.StilesCrawford, ExtraDefocus: vEP / 1000})
+			ps := pu.PSF()
+			for k := range psf {
+				psf[k] += ws[i] / s * ps[k]
+			}
+		}
+		f, mtf, _, _, sgn := radialOTF(psf, N, dth)
+		va := estimateVA(f, sgn)
+		num := 0.0
+		for i := range f {
+			if f[i] > 0 && f[i] < 60 {
+				num += mtf[i] * csfMS(f[i]) * (f[1] - f[0]) / 0.5
+			}
+		}
+		res.Points = append(res.Points, TFPoint{VergenceD: v, VA: va, LogMAR: -math.Log10(math.Max(va, 0.01)), VSMTF: num / ref})
+	}
+	res.SVG = throughFocusSVG(res.Points)
+	res.Notes = pr.Notes
+	return res, nil
+}
+
+// SolveIOL berechnet die IOL-Stärke für die Zielrefraktion (paraxial, 3-mm-Pupille, 555 nm).
+func SolveIOL(c eye.Config) (float64, error) {
+	cc := c
+	cc.Lens.IOL.AutoPower = false
+	cc.Spectacles.Enable = false
+	cc.Contact.Enable = false
+	cc.View.PupilMm = 3
+	cc.View.FieldXDeg, cc.View.FieldYDeg = 0, 0
+	cc.View.ObjectDistM = 0
+	target := c.Lens.IOL.TargetD
+	f := func(P float64) (float64, error) {
+		cc.Lens.IOL.PowerD = P
+		m, err := eye.Build(cc, eye.BuildOpts{IrisR: 100})
+		if err != nil {
+			return 0, err
+		}
+		return paraxialRefraction(m, 555)
+	}
+	p0, p1 := 15.0, 25.0
+	f0, err := f(p0)
+	if err != nil {
+		return 0, err
+	}
+	f1, err := f(p1)
+	if err != nil {
+		return 0, err
+	}
+	f0 -= target
+	f1 -= target
+	for k := 0; k < 30 && math.Abs(f1) > 1e-4; k++ {
+		if f1 == f0 {
+			break
+		}
+		p2 := p1 - f1*(p1-p0)/(f1-f0)
+		p0, f0 = p1, f1
+		p1 = p2
+		v, err := f(p1)
+		if err != nil {
+			return 0, err
+		}
+		f1 = v - target
+	}
+	if math.Abs(f1) > 0.01 {
+		return p1, fmt.Errorf("keine Konvergenz")
+	}
+	return p1, nil
+}
+
+// paraxialRefraction: Refraktion in der Brillenebene (12 mm) aus paraxialem Fokus.
+func paraxialRefraction(m *eye.Model, lam float64) (float64, error) {
+	// Objektvergenz suchen, bei der ein paraxialer Strahl auf der Netzhaut die Achse schneidet
+	g := func(V float64) float64 { // V in dpt, an der Brillenebene (z=-12)
+		h := 0.02
+		var p, d optics.Vec3
+		if math.Abs(V) < 1e-9 {
+			p = optics.Vec3{X: 0, Y: h, Z: zStart}
+			d = optics.Vec3{Z: 1}
+		} else {
+			L := 1000 / V // mm, negativ: reelles Objekt vor der Brillenebene
+			zo := -12 + L
+			// Strahl von Objektpunkt auf der Achse durch Höhe h an der Brillenebene
+			p = optics.Vec3{X: 0, Y: 0, Z: zo}
+			d = optics.Vec3{X: 0, Y: h, Z: -12 - zo}.Unit()
+			if zo > -12 { // virtuelles Objekt hinter der Brillenebene
+				p = optics.Vec3{X: 0, Y: h, Z: zStart}
+				d = optics.Vec3{X: 0, Y: -h, Z: zo - zStart}.Unit()
+			}
+		}
+		r := m.Sys.Trace(p, d, lam, optics.TraceOpts{Until: m.RetinaIdx - 1, IgnoreStop: true})
+		if !r.Valid {
+			return math.NaN()
+		}
+		zc := r.P.Z - r.P.Y*r.D.Z/r.D.Y
+		return zc - m.ZRetina
+	}
+	v0, v1 := 0.0, -1.0
+	g0, g1 := g(v0), g(v1)
+	for k := 0; k < 40 && math.Abs(g1) > 1e-7; k++ {
+		if math.IsNaN(g0) || math.IsNaN(g1) || g1 == g0 {
+			return 0, fmt.Errorf("paraxialer Fokus nicht bestimmbar")
+		}
+		v2 := v1 - g1*(v1-v0)/(g1-g0)
+		v0, g0 = v1, g1
+		v1 = v2
+		g1 = g(v1)
+	}
+	// Refraktion = Vergenz des Fernpunkts an der Brillenebene
+	return v1, nil
+}
+
+// CalibrateLens passt den Linsenindex (phak) so an, dass die paraxiale Refraktion (sphärisches
+// Äquivalent, Brillenebene, 555 nm) dem Zielwert entspricht.
+func CalibrateLens(c eye.Config, targetSE float64) (float64, error) {
+	if c.Lens.Type != "navarro" && c.Lens.Type != "grin" {
+		return 0, fmt.Errorf("Kalibrierung nur für phake Augen")
+	}
+	cc := c
+	cc.Spectacles.Enable = false
+	cc.Contact.Enable = false
+	cc.AddOn.Enable = false
+	f := func(dn float64) (float64, error) {
+		cc.Lens.NOffset = dn
+		m, err := eye.Build(cc, eye.BuildOpts{IrisR: 100})
+		if err != nil {
+			return 0, err
+		}
+		v, err := paraxialRefraction(m, 555)
+		return v - targetSE, err
+	}
+	x0, x1 := 0.0, 0.01
+	f0, err := f(x0)
+	if err != nil {
+		return 0, err
+	}
+	f1, err := f(x1)
+	if err != nil {
+		return 0, err
+	}
+	for k := 0; k < 30 && math.Abs(f1) > 1e-4; k++ {
+		if f1 == f0 {
+			break
+		}
+		x2 := x1 - f1*(x1-x0)/(f1-f0)
+		x0, f0 = x1, f1
+		x1 = x2
+		if f1, err = f(x1); err != nil {
+			return 0, err
+		}
+	}
+	if math.Abs(x1) > 0.08 {
+		return x1, fmt.Errorf("unplausible Linsenindex-Korrektur %.3f – Biometrie/Refraktion prüfen", x1)
+	}
+	return x1, nil
+}

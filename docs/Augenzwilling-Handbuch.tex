@@ -1,0 +1,1009 @@
+% Augenzwilling – Benutzer- und Methodenhandbuch
+% Übersetzbar mit pdfLaTeX, XeLaTeX oder LuaLaTeX (zweimal übersetzen für Verweise und Inhaltsverzeichnis).
+\documentclass[11pt,a4paper,parskip=half]{scrreprt}
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{lmodern}
+  \usepackage{textcomp}
+  \usepackage[ngerman]{babel}
+\else
+  \usepackage{fontspec}
+  \usepackage{polyglossia}
+  \setdefaultlanguage[spelling=new]{german}
+\fi
+
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\sisetup{output-decimal-marker={,},group-minimum-digits=4}
+\usepackage{booktabs,longtable,array,tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{csquotes}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{azblau}{HTML}{1B3A5C}
+\definecolor{azhell}{HTML}{E8F0F9}
+\definecolor{azwarn}{HTML}{FFF3E0}
+\definecolor{azwarnrand}{HTML}{F47230}
+\definecolor{codegrau}{HTML}{F4F4F4}
+
+\newtcolorbox{hinweis}[1][Hinweis]{colback=azhell,colframe=azblau,title=#1,fonttitle=\bfseries,arc=1mm,boxrule=0.6pt}
+\newtcolorbox{achtung}[1][Achtung]{colback=azwarn,colframe=azwarnrand,title=#1,fonttitle=\bfseries,arc=1mm,boxrule=0.6pt}
+
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{codegrau},frame=single,rulecolor=\color{gray!40},
+  breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,
+  literate={ä}{{\"a}}1 {ö}{{\"o}}1 {ü}{{\"u}}1 {Ä}{{\"A}}1 {Ö}{{\"O}}1 {Ü}{{\"U}}1 {ß}{{\ss}}1 {µ}{{\textmu}}1 {°}{{\textdegree}}1 {–}{{--}}1 {→}{{$\rightarrow$}}1}
+
+\setlength{\emergencystretch}{2.5em}
+\newcommand{\ui}[1]{\textsf{\textbf{#1}}}          % Element der Oberfläche
+\newcommand{\cfg}[1]{\texttt{#1}}                   % Konfigurationsschlüssel
+\newcommand{\dpt}{\,dpt}
+\newcommand{\arcmin}{\ensuremath{'}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\title{Augenzwilling}
+\subtitle{Physikalisches Augenmodell zur Simulation des Netzhautbildes\\[0.5ex]Benutzer- und Methodenhandbuch}
+\author{Version 1.0}
+\date{Dezember 2026}
+
+\begin{document}
+\maketitle
+
+\begin{achtung}[Bestimmungsgemäßer Gebrauch]
+Der Augenzwilling ist ein Forschungs- und Lehrwerkzeug. Er ist \emph{kein} Medizinprodukt und darf nicht
+zur Diagnose, Therapieentscheidung oder IOL-Auswahl am Patienten verwendet werden. Insbesondere die
+Visusschätzung und alle Streumodelle (Katarakt, Nachstar, Guttae, Haze) beruhen auf Modellannahmen, die
+an klinischen Daten kalibriert werden müssen (Kapitel~\ref{kap:grenzen}).
+\end{achtung}
+
+\tableofcontents
+
+% =====================================================================================
+\chapter{Überblick}
+
+Der Augenzwilling bildet ein beliebiges Vorlagebild – standardmäßig eine Landolt-Ring-Tafel mit
+Dezimalvisusstufen – durch ein physikalisches Modell des Auges ab und zeigt das Bild, das auf der Fovea
+entsteht. Das Modell ist schichtweise aufgebaut: Tränenfilm, Epithel, Stroma, Descemet-Membran,
+Endothel, Vorderkammer, Iris, Linse oder Intraokularlinse (IOL), ggf. Nachstar, Glaskörper und Netzhaut.
+Davor lassen sich Brille oder Kontaktlinse setzen; die Hornhaut kann aus Höhen- und Dickenkarten
+aufgebaut werden, Keratoplastiken (PKP, DSAEK, DMEK) und zahlreiche IOL-Designs sind vorgesehen.
+
+\section{Was berechnet wird}
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Raytracing} durch alle Flächen für mehrere Wellenlängen (Dispersion aller Medien).
+  \item \textbf{Wellenfront} in der Eintrittspupille relativ zu einer Kugel um den Bildpunkt auf der Fovea.
+  \item \textbf{Punktbildfunktion} (PSF) durch Fourier-Transformation der Pupillenfunktion – Beugung,
+        multifokale Profile und Streuung sind damit automatisch enthalten.
+  \item \textbf{Netzhautbild} durch Faltung der Vorlage mit der (polychromatischen) PSF.
+  \item \textbf{Kennzahlen}: Refraktion, Zernike-Koeffizienten, Strehl-Verhältnis, MTF,
+        geschätzter Visus, Defokuskurve.
+\end{enumerate}
+
+\section{Systemaufbau}
+
+\begin{center}
+\begin{tikzpicture}[node distance=8mm and 14mm,
+  box/.style={draw=azblau,fill=azhell,rounded corners=1.5mm,align=center,minimum height=11mm,text width=32mm,font=\small},
+  arr/.style={-{Latex[length=2.2mm]},thick,azblau}]
+  \node[box] (ui) {Browser\\Cappuccino-Oberfläche};
+  \node[box,right=of ui] (srv) {Go-Server\\\texttt{/api/\dots}};
+  \node[box,right=of srv] (sim) {Simulation\\Raytracing + FFT};
+  \node[box,below=of ui] (pdf) {pdf.js\\IOLMaster-PDF};
+  \node[box,below=of srv] (iolm) {IOLMaster-Analyse\\Text + Bilder};
+  \node[box,below=of sim] (eye) {Augenmodell\\Flächen + Medien};
+  \draw[arr] (ui) -- node[above,font=\scriptsize]{JSON} (srv);
+  \draw[arr] (srv) -- (sim);
+  \draw[arr] (pdf) -- (ui);
+  \draw[arr] (srv) -- (iolm);
+  \draw[arr] (sim) -- (eye);
+  \draw[arr] (iolm) -- node[above,font=\scriptsize]{Konfiguration} (eye);
+\end{tikzpicture}
+\end{center}
+
+Der Server ist ein einzelnes Programm ohne externe Abhängigkeiten. Die Oberfläche läuft im Browser;
+alle Daten (auch IOLMaster-Ausdrucke) bleiben auf dem eigenen Rechner.
+
+% =====================================================================================
+\chapter{Installation und Start}
+
+\section{Inhalt des Pakets}
+
+\begin{longtable}{L{4.2cm}L{10.5cm}}
+\toprule
+\textbf{Pfad} & \textbf{Inhalt}\\\midrule\endhead
+\texttt{bin/} & fertige Programme für Windows, macOS (Apple Silicon und Intel) und Linux\\
+\texttt{start-windows.bat} & Startskript Windows (Doppelklick)\\
+\texttt{start-macos-linux.sh} & Startskript macOS/Linux, wählt das passende Programm\\
+\texttt{web/} & Oberfläche (Cappuccino 1.3.1, pdf.js)\\
+\texttt{cmd/server/} & Quelltext des Servers\\
+\texttt{optics/}, \texttt{eye/}, \texttt{sim/}, \texttt{iolm/}, \texttt{fft/} & Quelltext der Rechenkerne\\
+\texttt{testdata/} & synthetischer Biometrie-Testausdruck und sein Generator\\
+\texttt{README.md} & Kurzbeschreibung\\
+\bottomrule
+\end{longtable}
+
+\section{Start unter macOS}
+
+\begin{lstlisting}[language=bash]
+cd /Users/<name>/src/augenzwilling
+unzip Augenzwilling.zip            # legt den Unterordner augenzwilling/ an
+cd augenzwilling
+xattr -dr com.apple.quarantine bin # macOS-Sperre für heruntergeladene Programme aufheben
+./start-macos-linux.sh             # startet Server und Browser
+\end{lstlisting}
+
+Der Browser öffnet \texttt{http://127.0.0.1:8080/}. Nach wenigen Sekunden erscheint die erste Simulation
+des Standardauges. Beenden mit \texttt{Ctrl+C} im Terminal.
+
+\section{Start unter Windows und Linux}
+
+Windows: \texttt{start-windows.bat} doppelklicken (ggf. Warnung des SmartScreen-Filters bestätigen).
+Linux: \texttt{./start-macos-linux.sh}.
+
+\section{Start aus dem Quelltext}
+
+Mit installiertem Go (ab Version 1.22):
+\begin{lstlisting}[language=bash]
+go run ./cmd/server -open        # bauen und starten
+go build -o augenzwilling ./cmd/server
+go test -short ./...             # schnelle Tests
+go test ./sim -v -run 'TestPhysics|TestMultifocal|TestScenarios'   # Physik-Plausibilität (~1 min)
+\end{lstlisting}
+
+\section{Programmoptionen}
+
+\begin{longtable}{L{4.2cm}L{10.5cm}}
+\toprule
+\textbf{Option} & \textbf{Bedeutung}\\\midrule\endhead
+\texttt{-addr 127.0.0.1:8080} & Adresse und Port. Mit \texttt{0.0.0.0:8080} ist der Server im lokalen Netz erreichbar (nur in vertrauenswürdigen Netzen!).\\
+\texttt{-web <Ordner>} & anderer Ordner für die Oberfläche (z.\,B. eigene Cappuccino-Version)\\
+\texttt{-open} & öffnet den Browser automatisch\\
+\bottomrule
+\end{longtable}
+
+\begin{hinweis}[Eigene Cappuccino-Frameworks]
+Die Oberfläche verwendet nur Standardklassen von AppKit. Wer eine eigene Cappuccino-Version (z.\,B. mit
+dem Aristo3-Theme) nutzen möchte, ersetzt den Ordner \texttt{web/Frameworks} durch die eigenen Frameworks.
+\end{hinweis}
+
+\section{Rechenzeit}
+
+Eine Simulation dauert mit den Standardeinstellungen auf zwei Rechenkernen etwa 2–4\,s, mit PSF-Raster
+$N=1024$ (für Streuung und große Unschärfe) etwa 4–7\,s. Die Defokuskurve benötigt 5–15\,s. Der Server
+nutzt alle Prozessorkerne.
+
+% =====================================================================================
+\chapter{Die Oberfläche}
+
+\section{Aufbau}
+
+\begin{description}[style=nextline,leftmargin=0pt]
+  \item[Kopfleiste]
+    \ui{Simulieren} (auch Eingabetaste) startet die Rechnung, \ui{Defokuskurve} berechnet die
+    Defokuskurve, \ui{Zurücksetzen} stellt die Standardwerte her, \ui{Speichern}/\ui{Laden}
+    sichern bzw. laden die gesamte Konfiguration als JSON-Datei. Rechts zeigt die Statuszeile Fortschritt,
+    Rechenzeit und Warnungen.
+  \item[Linke Seite: Parameter]
+    Sechs Reiter (\ui{Auge}, \ui{Hornhaut}, \ui{Keratoplastik}, \ui{Linse / IOL}, \ui{Korrektur},
+    \ui{Bild \& Rechnung}). Zahlen dürfen mit Komma oder Punkt eingegeben werden. Änderungen wirken erst beim
+    nächsten \ui{Simulieren}.
+  \item[Rechte Seite: Ergebnisse]
+    \ui{Netzhautbild}, \ui{Vorlage}, \ui{PSF \& Wellenfront}, \ui{MTF \& Zernike}, \ui{Defokuskurve},
+    \ui{Schnittbild}, \ui{Kennzahlen \& Hinweise}, \ui{IOLMaster-Import}.
+\end{description}
+
+\section{Typischer Arbeitsablauf}
+
+\begin{enumerate}[leftmargin=*]
+  \item Im Reiter \ui{Auge} unter \ui{Vorlage} einen Beispielfall wählen und \ui{Laden} drücken – oder
+        Parameter einzeln setzen.
+  \item \ui{Simulieren}. Das Netzhautbild erscheint; die Statuszeile meldet Warnungen.
+  \item Im Reiter \ui{Kennzahlen \& Hinweise} Refraktion, Visusschätzung und die Modellbeschreibung prüfen.
+  \item Korrektur ergänzen, z.\,B. im Reiter \ui{Korrektur} mit
+        \ui{Berechnete Refraktion als Brille übernehmen}, und erneut simulieren.
+  \item Für Multifokallinsen oder Presbyopie \ui{Defokuskurve} berechnen.
+  \item Konfiguration mit \ui{Speichern} sichern.
+\end{enumerate}
+
+\section{Konventionen}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Koordinaten:} Blick des Untersuchers auf das Auge; $x$ nach rechts, $y$ nach oben, $z$ in
+        Lichtrichtung ins Auge. Beim rechten Auge zeigt $+x$ also nach nasal, beim linken nach temporal.
+  \item \textbf{Achsen} in Grad nach TABO (gegen den Uhrzeigersinn aus Sicht des Untersuchers, 0° = horizontal).
+  \item \textbf{Zylinder:} Für Brille, Kontaktlinse und IOL gilt: Der Meridian der angegebenen Achse hat die
+        sphärische Wirkung, der Meridian senkrecht dazu Sphäre + Zylinder (übliche Schreibweise, gültig für
+        Plus- und Minuszylinder). Ausgegebene Refraktionen stehen in Minuszylinder-Schreibweise.
+  \item \textbf{Hornhaut:} Radius flach mit der Achse des \emph{flachen} Meridians, Radius steil senkrecht dazu.
+  \item \textbf{Torische IOL:} Die Achse entspricht der Achsmarkierung der Linse (Meridian mit der Basisbrechkraft);
+        sie wird auf den steilen Hornhautmeridian gelegt.
+  \item \textbf{Pupille:} immer die \emph{Eintrittspupille}, wie klinisch gemessen.
+  \item \textbf{Vergenzen:} negativ = divergentes Licht (Nähe). Ein Objekt in \SI{40}{cm} entspricht \SI{-2.5}{dpt}.
+  \item \textbf{Sehwinkel} in Bogenminuten (\arcmin); 1° = 60\arcmin. Eine Landolt-Lücke von 1\arcmin{} entspricht Visus 1,0.
+\end{itemize}
+
+% =====================================================================================
+\chapter{Parameter im Einzelnen}
+
+Alle Standardwerte gelten für das emmetrope phake Standardauge (Navarro-Modell mit geschichteter Hornhaut).
+In Klammern steht jeweils der Konfigurationsschlüssel (Kapitel~\ref{kap:api}).
+
+\section{Reiter \enquote{Auge}}
+
+\subsection*{Vorlage}
+Ladefunktion für die klinischen Beispielfälle (Tabelle~\ref{tab:presets}). Ein Beispielfall ersetzt
+\emph{alle} Parameter durch Standardwerte plus die Änderungen des Falls und startet sofort die Simulation.
+
+\subsection*{Sehbedingungen}
+\begin{longtable}{L{5.2cm}L{1.8cm}L{7.6cm}}
+\toprule
+\textbf{Feld} & \textbf{Standard} & \textbf{Bedeutung}\\\midrule\endhead
+Pupille (\cfg{view.pupilMm}) & 4\,mm & Durchmesser der Eintrittspupille des Auges ohne Korrektur. Die physische Irisöffnung wird daraus berechnet; mit Brille oder KL ändert sich die Eintrittspupille dann korrekt mit.\\
+Objektabstand (\cfg{view.objectDistM}) & 0 & Abstand vom Hornhautscheitel in Metern; 0 = unendlich. Für Lesen \num{0.4}.\\
+Akkommodation (\cfg{view.accommodationD}) & 0\dpt & Nur beim Navarro-Linsenmodell wirksam (Radien, Dicke, Index und Vorderkammertiefe ändern sich nach Navarro).\\
+Feldwinkel horizontal/vertikal & 0° & Lage des abgebildeten Objektpunkts, z.\,B. für den Winkel $\alpha$ zwischen optischer Achse und Fixierlinie (ca. 5° temporal) oder für Messungen außerhalb der Fovea.\\
+\bottomrule
+\end{longtable}
+
+\subsection*{Geometrie}
+\begin{longtable}{L{5.2cm}L{1.8cm}L{7.6cm}}
+\toprule
+\textbf{Feld} & \textbf{Standard} & \textbf{Bedeutung}\\\midrule\endhead
+Achslänge (\cfg{eye.axialLength}) & 23,95\,mm & Tränenfilmscheitel bis Netzhaut (Fovea).\\
+Vorderkammertiefe (\cfg{eye.acd}) & 0 & Endothel bis Linsenvorderfläche; 0 = Wert des Linsenmodells (Navarro \SI{3.05}{mm}, Liou-Brennan \SI{3.16}{mm}). \emph{Achtung:} Die IOLMaster-ACD wird vom Epithel gemessen; der Import rechnet um.\\
+Netzhautradius (\cfg{eye.retinaR}) & $-12$\,mm & Krümmung der Netzhaut (negativ = konkav).\\
+Irisebene pseudophak (\cfg{eye.irisPlane}) & 3,9\,mm & Lage der Iris hinter dem Hornhautscheitel bei IOL oder Aphakie.\\
+n Kammerwasser / Glaskörper & 1,3374 / 1,336 & Brechungsindizes (bei 587,6\,nm).\\
+\bottomrule
+\end{longtable}
+
+\section{Reiter \enquote{Hornhaut}}
+
+\subsection{Schichtdicken und Brechungsindizes}
+
+\begin{longtable}{L{3.4cm}L{2.2cm}L{1.8cm}L{7.0cm}}
+\toprule
+\textbf{Schicht} & \textbf{Dicke} & \textbf{$n_d$} & \textbf{Anmerkung}\\\midrule\endhead
+Tränenfilm & \SI{3}{\micro m} & 1,337 & eigene Grenzfläche Luft/Tränenfilm\\
+Epithel & \SI{53}{\micro m} & 1,401 & Dicke aus Karte oder Konus-Kompensation\\
+Stroma (inkl. Bowman) & Rest & 1,376 & ergibt sich aus der Pachymetrie\\
+Descemet & \SI{10}{\micro m} & 1,38 & Träger von Falten\\
+Endothel & \SI{4}{\micro m} & 1,373 & Träger der Guttae\\
+\midrule
+Pachymetrie (\cfg{cornea.cctUm}) & \SI{550}{\micro m} & & zentral, ohne Tränenfilm\\
+\bottomrule
+\end{longtable}
+
+Die Abbe-Zahl der Hornhaut (\cfg{cornea.vCornea}, Standard 56) bestimmt die Dispersion aller Hornhautschichten.
+
+\subsection{Vorder- und Rückfläche}
+Beide Flächen sind torische Kegelschnittflächen (Bikonik). Standard: vorne $R=\SI{7.72}{mm}$, $Q=-0{,}26$;
+hinten $R=\SI{6.50}{mm}$, $Q=0$ (Navarro). Für Astigmatismus Radius flach, Radius steil und die Achse des
+flachen Meridians eingeben. Beispiel nach der Regel: flach \SI{7.72}{mm} bei 180°, steil \SI{7.42}{mm}.
+
+\subsection{Synthetischer Keratokonus}
+Eine gaußförmige Vorwölbung an der Position $(x,y)$ mit Breite $\sigma$:
+\begin{itemize}[leftmargin=*]
+  \item \ui{Vorwölbung Stroma} (Standard \SI{60}{\micro m}) und \ui{Vorwölbung Rückfläche} (\SI{90}{\micro m}).
+        Die Differenz ergibt die Verdünnung am Konus.
+  \item \ui{Epithel-Kompensation} (Standard 30\,\%): Das Epithel ist über dem Konus dünner (\enquote{Donut-Muster}),
+        die Oberfläche wölbt sich daher weniger vor als das Stroma – ein klinisch wichtiger Effekt.
+  \item Standardposition $(0{,}3;\,-0{,}8)$\,mm, also unterhalb der Mitte.
+\end{itemize}
+
+\subsection{Import von Hornhautkarten}\label{sec:karten}
+Für Vorderfläche, Rückfläche, Pachymetrie und Epitheldicke kann je eine Karte als CSV-Datei geladen werden.
+Mit dem Laden wird die Karte aktiviert.
+
+\begin{longtable}{L{3.8cm}L{10.8cm}}
+\toprule
+\textbf{Art der Werte} & \textbf{Interpretation}\\\midrule\endhead
+Höhe rel.\ BFS & Höhe relativ zu einer Best-Fit-Sphäre mit dem angegebenen BFS-Radius; positiv = vor der BFS (Pentacam-Konvention). Die Fläche ist BFS $+$ Karte.\\
+absolute Pfeilhöhe & Die Werte sind die Pfeilhöhe der Fläche selbst (positiv in Lichtrichtung).\\
+Dicke & für Pachymetrie- und Epithelkarten. Die Rückfläche ergibt sich als Vorderfläche $+$ Dicke (in $z$-Richtung genähert); die Stroma-Vorderfläche als Vorderfläche $+$ Epitheldicke.\\
+\bottomrule
+\end{longtable}
+
+\textbf{Dateiformat.} Trennzeichen Semikolon, Komma, Tabulator oder Leerzeichen; Dezimalkomma wird erkannt.
+Bevorzugt mit Kopfzeile ($x$-Koordinaten in mm) und erster Spalte ($y$-Koordinaten in mm):
+\begin{lstlisting}
+;-4.0;-3.9;-3.8; ... ;4.0
+4.0;;;; ... ;
+3.9;;;12.3; ... ;
+...
+\end{lstlisting}
+Ohne Kopfzeile wird ein zentriertes Raster mit der angegebenen Schrittweite angenommen (erste Zeile = oben).
+Leere Zellen gelten als fehlend und werden aus den Nachbarn ergänzt. Einheit µm oder mm wählbar;
+\ui{Vorzeichen umkehren} hilft bei Geräten mit anderer Höhenkonvention. Zwischen den Rasterpunkten wird
+bikubisch interpoliert. Die Fläche wird so verschoben, dass ihre Höhe bei $(0,0)$ dem Scheitel entspricht.
+
+Ist sowohl eine Rückflächen- als auch eine Pachymetriekarte geladen, gilt die Rückflächenkarte.
+Eine importierte Vorderflächenkarte ersetzt den synthetischen Keratokonus an der Vorderfläche.
+
+\begin{hinweis}[Beispielkarte]
+\ui{Beispielkarte (Keratokonus) laden} lädt eine synthetische Höhenkarte (rel.\ BFS \SI{7.60}{mm}) und
+zeigt das erwartete Format. Sie eignet sich zum Ausprobieren der Importfunktion.
+\end{hinweis}
+
+\subsection{Pathologien der Hornhaut}
+
+\begin{description}[style=nextline,leftmargin=0pt]
+\item[Tränenfilm-Irregularität (Sicca)]
+  Zufällige, räumlich korrelierte Schwankung der Tränenfilmdicke (RMS in µm, Korrelationslänge in µm).
+  Wegen des großen Brechzahlsprungs Luft/Tränenfilm wirken schon \SI{0.3}{\micro m} RMS deutlich.
+  Große Korrelationslängen (\SI{200}{\micro m} bis \SI{1}{mm}) erzeugen Aberrationen höherer Ordnung,
+  kleine erzeugen Streulicht.
+\item[Cornea guttata]
+  Zufällig verteilte, gaußförmige Erhebungen der Descemet (Dichte pro mm², Durchmesser, Höhe, Bereich,
+  zentrale Häufung 0–1). Ihre optische Wirkung entsteht am Übergang Descemet/Kammerwasser
+  ($\Delta n \approx 0{,}044$). Feine Guttae streuen breitwinklig; für eine aussagekräftige Darstellung PSF-Raster
+  $N=1024$ wählen.
+\item[Descemetfalten]
+  Gratförmige Falten (Amplitude, Periode, Verlaufsrichtung, Bereich) an der Stromarückfläche.
+\item[Stromatrübung / Haze / Ödem]
+  Feinkörniger Phasenschirm mit OPD-RMS (µm) und Korrelationslänge sowie eine Amplitudentransmission.
+  Anhaltspunkt: OPD-RMS \SI{0.04}{\micro m} streuen bei \SI{555}{nm} etwa 17\,\% des Lichts aus dem Bild.
+  Bei Fuchs-Dystrophie zusätzlich die Pachymetrie erhöhen.
+\end{description}
+
+\section{Reiter \enquote{Keratoplastik}}
+
+\begin{description}[style=nextline,leftmargin=0pt]
+\item[Perforierende Keratoplastik (PKP)]
+  Im Transplantatbereich werden alle Hornhautflächen durch die Transplantatform ersetzt (Radien flach/steil,
+  Achse, $Q$, Rückflächenradius, Dezentrierung). Der Übergang ist weich über die \ui{Narbenbreite};
+  die Höhenlage wird am Rand automatisch angeglichen, die \ui{Stufe} verschiebt das Transplantat zusätzlich
+  nach vorn. Eine \ui{Narbentrübung} wirkt als Streuring am Rand. Guttae werden im Transplantat entfernt.
+  Der Beispielfall erzeugt etwa \SI{-5}{dpt} Zylinder.
+\item[DSAEK]
+  Hinter der Wirts-Hornhaut liegt ein Lentikel, dessen Dicke von der Mitte (\SI{100}{\micro m}) zum Rand
+  (\SI{180}{\micro m}) zunimmt – eine negative Meniskuslinse, die einen Hyperopieshift bewirkt
+  (Standardfall $\approx +0{,}4$\dpt). Die Grenzfläche Wirt/Transplantat ist optisch unsichtbar,
+  kann aber eine Interface-Trübung tragen.
+\item[DMEK]
+  Wirts-Descemet und Guttae werden im Transplantatdurchmesser ersetzt; Transplantatfalten sind einstellbar.
+\end{description}
+
+\section{Reiter \enquote{Linse / IOL}}
+
+\subsection{Linsenstatus}
+\begin{description}[style=nextline,leftmargin=0pt]
+\item[phak -- Navarro] Homogene Linse mit asphärischen Flächen; Radien, Dicke, Brechzahl und Vorderkammertiefe
+  hängen von der Akkommodation ab (Navarro 1985). Linsendicke und eine Index-Korrektur $\Delta n$ können
+  vorgegeben werden (Letztere setzt der IOLMaster-Import bei der Kalibrierung).
+\item[phak -- GRIN] Gradientenindex-Linse nach Liou \& Brennan (1997), Strahlen werden durch das Medium
+  integriert. Nicht akkommodierend.
+\item[pseudophak -- IOL im Kapselsack] siehe unten.
+\item[aphak] ohne Linse.
+\end{description}
+
+\subsection{Katarakt (phake Linse)}
+\begin{longtable}{L{4.2cm}L{10.4cm}}
+\toprule
+\textbf{Komponente} & \textbf{Modell}\\\midrule\endhead
+Kernstreuung & Phasenschirm im Linsenkern auf zwei Skalen: feinkörnig (Schleier, Weitwinkelstreuung) und grob (Kleinwinkelstreuung, senkt den Visus).\\
+Kernfärbung (Brunescence) & wellenlängenabhängige Absorption, stark zum Blauen ansteigend; im RGB-Modus sichtbar als Gelbstich.\\
+Rindenspeichen & keilförmige, von der Peripherie zur Mitte ziehende Trübungen (Amplitude und Phase) an der Linsenvorderfläche; wirken vor allem bei weiter Pupille.\\
+hintere subkapsulär (PSC) & zentrale Plaque an der Linsenrückfläche mit starker Streuung; wirkt besonders bei enger Pupille und in der Nähe.\\
+\bottomrule
+\end{longtable}
+Alle Grade reichen von 0 bis 1; die Zuordnung zu optischen Größen ist in Abschnitt~\ref{sec:streuung} beschrieben.
+
+\subsection{IOL im Kapselsack}
+\begin{longtable}{L{5.0cm}L{9.6cm}}
+\toprule
+\textbf{Feld} & \textbf{Bedeutung}\\\midrule\endhead
+Stärke für Zielrefraktion berechnen & Die Brechkraft wird vor jeder Simulation so berechnet, dass die paraxiale Refraktion (\SI{555}{nm}, Brillenebene) der Zielrefraktion entspricht, und auf 0,5\dpt{} gerundet. Mit \ui{IOL-Stärke jetzt berechnen} wird der Wert einmalig eingetragen.\\
+Brechkraft & in Kammerwasser; Radien folgen aus der Formel der dicken Linse.\\
+Design & siehe Tabelle~\ref{tab:designs}\\
+Addition IOL-Ebene & Nahaddition in der IOL-Ebene (etwa 0,75–0,8 davon wirken in der Brillenebene).\\
+Zylinder, Achse & torische IOL; Achse = Markierung (siehe Konventionen).\\
+n, Abbe-Zahl & Standard hydrophobes Acrylat 1,554 / 37; hydrophil ca.\ 1,46 / 58, Silikon ca.\ 1,41–1,46.\\
+Vorderscheitel ab HH-Scheitel & Lage der IOL-Vorderfläche (Standard \SI{4.6}{mm}).\\
+Mittendicke & 0 = automatisch aus Brechkraft und Optikdurchmesser.\\
+Optik-Ø & Strahlen außerhalb der Optik laufen ungebrochen weiter (Halos, Dysphotopsien bei weiter Pupille).\\
+Dezentrierung & Verschiebung der Optik.\\
+Stufenhöhe / Modulation & bei diffraktiven Designs die Stufenhöhe in Wellenlängen (0,5 = gleiche Energie in Fern- und Nahfokus); beim trifokalen Design ein Skalierungsfaktor (0,5 = Standardverteilung).\\
+Formfaktor & Anteil der Brechkraft auf der Vorderfläche (0,5 = symmetrisch bikonvex).\\
+Asphärik Z(4,0) & sphärische Aberration der IOL (µm über \SI{6}{mm} Optik, Wellenfrontvorzeichen); negative Werte kompensieren die positive Hornhaut-SA.\\
+Apodisierung & Stufenhöhe nimmt zum Rand des apodisierten Bereichs ab (Fernbetonung bei weiter Pupille).\\
+Designwellenlänge & Wellenlänge, bei der die Stufen ihre Sollhöhe haben.\\
+Zonenbreite, Zentrum = Nahzone & nur refraktiv-zonal.\\
+Sektorwinkel & nur refraktiv-segmental (Nahsegment unten).\\
+EDOF Z(4,0), Z(6,0) & nur EDOF-SA: Profil ohne paraxialen Anteil (Fernfokus bleibt).\\
+\bottomrule
+\end{longtable}
+
+\begin{table}[htbp]
+\centering
+\caption{IOL-Designs. Alle Profile werden als Phasenprofil am Durchstoßpunkt auf der IOL-Vorderfläche
+ausgewertet; Energieverteilung und chromatisches Verhalten ergeben sich aus der Beugungsrechnung.}
+\label{tab:designs}
+\begin{tabular}{L{3.4cm}L{11.2cm}}
+\toprule
+\textbf{Design} & \textbf{Umsetzung}\\\midrule
+monofokal & nur die refraktiven Flächen\\
+diffraktiv bifokal & Kinoform (Sägezahnprofil) mit Zonenradien $r_j^2 = 2j\lambda_0/A$; bei Stufenhöhe 0,5 je ca.\ 40\,\% Fern/Nah\\
+diffraktiv trifokal & sinusförmige Modulation auf einem Kinoform der halben Addition: Foki Ferne, Intermediär (Add/2), Nähe (Add); Energie bei $\lambda_0$ etwa 41/16/26\,\%\\
+EDOF diffraktiv & Kinoform mit kleiner Addition (z.\,B.\ 1,75\dpt{} einstellen)\\
+EDOF refraktiv (SA) & Profil aus Z(4,0)- und Z(6,0)-Formen ohne $\rho^2$-Anteil\\
+refraktiv zonal & konzentrische Ringe abwechselnd Fern/Nah, stetiges Profil\\
+refraktiv segmental & Nahsegment im unteren Sektor (Prinzip Segmentlinse)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Add-on-IOL und ICL}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Sulcus-Add-on} (pseudophak): zusätzliche Linse vor der Kapselsack-IOL mit allen Designs –
+        z.\,B.\ trifokales Add-on oder torische Korrektur einer Refraktionsabweichung.
+  \item \textbf{ICL} (phak): Hinterkammerlinse mit \SI{0.5}{mm} Vault vor der natürlichen Linse; die Iris liegt ihr auf.
+        Brechkraft negativ für Myopie (Beispielfall $-8{,}5$\dpt{} bei \SI{26.75}{mm} Achslänge).
+\end{itemize}
+
+\subsection{Nachstar}
+Fibrose oder Elschnig-Perlen an der Hinterkapsel mit Schweregrad 0–1. Eine \ui{YAG-Kapsulotomie} mit
+Durchmesser $d$ macht den zentralen Bereich klar. Der Vergleich der Beispielfälle \enquote{Nachstar} und
+\enquote{Nachstar nach YAG-Kapsulotomie} zeigt den Effekt unmittelbar.
+
+\section{Reiter \enquote{Korrektur}}
+
+\begin{description}[style=nextline,leftmargin=0pt]
+\item[Brille]
+  Dicke Meniskuslinse mit sphärozylindrischer Vorderfläche und sphärischer Rückfläche
+  (Rückflächenbrechwert Standard $-6$\dpt), Scheitelbrechwert = eingegebene Werte, Hornhautscheitelabstand
+  (Standard \SI{12}{mm}), Index, Abbe-Zahl, Mittendicke, Dezentrierung (Prismenwirkung).
+  Die Brillenvergrößerung ist automatisch enthalten.
+  \ui{Berechnete Refraktion als Brille übernehmen} addiert die zuletzt berechnete Restrefraktion zu einer
+  vorhandenen Brille (Zylinderaddition über Powervektoren) und rundet auf 0,25\dpt.
+\item[Weiche Kontaktlinse]
+  Die Rückfläche folgt exakt der Hornhautvorderfläche, die Vorderfläche ist um die Linsendicke versetzt plus
+  sphärozylindrischer Wirkung. Folge: Irreguläre Hornhäute bleiben irregulär.
+\item[Formstabile KL / Sklerallinse]
+  Sphärische Rückfläche (Basiskurve) mit Scheitelabstand bzw.\ Vault; der Raum wird mit Tränenflüssigkeit
+  gefüllt (Tränenlinse). Damit wird die Vorderflächen-Irregularität weitgehend neutralisiert. Der Scheitel
+  wird automatisch so gelegt, dass die Linse die Hornhaut in der optischen Zone nicht berührt.
+\end{description}
+
+\section{Reiter \enquote{Bild \& Rechnung}}\label{sec:bild}
+
+\subsection{Vorlage}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Landolt-Ringe:} Zeilen mit den eingegebenen Dezimalvisusstufen (Standard 0,2 bis 2,0),
+        Lückenbreite $1\arcmin/V$, Ringdurchmesser 5 Lücken, zufällige Orientierung in 8 Richtungen
+        (\ui{Zufallssaat}). Der \ui{Kontrast} (0–1) erlaubt Niedrigkontrast-Tafeln. Die Beschriftung
+        links wird nicht gefaltet.
+  \item \textbf{Eigenes Bild:} PNG, JPEG oder GIF über \ui{Bilddatei} laden; die \ui{Bildbreite} in
+        Bogenminuten legt den Sehwinkel fest. Anhaltspunkte: Buchstabe Visus 1,0 = 5\arcmin{} hoch;
+        Zeitungsschrift in \SI{40}{cm} $\approx$ 15–20\arcmin; Gesicht in \SI{2}{m} $\approx$ 4–5°.
+        Das Bild wird auf höchstens 1400 Pixel abgetastet, bei 0,15\arcmin/Pixel also etwa 3,5°.
+\end{itemize}
+
+\subsection{Darstellung}
+\begin{itemize}[leftmargin=*]
+  \item \ui{wie auf der Netzhaut}: um 180° gedreht (reelles Netzhautbild); sonst Wahrnehmungsorientierung.
+  \item \ui{Foveola/Fovea einzeichnen}: Kreise mit \SI{350}{\micro m} und \SI{1.5}{mm} Durchmesser.
+  \item \ui{Helligkeit normieren}: gleicht Lichtverluste (Trübungen) aus, wie es die Adaptation tut.
+\end{itemize}
+
+\subsection{Numerik}
+\begin{longtable}{L{4.6cm}L{2.0cm}L{8.0cm}}
+\toprule
+\textbf{Feld} & \textbf{Standard} & \textbf{Bedeutung}\\\midrule\endhead
+Spektrum & Luminanz & \emph{Luminanz}: 10 Wellenlängen 440–665\,nm, gewichtet mit $V(\lambda)$, Graustufenbild. \emph{RGB}: dieselben Wellenlängen getrennt nach Farbkanälen – die chromatische Längsaberration wird als Farbsaum sichtbar (physikalisch korrekt, aber wahrnehmungsfern). \emph{mono}: eine Wellenlänge.\\
+Abtastung & 0,15\arcmin/px & Winkelauflösung des Bildes und der PSF.\\
+PSF-Raster $N$ & 512 & Größe des FFT-Rasters. Das PSF-Feld ist $N\cdot\Delta\theta$ breit (512: 77\arcmin, 1024: 154\arcmin). Größer wählen bei starker Unschärfe, Streuung oder multifokalen Linsen mit weiter Pupille.\\
+Strahlraster & 128 & Strahlen über den Pupillendurchmesser beim Raytracing; feine Strukturen werden unabhängig davon auf dem PSF-Raster ausgewertet.\\
+Stiles-Crawford & an & Richtungsempfindlichkeit der Zapfen als Pupillenapodisation ($\rho = \SI{0.05}{mm^{-2}}$).\\
+\bottomrule
+\end{longtable}
+
+% =====================================================================================
+\chapter{Ergebnisse lesen}
+
+\section{Netzhautbild und Vorlage}
+Das Netzhautbild zeigt die Vorlage nach Abbildung durch das Modellauge in der gewählten Orientierung.
+Die Zeile über dem Bild gibt den Maßstab an (Bogenminuten und µm Netzhaut pro Pixel); der rote Balken
+unten rechts ist \SI{100}{\micro m} (bei kleinen Bildern \SI{50}{\micro m}) lang. Mit \ui{Zoom} lässt sich
+vergrößern. Der Reiter \ui{Vorlage} zeigt das unveränderte Eingabebild in derselben Abtastung.
+
+\section{PSF und Wellenfront}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{PSF:} polychromatische Punktbildfunktion, logarithmisch über 4 Dekaden, Ausschnitt $\pm 12\arcmin$,
+        weißer Strich = 5\arcmin. Halos multifokaler Linsen, Koma beim Keratokonus oder Streulicht sind hier direkt sichtbar.
+  \item \textbf{Wellenfront:} glatte Basiswellenfront bei \SI{555}{nm} ohne Piston und Tilt (blau = voreilend
+        negativ, rot = positiv). Diffraktive Profile und Streuschirme sind darin bewusst \emph{nicht} enthalten.
+\end{itemize}
+
+\section{MTF und Zernike}
+Die MTF-Grafik zeigt die radial gemittelte, horizontale und vertikale Modulationsübertragung (polychromatisch),
+die beugungsbegrenzte MTF bei gleicher Pupille sowie die Erkennungsschwelle der Visusschätzung
+(Abschnitt~\ref{sec:visus}). Der Schnittpunkt mit der Schwelle bestimmt den geschätzten Visus.
+Die Zernike-Grafik zeigt die Koeffizienten der Basiswellenfront nach OSA/ANSI ab Ordnung 2.
+
+\section{Defokuskurve}
+Für Vergenzen von \ui{von} bis \ui{bis} (Brillenebene, negative Werte = Nähe) werden geschätzter Visus (logMAR)
+und ein Bildqualitätsindex (MTF gewichtet mit der Kontrastempfindlichkeit, relativ zum beugungsbegrenzten Auge)
+berechnet. Die Vergenz wird als zusätzlicher Defokus in der Eintrittspupille aufgeprägt, wie bei einer
+vorgehaltenen Probierlinse. Typische Verläufe:
+
+\begin{center}
+\begin{tabular}{L{4.0cm}L{10.6cm}}
+\toprule
+\textbf{Linse} & \textbf{Erwarteter Verlauf (3-mm-Pupille, Modell)}\\\midrule
+monofokal & ein Gipfel bei 0; bei $-1$\dpt{} logMAR $\approx 0{,}4$, bei $-2{,}5$\dpt{} $\approx 0{,}9$\\
+bifokal (Add 3,25) & Gipfel bei 0 und $-2{,}5$\dpt, Einbruch bei $-1{,}5$\dpt\\
+trifokal (Add 3,25) & drei Gipfel bei 0, $-1{,}25$ und $-2{,}5$\dpt, insgesamt flacher\\
+EDOF (SA) & verbreiterter Gipfel zur Nähe hin\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Schnittbild}
+Vertikaler Meridionalschnitt mit Hornhaut, Iris, Linse/IOL, Brille, Kontaktlinse und Netzhaut sowie
+sieben Strahlen (\SI{555}{nm}) durch die Pupille. Darunter die Hornhautschichten im Zentrum ($\pm\SI{1.5}{mm}$)
+mit stark überhöhter Tiefe – hier sieht man z.\,B.\ Epitheldicke, Keratokonus-Profil oder DSAEK-Lentikel.
+
+\section{Kennzahlen und Hinweise}
+
+\begin{longtable}{L{5.0cm}L{9.6cm}}
+\toprule
+\textbf{Kennzahl} & \textbf{Bedeutung}\\\midrule\endhead
+Refraktion (Brillenebene) & aus den Zernike-Koeffizienten 2.\ Ordnung über die gesamte Pupille, umgerechnet auf \SI{12}{mm} HSA; bei Brille/KL im Modell die Rest-(Über-)Refraktion\\
+Sphärisches Äquivalent (Zernike / paraxial) & Das paraxiale SÄ berücksichtigt zusätzlich Z(4,0) und Z(6,0) und liegt näher an der subjektiven Refraktion bei kleiner Pupille.\\
+J0 / J45 & Astigmatismus als Powervektoren (EP-Ebene)\\
+Geschätzter Visus & Abschnitt~\ref{sec:visus}; nur für Vergleiche\\
+Strehl-Verhältnis & PSF-Maximum relativ zum aberrationsfreien Auge gleicher Pupille (inkl.\ Profile und Streuung)\\
+RMS gesamt / HOA & Wellenfront-RMS ab Ordnung 2 bzw.\ 3 (µm)\\
+SA, Koma & Z(4,0), Z(3,$\pm$1) in µm\\
+Eintrittspupille / Irisöffnung & Durchmesser und Lage der EP im Modell, Durchmesser der physischen Irisöffnung\\
+Netzhautmaßstab & µm Netzhaut pro Bogenminute (Standardauge \SI{4.8}{\micro m}/\arcmin{} $\approx$ \SI{288}{\micro m}/°)\\
+Transmission & Anteil des Lichts, der die Netzhaut erreicht (Trübungen, Absorption)\\
+PSF-Raster & tatsächliches $N$, Abtastung und Pupillenabtastpunkte (das Raster wird automatisch vergrößert, wenn die Pupille sonst nicht hineinpasst)\\
+\bottomrule
+\end{longtable}
+
+Unter der Tabelle stehen Warnungen, die Modellbeschreibung (z.\,B.\ berechnete IOL-Stärke, aktive Pathologien)
+und alle Zernike-Koeffizienten bis zur 6.\ Ordnung.
+
+% =====================================================================================
+\chapter{IOLMaster-Import}\label{kap:iolmaster}
+
+\section{Prinzip}
+Der Import nutzt den Ausdruck des IOLMaster 700 \emph{physikalisch}, also anders als der Ansatz mit
+maschinellem Lernen von Arens et al.\ (2026), in dem die drei Kontrollbilder als Merkmalsvektoren dienen:
+
+\begin{longtable}{L{3.6cm}L{11.0cm}}
+\toprule
+\textbf{Quelle} & \textbf{Verwendung im Modell}\\\midrule\endhead
+PDF-Text & AL, ACD, LT, CCT, WTW, K1/K2 mit Achsen, Linsenstatus (LS), Refraktion (Ref) $\rightarrow$ Geometrie\\
+Vorderabschnitts-OCT & Rückstreuung des Linsenkerns relativ zu Hornhaut und Kammerwasser $\rightarrow$ Linsendichte-Index $\rightarrow$ Kernkatarakt\\
+Frontalbild & Pupillenrand (LED-Reflexe werden übersprungen) und Limbus; Maßstab über WTW $\rightarrow$ Pupillendurchmesser\\
+Makula-OCT & nur Anzeige; retinale Pathologie ist nicht Teil des optischen Modells\\
+Refraktion & optional: Kalibrierung der Linsenbrechkraft, sodass das Modell die gemessene Refraktion reproduziert\\
+\bottomrule
+\end{longtable}
+
+Das PDF wird im Browser mit pdf.js gelesen; es verlässt den Rechner nicht. An den Server gehen nur der
+extrahierte Text und die zugeschnittenen Bilder (lokal).
+
+\section{Ablauf}
+\begin{enumerate}[leftmargin=*]
+  \item Reiter \ui{IOLMaster-Import} öffnen und \ui{PDF-Ausdruck laden \dots} wählen.
+  \item Die Seite mit den meisten Biometriebegriffen wird erkannt; ihr Text erscheint unten (links/rechts getrennt).
+  \item Für jede der drei Bildrollen wird automatisch ein eingebettetes Bild vorgeschlagen
+        (breit $\rightarrow$ OCT, hoch $\rightarrow$ Makula, sonst Frontalbild; Spalte links/rechts $\rightarrow$ Auge).
+        Bei Bedarf im Auswahlfeld ein anderes Bild oder \enquote{Seite (ganz)} wählen und mit
+        \ui{x von/bis}, \ui{y von/bis} (Prozent) zuschneiden. Alternativ über \ui{Bilddatei \dots} ein
+        einzelnes Bild laden.
+  \item \ui{Auge} wählen (automatisch = Spalte mit den meisten erkannten Werten).
+  \item Häkchen setzen: \ui{Biometrie übernehmen}, \ui{Pupille aus Frontalbild}, \ui{Katarakt aus OCT},
+        optional \ui{Linse an Refraktion kalibrieren} (gemessenes SÄ eingeben oder leer lassen, dann wird
+        \enquote{Ref} aus dem PDF verwendet).
+  \item \ui{Analysieren \& übernehmen}. Unter den Bildern erscheinen die Auswertungen mit eingezeichneter
+        Segmentierung (OCT: Hornhaut blau, Linsengrenzen grün, Kernbereich orange; Frontalbild: Pupille orange,
+        Limbus blau). Unten stehen die Biometrie beider Augen und die übernommenen Änderungen. Danach wird
+        automatisch simuliert.
+\end{enumerate}
+
+Zuordnung, Zuschnitt, Häkchen und Kalibrierwerte werden im Browser gespeichert – bei gleichbleibendem
+Layout genügt die Einrichtung einmal.
+
+\section{Umrechnungen}
+\begin{itemize}[leftmargin=*]
+  \item Keratometerwerte $\rightarrow$ Radien mit $R = \SI{337.5}{mm}/K$ (keratometrischer Index 1,3375);
+        die Rückfläche wird mit dem Verhältnis 0,842 (Navarro) abgeleitet.
+  \item ACD (Epithel–Linse) $\rightarrow$ Kammerwassertiefe $=$ ACD $-$ CCT.
+  \item LT $\rightarrow$ Linsendicke des Navarro-Modells.
+  \item LS \enquote{pseudophak} $\rightarrow$ IOL im Kapselsack, Vorderfläche bei ACD.
+  \item Pupille $=$ Pupillendurchmesser in Pixel $\times$ WTW / Limbusdurchmesser in Pixel.
+  \item OCT-Linsendichte-Index $D = (I_\text{Kern} - I_\text{KW})/(I_\text{HH} - I_\text{KW})$ und Kerngrad
+        $N = \operatorname{clip}\bigl((D-d_0)/(d_1-d_0)\bigr)$ mit den einstellbaren Werten $d_0$ (Standard 0,05) und $d_1$ (0,5);
+        Brunescence $= 0{,}7\,N$.
+\end{itemize}
+
+\section{Erkannte Schreibweisen}
+Der Textparser erkennt u.\,a.\ \texttt{AL: 23,77 mm}, \texttt{ACD: 3,25 mm}, \texttt{LT: 4,41 mm},
+\texttt{CCT: 553 µm}, \texttt{WTW: 11,9 mm} (auch WZW, Weiß-zu-Weiß), \texttt{K1: 42,65 D @ 6°} (auch als Radius in mm),
+\texttt{TK1}/\texttt{TK2}, \texttt{LS: Phak}/\texttt{Pseudophak}, \texttt{Ref: -1,25 D / -0,50 D @ 90°}
+sowie die Augenbezeichnungen OD/OS, rechts/links.
+
+\begin{achtung}[Validierungsstand]
+Der Import wurde nur mit einem \emph{synthetischen} Testausdruck (\texttt{testdata/}) entwickelt.
+Layout, Bildaufteilung und Beschriftung echter Ausdrucke hängen von Geräte- und Softwareversion ab und
+müssen an anonymisierten Berichten geprüft werden. Der Linsendichte-Index stammt aus komprimierten
+PDF-Bildern und ist uneinheitlich skaliert; $d_0$ und $d_1$ sollten an eigenen Daten (z.\,B.\ LOCS III,
+Visus) kalibriert werden.
+\end{achtung}
+
+% =====================================================================================
+\chapter{Klinische Beispielfälle}
+
+\begin{longtable}{r L{6.4cm} L{7.4cm}}
+\caption{Beispielfälle im Reiter \ui{Auge} $\rightarrow$ \ui{Vorlage}}\label{tab:presets}\\
+\toprule
+\textbf{Nr.} & \textbf{Fall} & \textbf{Was er zeigt}\\\midrule\endfirsthead
+\toprule
+\textbf{Nr.} & \textbf{Fall} & \textbf{Was er zeigt}\\\midrule\endhead
+1 & Gesundes Auge (Standard) & Ausgangspunkt; HOA und chromatische Aberration eines Normalauges\\
+2 & Myopie $-3$\dpt, unkorrigiert & Defokusunschärfe; Refraktion wird korrekt ermittelt\\
+3 & Myopie $-3$\dpt{} mit Brille & Korrektur und Brillenverkleinerung\\
+4 & Astigmatismus nach der Regel 2\dpt & richtungsabhängige Unschärfe der Landolt-Lücken\\
+5 & Keratokonus, unkorrigiert & Koma, irreguläre Unschärfe, Doppelkonturen\\
+6 & Keratokonus mit Brille & Brille korrigiert nur Sphäre/Zylinder, HOA bleiben\\
+7 & Keratokonus mit formstabiler KL & Tränenlinse neutralisiert die Irregularität\\
+8 & Keratokonus mit weicher KL & keine Neutralisierung\\
+9 & Trockenes Auge & Tränenfilm-Irregularität bei \SI{5}{mm} Pupille\\
+10 & Fuchs-Dystrophie (Guttae + Ödem) & Streulicht, Kontrastverlust\\
+11 & Fuchs nach DMEK & Guttae im Transplantatbereich entfernt\\
+12 & DMEK mit Transplantatfalten & Wirkung von Falten\\
+13 & DSAEK & Hyperopieshift durch Lentikel\\
+14 & PKP mit hohem Astigmatismus & hoher, schräger Astigmatismus\\
+15 & Kernkatarakt (mittel, RGB) & Schleier und Gelbstich\\
+16 & Hintere Schalentrübung (PSC), Pupille \SI{3}{mm} & starke Wirkung bei enger Pupille\\
+17 & Rindenkatarakt, Pupille \SI{6}{mm} & Speichen wirken bei weiter Pupille\\
+18 & Pseudophakie monofokal & automatisch berechnete IOL\\
+19 & Pseudophakie torisch, 15° verdreht & Restastigmatismus durch Rotation\\
+20 & Trifokale IOL -- Ferne & Halos durch defokussierte Nahbilder\\
+21 & Trifokale IOL -- Lesen \SI{40}{cm} & Nahfokus mit Fernbild-Schleier\\
+22 & Bifokale IOL bei großer Pupille & Halos, Ringe in der PSF\\
+23 & EDOF-IOL (SA) & verlängerte Schärfentiefe\\
+24 & Pseudophakie + trifokales Add-on & Add-on im Sulcus\\
+25 & Phake ICL bei Myopie $-8$\dpt & phake Hinterkammerlinse\\
+26 & Nachstar (Fibrose) & Streuung und Lichtverlust\\
+27 & Nachstar nach YAG-Kapsulotomie & klare zentrale Öffnung\\
+28 & Lesen \SI{40}{cm}, phak, 45 Jahre & beginnende Presbyopie (1,5\dpt{} Akkommodation)\\
+\bottomrule
+\end{longtable}
+
+% =====================================================================================
+\chapter{Physikalisches Modell und Rechenweg}\label{kap:methoden}
+
+\section{Flächen und Medien}
+Jede Fläche hat eine Pfeilhöhe $s(x,y)$ relativ zu ihrem Scheitel $z_0$. Die Grundform ist eine Bikonik
+\begin{equation}
+  s_0(u,v) = \frac{c_1u^2 + c_2v^2}{1+\sqrt{1-(1+Q_1)c_1^2u^2-(1+Q_2)c_2^2v^2}},
+\end{equation}
+mit um die Achse gedrehten, ggf.\ dezentrierten Koordinaten $(u,v)$. Hinzu kommen additive Beiträge
+(Höhenkarten mit bikubischer Interpolation, Keratokonus-Gaußfunktion, DSAEK-Dickenprofil) und ggf.\ eine
+weich überblendete Ersatzfläche (PKP-Transplantat).
+
+Homogene Medien haben eine Zwei-Term-Cauchy-Dispersion $n(\lambda)=A+B/\lambda^2$, bestimmt aus $n_d$
+(\SI{587.6}{nm}) und Abbe-Zahl $V_d = (n_d-1)/(n_F-n_C)$. Das GRIN-Medium nach Liou \& Brennan hat
+\begin{equation}
+  n(r,z) = n_{00} + n_{01}z + n_{02}z^2 + n_{10}r^2
+\end{equation}
+getrennt für vordere und hintere Linsenhälfte.
+
+\section{Raytracing}
+Schnittpunkte mit Flächen werden mit dem Newton-Verfahren bestimmt, Normalen aus numerischen Gradienten.
+Die Brechung erfolgt vektoriell nach Snellius:
+\begin{equation}
+  \mathbf d' = \mu\,\mathbf d + \bigl(\mu\cos\theta_1 - \sqrt{1-\mu^2(1-\cos^2\theta_1)}\bigr)\,\mathbf n,
+  \qquad \mu = n_1/n_2 .
+\end{equation}
+In GRIN-Medien wird die Strahlgleichung $\tfrac{d}{ds}\bigl(n\,\tfrac{d\mathbf r}{ds}\bigr)=\nabla n$
+in der Form nach Sharma et al.\ (1982) mit einem Runge-Kutta-Verfahren 4.\ Ordnung integriert; die optische
+Weglänge wird mitintegriert. Strahlen außerhalb der freien Öffnung einer IOL oder Kontaktlinse laufen
+ungebrochen weiter; Strahlen außerhalb der Irisöffnung werden blockiert.
+
+\section{Pupillen und Bezugskugel}
+Die Eintrittspupille (EP) ist das Bild der Iris durch die davorliegende Optik; ihre Lage folgt aus einem
+Hauptstrahl, der die Irismitte trifft. Der Irisradius wird so bestimmt, dass die EP des Auges ohne
+Korrektur dem eingegebenen Pupillendurchmesser entspricht (Mittel über 8 Richtungen, robust auch bei
+irregulärer Hornhaut). Der Bildpunkt $P$ ist der Schnittpunkt des Hauptstrahls mit der Netzhaut; die
+Bezugskugel hat ihren Mittelpunkt in $P$ und geht durch die Austrittspupille.
+
+\section{Wellenfront und Pupillenfunktion}
+Für jede Wellenlänge wird ein grobes Strahlraster ($128\times128$) von der Objektwelle durch die EP bis
+zur Bezugskugel verfolgt. Die optische Wegdifferenz
+\begin{equation}
+  \mathrm{OPD}(x,y) = \mathrm{OPL}(x,y) - \mathrm{OPL}_\text{Hauptstrahl},\qquad W = -\mathrm{OPD}
+\end{equation}
+(Wellenfrontfehler $W$ im OSA-Vorzeichen) wird bikubisch auf das feine PSF-Raster interpoliert, ebenso
+die Durchstoßpunkte auf den Flächen, die dünne Elemente tragen. Dort werden diffraktive Profile,
+Streuschirme und Absorption ausgewertet. Die Pupillenfunktion lautet
+\begin{equation}
+  P(x,y) = A(x,y)\,\exp\!\Bigl(\frac{2\pi i}{\lambda}\bigl[\mathrm{OPD}(x,y)+\textstyle\sum_k \Delta\mathrm{OPL}_k(x_k,y_k,\lambda)\bigr]\Bigr),
+\end{equation}
+mit der Stiles-Crawford-Apodisation $A = 10^{-\rho r^2/2}$ multipliziert mit allen Amplitudentransmissionen.
+
+\section{Punktbildfunktion und Abtastung}
+Die PSF in Objektraumwinkeln ist $\operatorname{PSF}(\boldsymbol\theta) \propto |\mathcal F\{P\}|^2$, berechnet mit
+einer FFT der Größe $N\times N$. Damit alle Wellenlängen dieselbe Winkelabtastung $\Delta\theta$ haben, wird
+der Pupillenabstand je Wellenlänge gewählt als
+\begin{equation}
+  \Delta p = \frac{\lambda}{N\,\Delta\theta}.
+\end{equation}
+Die PSF ist so normiert, dass ihre Summe dem transmittierten Lichtanteil entspricht. Die polychromatische PSF
+ist die mit $V(\lambda)$ bzw.\ mit Kanalgewichten gewichtete Summe über die Wellenlängen.
+
+\section{Netzhautbild}
+Die Vorlage (lineare Leuchtdichte, aus sRGB umgerechnet) wird mit einem Ausschnitt der PSF gefaltet, der
+mindestens 99,5\,\% der Energie enthält. Die Energie außerhalb wird als gleichmäßiger Schleier
+(mittlere Leuchtdichte $\times$ Anteil) addiert. Der Netzhautmaßstab folgt aus zwei Hauptstrahlen bei
+$\pm 0{,}5°$.
+
+\section{Zernike-Koeffizienten und Refraktion}
+Die glatte Basiswellenfront wird bei \SI{555}{nm} über den EP-Radius $r$ mit normierten OSA-Zernike-Polynomen
+bis zur 6.\ Ordnung angepasst (Thibos et al.\ 2002). Die Refraktion folgt nach Thibos et al.\ (2004)
+und Thibos et al.\ (1997):
+\begin{gather}
+  M = \frac{-4\sqrt3\,c_2^0}{r^2},\quad J_0 = \frac{-2\sqrt6\,c_2^2}{r^2},\quad J_{45} = \frac{-2\sqrt6\,c_2^{-2}}{r^2},\\
+  M_\text{parax} = \frac{-4\sqrt3\,c_2^0 + 12\sqrt5\,c_4^0 - 24\sqrt7\,c_6^0}{r^2},\\
+  C = -2\sqrt{J_0^2+J_{45}^2},\quad S = M - C/2,\quad \alpha = \tfrac12\operatorname{atan2}(J_{45},J_0).
+\end{gather}
+Die Umrechnung von der EP-Ebene auf die Brillenebene im Abstand $d$ erfolgt mit $F_s = F/(1+dF)$.
+
+\section{Diffraktive und refraktive Profile}
+Für ein Kinoform mit Addition $A$, Designwellenlänge $\lambda_0$ und Stufenhöhe $h$ (in Wellen) ist mit
+$q = r^2A/(2\lambda_0)$:
+\begin{equation}
+  \Delta\mathrm{OPL}(r,\lambda) = h\,\lambda_0\,\frac{n_\text{IOL}(\lambda)-n_\text{KW}(\lambda)}{n_\text{IOL}(\lambda_0)-n_\text{KW}(\lambda_0)}\,\bigl(1-\{q\}\bigr),
+\end{equation}
+mit dem gebrochenen Anteil $\{q\}$. Das trifokale Profil hat (in Radiant bei $\lambda_0$, $u = r^2A/(2\lambda_0)$)
+\begin{equation}
+  \varphi(u) = m\bigl(1{,}7\sin\pi u - 0{,}2\sin 2\pi u\bigr) + 2\pi\bigl(1-\{u/2\}\bigr),
+\end{equation}
+mit dem Modulationsfaktor $m$. Die Energieverteilung auf die Foki, ihre Wellenlängenabhängigkeit und Halos
+ergeben sich aus der Beugungsrechnung, nicht aus Vorgaben.
+
+\section{Streumodelle}\label{sec:streuung}
+Feinkörnige Trübungen werden als räumlich korrelierte Gauß-Zufallsfelder (Phasenschirme) mit RMS-Weglänge
+$\sigma_\text{OPD}$ und Korrelationslänge $\ell$ modelliert. Der aus dem ungestreuten Bild entfernte Lichtanteil ist
+\begin{equation}
+  S = 1 - \exp(-\sigma_\varphi^2),\qquad \sigma_\varphi = \frac{2\pi\,\sigma_\text{OPD}}{\lambda}.
+\end{equation}
+Die Streuwinkel liegen in der Größenordnung $\lambda/\ell$: Kleine $\ell$ (\SIrange{10}{30}{\micro m}) ergeben
+Weitwinkelstreulicht (Schleier), große $\ell$ (\SIrange{100}{200}{\micro m}) Kleinwinkelstreuung, die die Sehschärfe senkt.
+Zuordnung der Schweregrade $g\in[0,1]$:
+
+\begin{center}
+\begin{tabular}{L{3.2cm}L{5.4cm}L{5.4cm}}
+\toprule
+\textbf{Trübung} & \textbf{fein ($\ell$)} & \textbf{grob ($\ell$)}\\\midrule
+Kern & $S=0{,}4g$ (\SI{25}{\micro m}) & $S=1-e^{-3g}$ (\SI{150}{\micro m})\\
+Nachstar Fibrose & $S=0{,}5g$ (einstellbar, \SI{40}{\micro m}) & $S=1-e^{-3g}$ (\SI{120}{\micro m}), Amplitude $1-0{,}35g$\\
+PSC & -- & $S=1-e^{-4g}$ (\SI{40}{\micro m}) in der Plaque, Amplitude $1-0{,}3g$\\
+Elschnig-Perlen & \multicolumn{2}{L{10.8cm}}{Dichte $20+150g$ je mm², Ø \SI{70}{\micro m}, OPD-Höhe $0{,}5g$\,µm}\\
+Guttae & \multicolumn{2}{L{10.8cm}}{einzelne Erhebungen, OPD $=(n_\text{DM}-n_\text{KW})\,h$}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Visusschätzung}\label{sec:visus}
+Aus der polychromatischen PSF wird die optische Übertragungsfunktion berechnet, auf den PSF-Schwerpunkt
+zentriert und der Realteil radial gemittelt – Kontrastumkehr (Pseudoauflösung) wird damit negativ. Mit der
+Näherung der neuronalen Kontrastempfindlichkeit (in Anlehnung an interferometrische Messungen,
+Campbell \& Green 1965)
+\begin{equation}
+  \mathrm{CSF}_\text{N}(f) = 250\,e^{-0{,}092 f}
+\end{equation}
+ist die Grenzfrequenz $f_c$ die erste Frequenz, bei der $\operatorname{Re}\,\mathrm{OTF}(f)\cdot\mathrm{CSF}_\text{N}(f) < 2$
+(Erkennungsfaktor 2). Der Dezimalvisus ist $V = f_c/30$ (Landolt-Lücke 1\arcmin{} $\triangleq$ \SI{30}{Zyklen/Grad}).
+Der Bildqualitätsindex der Defokuskurve gewichtet die MTF mit der Kontrastempfindlichkeitsfunktion
+nach Mannos \& Sakrison (1974) und bezieht sie auf das beugungsbegrenzte Auge.
+
+\section{Defokuskurve}
+Für jede Vergenz $V$ in der Brillenebene wird $V_\text{EP} = V/(1-dV)$ in die EP-Ebene übertragen und als
+$\Delta\mathrm{OPD} = -V_\text{EP}\,r^2/2$ zur Pupillenfunktion addiert. Es werden 9 Wellenlängen
+(450–650\,nm), $N=256$ und 0,25\arcmin/Pixel verwendet.
+
+\section{Automatische IOL-Berechnung}
+Die IOL-Brechkraft wird mit einem Sekantenverfahren so bestimmt, dass ein paraxialer Strahl (\SI{555}{nm},
+ohne Brille/KL) von einem Objekt mit der Vergenz der Zielrefraktion an der Brillenebene auf der Netzhaut
+fokussiert. Das ist ein raygetraceter, keine Regressionsformel; die Genauigkeit hängt von der IOL-Position
+(ELP) ab, die als Vorderscheitelabstand vorgegeben wird.
+
+% =====================================================================================
+\chapter{Validierung}
+
+Die mitgelieferten Tests (\texttt{go test ./sim -v}) prüfen Vorzeichen, Achsen und Größenordnungen:
+
+\begin{longtable}{L{8.2cm}L{6.4cm}}
+\toprule
+\textbf{Prüfung} & \textbf{Ergebnis}\\\midrule\endhead
+Standardauge paraxial & $-0{,}04$\dpt{} (emmetrop)\\
+Achslänge $+\SI{1}{mm}$ & $-2{,}8$\dpt{} (Literatur ca.\ $-2{,}7$\dpt)\\
+Brille $0/-1{,}00\times30°$ vor emmetropem Auge & Überrefraktion $+1{,}00/-1{,}00\times120°$ (korrekt)\\
+Brille $-2$\dpt{} & Überrefraktion $+2{,}0$\dpt\\
+Hornhaut 7,72/7,50\,mm, flach 180° & Minuszylinder bei 180° (nach der Regel)\\
+Chromatische Längsaberration 450–650\,nm & 1,31\dpt\\
+Navarro, 3\dpt{} Akkommodation & Fernpunkt $-3{,}2$\dpt\\
+DSAEK 100/180\,µm & Hyperopieshift $+0{,}43$\dpt\\
+PKP-Beispiel & Zylinder $-5{,}0$\dpt{} bei 20°\\
+Keratokonus (\SI{5}{mm}) & HOA \SI{1.5}{\micro m}, vertikale Koma \SI{-1.3}{\micro m}\\
+\quad mit formstabiler KL / weicher KL & HOA \SI{0.4}{\micro m} / unverändert\\
+Defokuskurven & mono: 1 Gipfel; bifokal: 0 und $-2{,}5$\dpt; trifokal: 0, $-1{,}25$, $-2{,}5$\dpt\\
+IOLMaster-Bildanalyse (synthetisch) & Pupille 3,12\,mm (Soll 3,15\,mm); OCT-Index monoton mit Kerndichte\\
+\bottomrule
+\end{longtable}
+
+% =====================================================================================
+\chapter{Grenzen und Kalibrierbedarf}\label{kap:grenzen}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Streumodelle:} Die Formulierung ist physikalisch, die Zuordnung \emph{Schweregrad $\rightarrow$ Streuanteil}
+        aber eine Annahme. Bei Grad 1 fällt der geschätzte Visus nur auf etwa 0,3–0,5; dichte Katarakte werden
+        unterschätzt. Für Studien sollten die Grade an klinischen Daten kalibriert werden (z.\,B.\ Visus,
+        Streulichtmessung, LOCS III).
+  \item \textbf{Visusschätzung:} beruht auf MTF und einer genäherten neuronalen Schwelle mit Erkennungsfaktor 2;
+        geeignet für Vergleiche und Trends, nicht als Prognose. Netzhaut, Zapfenmosaik und neuronale
+        Verarbeitung werden nicht modelliert.
+  \item \textbf{Isoplanasie:} Eine PSF gilt für das gesamte Bild. Für die Fovea ($\pm$1–2°) ist das angemessen;
+        bei großen Bildwinkeln fehlen feldabhängige Aberrationen am Bildrand.
+  \item \textbf{Linsenbrechkraft:} Ohne Kalibrierung an der gemessenen Refraktion beruht die phake Linse auf dem
+        Navarro-Mittelwertauge; die Refraktion eines individuellen Auges kann dann um 1–2\dpt{} abweichen.
+  \item \textbf{Pachymetrie- und Epithelkarten} werden in $z$-Richtung addiert (statt entlang der Normalen);
+        bei steilen Flanken entsteht ein kleiner Fehler.
+  \item \textbf{Dünne Elemente:} Diffraktive Profile, Guttae, Falten und Trübungen wirken in der
+        Dünnschicht-Näherung an ihrer Fläche.
+  \item \textbf{Abtastgrenzen:} Sehr feine Strukturen (Guttae $<$ Pupillenabtastung) streuen über das ganze
+        PSF-Feld; die Energie bleibt erhalten, die Winkelverteilung ist dann nur genähert. Größeres $N$ hilft.
+  \item \textbf{IOLMaster-Import:} nur mit synthetischen Daten geprüft (Kapitel~\ref{kap:iolmaster}).
+\end{itemize}
+
+% =====================================================================================
+\chapter{API und Konfiguration}\label{kap:api}
+
+\section{Endpunkte}
+\begin{longtable}{L{4.6cm}L{10.0cm}}
+\toprule
+\textbf{Endpunkt} & \textbf{Funktion}\\\midrule\endhead
+\texttt{GET /api/defaults} & Standardkonfiguration und Beispielkarte\\
+\texttt{POST /api/simulate} & Konfiguration $\rightarrow$ Bilder (PNG/SVG als Data-URL), Kennzahlen, Zernike, Refraktion\\
+\texttt{POST /api/throughfocus} & \texttt{\{config, from, to, step\}} $\rightarrow$ Defokuskurve\\
+\texttt{POST /api/solveiol} & Konfiguration $\rightarrow$ IOL-Stärke für \cfg{lens.iol.targetD}\\
+\texttt{POST /api/iolmaster} & Text, Bilder und Optionen $\rightarrow$ angepasste Konfiguration und Befunde\\
+\bottomrule
+\end{longtable}
+
+Fehlende Felder einer Konfiguration werden mit Standardwerten ergänzt. Eine Rechnung lässt sich daher mit
+wenigen Zeilen anstoßen:
+
+\begin{lstlisting}[language=bash]
+curl -s -X POST http://127.0.0.1:8080/api/simulate \
+  -H 'Content-Type: application/json' \
+  -d '{"view":{"pupilMm":5},"cornea":{"keratoconus":{"enable":true}}}' \
+  | python3 -c 'import json,sys; r=json.load(sys.stdin); [print(m["name"],":",m["value"]) for m in r["metrics"]]'
+\end{lstlisting}
+
+\section{Stapelrechnung (Beispiel in Python)}
+\begin{lstlisting}[language=Python]
+import json, urllib.request
+def simulate(cfg):
+    req = urllib.request.Request("http://127.0.0.1:8080/api/simulate",
+          data=json.dumps(cfg).encode(), headers={"Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(req))
+
+for pupil in [2, 3, 4, 5, 6]:
+    r = simulate({"view": {"pupilMm": pupil},
+                  "lens": {"type": "iol", "iol": {"design": "diff_trifocal", "addD": 3.5}}})
+    print(pupil, r["refraction"]["sphSpec"], [m["value"] for m in r["metrics"] if "Visus" in m["name"]])
+\end{lstlisting}
+
+\section{Struktur der Konfiguration}
+Die vollständige Konfiguration mit allen Standardwerten liefert \texttt{GET /api/defaults}; über
+\ui{Speichern} erhält man sie als Datei. Hauptbereiche:
+
+\begin{longtable}{L{3.0cm}L{11.6cm}}
+\toprule
+\textbf{Schlüssel} & \textbf{Inhalt}\\\midrule\endhead
+\cfg{eye} & Achslänge, Vorderkammertiefe, Netzhautradius, Irisebene, Indizes\\
+\cfg{cornea} & Schichten, Indizes, Flächen, \cfg{keratoconus}, \cfg{maps} (\cfg{anterior}, \cfg{posterior}, \cfg{pachy}, \cfg{epi}), \cfg{tearBreakup}, \cfg{guttae}, \cfg{folds}, \cfg{haze}\\
+\cfg{keratoplasty} & \cfg{type} (\texttt{none}, \texttt{pk}, \texttt{dsaek}, \texttt{dmek}) und je ein Unterbereich\\
+\cfg{lens} & \cfg{type} (\texttt{navarro}, \texttt{grin}, \texttt{iol}, \texttt{aphakic}), \cfg{iol}, \cfg{cataract}, \cfg{thickMm}, \cfg{nOffset}\\
+\cfg{addon} & \cfg{enable}, \cfg{kind} (\texttt{sulcus}, \texttt{icl}), \cfg{iol}\\
+\cfg{pco} & Nachstar: \cfg{kind} (\texttt{fibrosis}, \texttt{pearls}), \cfg{severity}, \cfg{corrUm}, \cfg{yagMm}\\
+\cfg{spectacles}, \cfg{contact} & Korrektur\\
+\cfg{view} & Pupille, Objektabstand, Feldwinkel, Akkommodation\\
+\cfg{sim} & Raster, Abtastung, Spektrum, Darstellung\\
+\cfg{image} & \cfg{source} (\texttt{landolt}, \texttt{upload}), \cfg{dataUrl}, \cfg{widthArcmin}, \cfg{rows}, \cfg{contrast}\\
+\bottomrule
+\end{longtable}
+
+IOL-Designs im Schlüssel \cfg{design}: \texttt{monofocal}, \texttt{diff\_bifocal}, \texttt{diff\_trifocal},
+\texttt{edof\_diff}, \texttt{edof\_sa}, \texttt{refr\_zonal}, \texttt{refr\_sector}.
+
+\section{Quelltext}
+\begin{longtable}{L{2.6cm}L{12.0cm}}
+\toprule
+\textbf{Paket} & \textbf{Inhalt}\\\midrule\endhead
+\texttt{optics} & Vektoren, Flächen (Bikonik, Karten, Überblendung), Medien (Cauchy, GRIN), Raytracing, Zufallsfelder, Guttae\\
+\texttt{eye} & Konfiguration und Standardwerte, Modellaufbau, IOL-Designs, Katarakt, Kartenimport\\
+\texttt{sim} & Pupillen, Wellenfront, PSF, Faltung, Zernike, Refraktion, MTF, Visus, Defokuskurve, SVG-Grafiken, Tests\\
+\texttt{iolm} & IOLMaster: Textparser, OCT-Linsendichte, Pupillen-/Limbuserkennung, Übernahme\\
+\texttt{fft} & parallele Radix-2-FFT\\
+\texttt{web} & \texttt{AppController.j} (Oberfläche), \texttt{FormSpec.j} (Formulare, deklarativ), \texttt{Presets.j} (Beispielfälle), \texttt{lib/IOLMasterPDF.js} (PDF-Auslese)\\
+\bottomrule
+\end{longtable}
+
+Neue Parameter lassen sich mit wenig Aufwand ergänzen: Feld in \texttt{eye/config.go} anlegen, im
+Modellaufbau verwenden und eine Zeile in \texttt{web/FormSpec.j} hinzufügen; ein neuer Beispielfall ist eine
+Zeile in \texttt{web/Presets.j}.
+
+% =====================================================================================
+\chapter{Fehlerbehebung}
+
+\begin{description}[style=nextline,leftmargin=0pt]
+\item[Die Seite bleibt bei \enquote{wird geladen} stehen]
+  Server läuft nicht oder findet den Ordner \texttt{web} nicht. Aus dem Paketordner starten oder
+  \texttt{-web <Pfad>} angeben. Die Terminalausgabe nennt den verwendeten Ordner.
+\item[macOS: \enquote{kann nicht geöffnet werden}]
+  \texttt{xattr -dr com.apple.quarantine bin} ausführen oder im Finder Rechtsklick $\rightarrow$ Öffnen.
+\item[\enquote{Server nicht erreichbar}]
+  Port belegt? Mit \texttt{-addr 127.0.0.1:8081} starten und diese Adresse im Browser öffnen.
+\item[\enquote{Hauptstrahl erreicht die Netzhaut nicht} / \enquote{Achslänge zu kurz}]
+  Geometrie unplausibel (z.\,B.\ IOL hinter der Netzhaut, Flächen in falscher Reihenfolge). Achslänge,
+  Vorderkammertiefe und IOL-Position prüfen.
+\item[Warnung \enquote{\dots\,\% der Pupillenstrahlen ungültig}]
+  Strahlen erleiden Totalreflexion oder treffen eine Fläche nicht (extreme Karten, sehr große Pupille).
+  Pupille verkleinern oder Karte prüfen.
+\item[Netzhautbild wirkt \enquote{abgeschnitten} oder wiederholt sich]
+  Die Unschärfe ist größer als das PSF-Feld: PSF-Raster $N$ erhöhen (1024 oder 2048).
+\item[Kartenimport: \enquote{keine numerische Matrix gefunden}]
+  Datei enthält weniger als drei Zahlen pro Zeile oder ein unerwartetes Format; Trennzeichen und
+  Dezimaltrennzeichen prüfen, ggf.\ Kopfzeile ergänzen.
+\item[IOLMaster: falsche Bilder zugeordnet]
+  Im Auswahlfeld das richtige Bild wählen oder \enquote{Seite (ganz)} zuschneiden; die Einstellung wird gespeichert.
+\item[IOLMaster: \enquote{Linse nicht eindeutig abgrenzbar} / \enquote{Pupillenrand nicht gefunden}]
+  Zuschnitt enger um die Struktur legen; Text- und Rahmenelemente aus dem Bildausschnitt entfernen.
+\end{description}
+
+% =====================================================================================
+\chapter*{Literatur}
+\addcontentsline{toc}{chapter}{Literatur}
+
+\begin{enumerate}[label={[\arabic*]},leftmargin=*]
+\item Arens S, Ngo QV, Reinhard T, Böhringer D. Inference of visual acuity and postoperative outcomes from routine
+      biometry images using pretrained embedding architectures and machine learning techniques: feasibility study.
+      \emph{JMIR AI} 2026;5:e93240. \href{https://doi.org/10.2196/93240}{doi:10.2196/93240}
+\item Campbell FW, Green DG. Optical and retinal factors affecting visual resolution.
+      \emph{J Physiol} 1965;181:576--593. \href{https://doi.org/10.1113/jphysiol.1965.sp007784}{doi:10.1113/jphysiol.1965.sp007784}
+\item Liou HL, Brennan NA. Anatomically accurate, finite model eye for optical modeling.
+      \emph{J Opt Soc Am A} 1997;14:1684--1695. \href{https://doi.org/10.1364/JOSAA.14.001684}{doi:10.1364/JOSAA.14.001684}
+\item Mannos JL, Sakrison DJ. The effects of a visual fidelity criterion on the encoding of images.
+      \emph{IEEE Trans Inf Theory} 1974;20:525--536. \href{https://doi.org/10.1109/TIT.1974.1055250}{doi:10.1109/TIT.1974.1055250}
+\item Navarro R, Santamaría J, Bescós J. Accommodation-dependent model of the human eye with aspherics.
+      \emph{J Opt Soc Am A} 1985;2:1273--1281. \href{https://doi.org/10.1364/JOSAA.2.001273}{doi:10.1364/JOSAA.2.001273}
+\item Sharma A, Kumar DV, Ghatak AK. Tracing rays through graded-index media: a new method.
+      \emph{Appl Opt} 1982;21:984--987. \href{https://doi.org/10.1364/AO.21.000984}{doi:10.1364/AO.21.000984}
+\item Thibos LN, Wheeler W, Horner D. Power vectors: an application of Fourier analysis to the description and
+      statistical analysis of refractive error. \emph{Optom Vis Sci} 1997;74:367--375.
+      \href{https://doi.org/10.1097/00006324-199706000-00019}{doi:10.1097/00006324-199706000-00019}
+\item Thibos LN, Applegate RA, Schwiegerling JT, Webb R. Standards for reporting the optical aberrations of eyes.
+      \emph{J Refract Surg} 2002;18:S652--S660. \href{https://doi.org/10.3928/1081-597X-20020901-30}{doi:10.3928/1081-597X-20020901-30}
+\item Thibos LN, Hong X, Bradley A, Applegate RA. Accuracy and precision of objective refraction from wavefront
+      aberrations. \emph{J Vis} 2004;4(4):329--351. \href{https://doi.org/10.1167/4.4.9}{doi:10.1167/4.4.9}
+\end{enumerate}
+
+\end{document}

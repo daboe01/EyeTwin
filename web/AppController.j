@@ -1,0 +1,1248 @@
+/*
+ * AppController.j
+ * Augenzwilling – physikalisches Augenmodell ("digitaler Zwilling")
+ *
+ * Oberfläche: links Parameter (Tabs), rechts Ergebnisse (Netzhautbild, PSF, Wellenfront,
+ * MTF, Defokuskurve, Schnittbild, Kennzahlen, IOLMaster-Import).
+ * Backend: Go-Server (/api/...), siehe README.
+ */
+
+@import <Foundation/Foundation.j>
+@import <AppKit/AppKit.j>
+
+@import "FormSpec.j"
+@import "Presets.j"
+
+// --------------------------------------------------------------------------------
+// JS-Hilfsfunktionen
+// --------------------------------------------------------------------------------
+
+function AZGet(obj, path)
+{
+    var p = path.split("."), o = obj;
+    for (var i = 0; i < p.length; i++)
+    {
+        if (o === undefined || o === null)
+            return undefined;
+        o = o[p[i]];
+    }
+    return o;
+}
+
+function AZSet(obj, path, value)
+{
+    var p = path.split("."), o = obj;
+    for (var i = 0; i < p.length - 1; i++)
+    {
+        if (o[p[i]] === undefined || o[p[i]] === null)
+            o[p[i]] = {};
+        o = o[p[i]];
+    }
+    o[p[p.length - 1]] = value;
+}
+
+function AZCopy(o) { return JSON.parse(JSON.stringify(o)); }
+
+function AZFlush() { [[CPRunLoop currentRunLoop] limitDateForMode:CPDefaultRunLoopMode]; }
+
+function AZPost(url, body, ok, fail)
+{
+    fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+        .then(function(r) { return r.json().then(function(j) { return { status: r.status, json: j }; }); })
+        .then(function(r) {
+            if (r.status >= 400 || r.json.error)
+                fail(r.json.error || ("HTTP " + r.status));
+            else
+                ok(r.json);
+            AZFlush();
+        }, function(e) { fail(String(e)); AZFlush(); });
+}
+
+function AZSvgURL(svg)
+{
+    return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
+}
+
+function AZSvgSize(svg)
+{
+    var w = /width="([0-9.]+)"/.exec(svg), h = /height="([0-9.]+)"/.exec(svg);
+    return CGSizeMake(w ? parseFloat(w[1]) : 600, h ? parseFloat(h[1]) : 400);
+}
+
+function AZFmt(v, d)
+{
+    return (v === undefined || v === null || isNaN(v)) ? "–" : Number(v).toFixed(d).replace(".", ",");
+}
+
+function AZPickFile(accept, mode, callback)
+{
+    var input = document.createElement("input");
+    input.type = "file";
+    input.accept = accept;
+    input.style.display = "none";
+    document.body.appendChild(input);
+    input.onchange = function()
+    {
+        var f = input.files[0];
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function(e) { callback(e.target.result, f.name, f.size); AZFlush(); document.body.removeChild(input); };
+        if (mode === "text") reader.readAsText(f);
+        else if (mode === "buffer") reader.readAsArrayBuffer(f);
+        else reader.readAsDataURL(f);
+    };
+    input.click();
+}
+
+function AZDownload(name, text)
+{
+    var blob = new Blob([text], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function() { document.body.removeChild(a); }, 100);
+}
+
+function AZStore(key, value)
+{
+    try { window.localStorage.setItem("augenzwilling." + key, JSON.stringify(value)); } catch (e) {}
+}
+
+function AZLoad(key, def)
+{
+    try { var v = window.localStorage.getItem("augenzwilling." + key); return v ? JSON.parse(v) : def; } catch (e) { return def; }
+}
+
+var AZLabelFont = nil;
+
+// --------------------------------------------------------------------------------
+// AZTableSource – einfache 2-Spalten-Tabelle
+// --------------------------------------------------------------------------------
+
+@implementation AZTableSource : CPObject
+{
+    CPArray rows @accessors;
+}
+
+- (id)init
+{
+    if (self = [super init])
+        rows = [];
+    return self;
+}
+
+- (int)numberOfRowsInTableView:(CPTableView)aTable
+{
+    return rows.length;
+}
+
+- (id)tableView:(CPTableView)aTable objectValueForTableColumn:(CPTableColumn)aColumn row:(int)aRow
+{
+    var r = rows[aRow];
+    return [aColumn identifier] === "name" ? r[0] : r[1];
+}
+
+@end
+
+// --------------------------------------------------------------------------------
+// AppController
+// --------------------------------------------------------------------------------
+
+@implementation AppController : CPObject
+{
+    CPWindow        theWindow;
+    JSObject        config;
+    JSObject        defaults;
+    CPString        sampleMap;
+    CPArray         fields;
+
+    CPTabView       leftTabs;
+    CPTabView       rightTabs;
+    CPButton        simButton;
+    CPTextField     statusField;
+    CPProgressIndicator spinner;
+    BOOL            busy;
+
+    JSObject        views;       // Bildansichten nach Name
+    JSObject        lastResult;
+    float           zoom;
+    CPTextField     scaleLabel;
+
+    AZTableSource   metricsSource;
+    CPTableView     metricsTable;
+    CPTextView      notesView;
+
+    CPTextField     tfFrom;
+    CPTextField     tfTo;
+    CPTextField     tfStep;
+
+    // IOLMaster-Import
+    JSObject        iolm;
+    CPPopUpButton   iolmEye;
+    CPTextField     iolmFile;
+    CPTextField     iolmRefSE;
+    CPTextField     iolmD0;
+    CPTextField     iolmD1;
+    JSObject        iolmChecks;
+    JSObject        iolmRoles;
+    CPTextView      iolmReport;
+}
+
+- (void)applicationDidFinishLaunching:(CPNotification)aNotification
+{
+    fields = [];
+    views = {};
+    zoom = 1.0;
+    iolm = { pdf: null, sources: [], roles: {} };
+    AZLabelFont = [CPFont systemFontOfSize:12.0];
+
+    theWindow = [[CPWindow alloc] initWithContentRect:CGRectMakeZero() styleMask:CPBorderlessBridgeWindowMask];
+    var contentView = [theWindow contentView],
+        bounds = [contentView bounds],
+        W = CGRectGetWidth(bounds),
+        H = CGRectGetHeight(bounds),
+        leftW = 440.0,
+        barH = 48.0;
+
+    [contentView setBackgroundColor:[CPColor colorWithHexString:@"f4f4f4"]];
+
+    [self _buildTopBar:contentView width:W height:barH];
+
+    leftTabs = [[CPTabView alloc] initWithFrame:CGRectMake(4, barH, leftW - 8, H - barH - 4)];
+    [leftTabs setAutoresizingMask:CPViewHeightSizable];
+    [contentView addSubview:leftTabs];
+
+    rightTabs = [[CPTabView alloc] initWithFrame:CGRectMake(leftW, barH, W - leftW - 4, H - barH - 4)];
+    [rightTabs setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [contentView addSubview:rightTabs];
+
+    [self _buildResultTabs];
+    [theWindow orderFront:self];
+
+    [self setStatus:@"Lade Standardmodell …"];
+    var me = self;
+    fetch("api/defaults").then(function(r) { return r.json(); }).then(function(j)
+    {
+        defaults = j.config;
+        sampleMap = j.sampleMap;
+        config = AZCopy(defaults);
+        [me _buildForms];
+        [me _pullConfigIntoForms];
+        [me setStatus:@"Bereit – Parameter wählen und „Simulieren“ drücken."];
+        AZFlush();
+        [me simulate:nil];
+    }, function(e)
+    {
+        [me setStatus:@"Server nicht erreichbar: " + e];
+        AZFlush();
+    });
+}
+
+// --------------------------------------------------------------------------------
+// Kopfleiste
+// --------------------------------------------------------------------------------
+
+- (void)_buildTopBar:(CPView)contentView width:(float)W height:(float)barH
+{
+    var bar = [[CPView alloc] initWithFrame:CGRectMake(0, 0, W, barH)];
+    [bar setAutoresizingMask:CPViewWidthSizable];
+    [bar setBackgroundColor:[CPColor colorWithHexString:@"1b3a5c"]];
+    [contentView addSubview:bar];
+
+    var title = [CPTextField labelWithTitle:@"Augenzwilling"];
+    [title setFont:[CPFont boldSystemFontOfSize:18.0]];
+    [title setTextColor:[CPColor whiteColor]];
+    [title sizeToFit];
+    [title setFrameOrigin:CGPointMake(14, 13)];
+    [bar addSubview:title];
+
+    var sub = [CPTextField labelWithTitle:@"physikalisches Augenmodell"];
+    [sub setFont:[CPFont systemFontOfSize:11.0]];
+    [sub setTextColor:[CPColor colorWithHexString:@"b6d5f8"]];
+    [sub sizeToFit];
+    [sub setFrameOrigin:CGPointMake(150, 19)];
+    [bar addSubview:sub];
+
+    var x = 320;
+    simButton = [self _barButton:@"Simulieren" x:x action:@selector(simulate:) bar:bar width:110];
+    [simButton setKeyEquivalent:CPCarriageReturnCharacter];
+    x += 118;
+    [self _barButton:@"Defokuskurve" x:x action:@selector(throughFocus:) bar:bar width:110];
+    x += 118;
+    [self _barButton:@"Zurücksetzen" x:x action:@selector(resetDefaults:) bar:bar width:100];
+    x += 108;
+    [self _barButton:@"Speichern" x:x action:@selector(saveConfig:) bar:bar width:86];
+    x += 94;
+    [self _barButton:@"Laden" x:x action:@selector(loadConfig:) bar:bar width:70];
+    x += 84;
+
+    spinner = [[CPProgressIndicator alloc] initWithFrame:CGRectMake(x, 13, 22, 22)];
+    [spinner setStyle:CPProgressIndicatorSpinningStyle];
+    [spinner setDisplayedWhenStopped:NO];
+    [bar addSubview:spinner];
+
+    statusField = [CPTextField labelWithTitle:@""];
+    [statusField setFrame:CGRectMake(x + 30, 15, W - x - 40, 20)];
+    [statusField setAutoresizingMask:CPViewWidthSizable];
+    [statusField setTextColor:[CPColor whiteColor]];
+    [statusField setFont:[CPFont systemFontOfSize:12.0]];
+    [bar addSubview:statusField];
+}
+
+- (CPButton)_barButton:(CPString)t x:(float)x action:(SEL)a bar:(CPView)bar width:(float)w
+{
+    var b = [[CPButton alloc] initWithFrame:CGRectMake(x, 12, w, 24)];
+    [b setTitle:t];
+    [b setTarget:self];
+    [b setAction:a];
+    [bar addSubview:b];
+    return b;
+}
+
+- (void)setStatus:(CPString)s
+{
+    [statusField setStringValue:s];
+}
+
+- (void)setBusy:(BOOL)b
+{
+    busy = b;
+    if (b)
+        [spinner startAnimation:self];
+    else
+        [spinner stopAnimation:self];
+    [simButton setEnabled:!b];
+}
+
+// --------------------------------------------------------------------------------
+// Parameterformulare
+// --------------------------------------------------------------------------------
+
+- (void)_buildForms
+{
+    var tabs = AZFormTabs();
+    for (var t = 0; t < tabs.length; t++)
+    {
+        var item = [[CPTabViewItem alloc] initWithIdentifier:tabs[t][0]];
+        [item setLabel:tabs[t][0]];
+        var frame = [leftTabs bounds],
+            scroll = [[CPScrollView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(frame), CGRectGetHeight(frame) - 30)];
+        [scroll setAutohidesScrollers:YES];
+        [scroll setHasHorizontalScroller:NO];
+        [scroll setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+        var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(frame) - 18, 100)];
+        var y = [self _buildRows:tabs[t][1] into:doc];
+        [doc setFrameSize:CGSizeMake(CGRectGetWidth(frame) - 18, y + 20)];
+        [scroll setDocumentView:doc];
+        [item setView:scroll];
+        [leftTabs addTabViewItem:item];
+    }
+}
+
+- (float)_buildRows:(CPArray)rows into:(CPView)doc
+{
+    var y = 8, lx = 10, cx = 238, cw = 160;
+    for (var i = 0; i < rows.length; i++)
+    {
+        var r = rows[i], type = r[0];
+        if (type === "sec")
+        {
+            y += 8;
+            var l = [CPTextField labelWithTitle:r[1]];
+            [l setFont:[CPFont boldSystemFontOfSize:13.0]];
+            [l setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
+            [l setFrame:CGRectMake(lx, y, 380, 20)];
+            [doc addSubview:l];
+            var line = [[CPBox alloc] initWithFrame:CGRectMake(lx, y + 21, 390, 1)];
+            [line setBoxType:CPBoxSeparator];
+            [doc addSubview:line];
+            y += 28;
+        }
+        else if (type === "num" || type === "list")
+        {
+            [self _label:r[1] at:CGPointMake(lx, y + 4) into:doc];
+            var f = [[CPTextField alloc] initWithFrame:CGRectMake(cx, y, cw, 26)];
+            [f setEditable:YES];
+            [f setBezeled:YES];
+            [f setAlignment:CPRightTextAlignment];
+            [doc addSubview:f];
+            fields.push({ type: type, path: r[2], control: f });
+            y += 30;
+        }
+        else if (type === "chk")
+        {
+            var cb = [CPCheckBox checkBoxWithTitle:r[1]];
+            [cb setFrameOrigin:CGPointMake(lx, y + 3)];
+            [cb sizeToFit];
+            [doc addSubview:cb];
+            fields.push({ type: type, path: r[2], control: cb });
+            y += 26;
+        }
+        else if (type === "pop")
+        {
+            [self _label:r[1] at:CGPointMake(lx, y + 4) into:doc];
+            var p = [[CPPopUpButton alloc] initWithFrame:CGRectMake(cx - 40, y, cw + 40, 26) pullsDown:NO];
+            for (var k = 0; k < r[3].length; k++)
+            {
+                [p addItemWithTitle:r[3][k][1]];
+                [[p lastItem] setRepresentedObject:r[3][k][0]];
+            }
+            [doc addSubview:p];
+            fields.push({ type: type, path: r[2], control: p, options: r[3] });
+            y += 30;
+        }
+        else if (type === "file")
+        {
+            [self _label:r[1] at:CGPointMake(lx, y + 4) into:doc];
+            var b = [[CPButton alloc] initWithFrame:CGRectMake(cx, y, 96, 24)];
+            [b setTitle:@"Datei …"];
+            var x = [[CPButton alloc] initWithFrame:CGRectMake(cx + 102, y, 58, 24)];
+            [x setTitle:@"leeren"];
+            var info = [CPTextField labelWithTitle:@""];
+            [info setFrame:CGRectMake(lx + 10, y + 26, 380, 16)];
+            [info setFont:[CPFont systemFontOfSize:10.0]];
+            [info setTextColor:[CPColor grayColor]];
+            var entry = { type: type, path: r[2], control: info, accept: r[3], mode: r[4] };
+            [b setTarget:self];
+            [b setAction:@selector(pickFile:)];
+            [b setTag:fields.length];
+            [x setTarget:self];
+            [x setAction:@selector(clearFile:)];
+            [x setTag:fields.length];
+            fields.push(entry);
+            [doc addSubview:b];
+            [doc addSubview:x];
+            [doc addSubview:info];
+            y += 46;
+        }
+        else if (type === "btn")
+        {
+            var bb = [[CPButton alloc] initWithFrame:CGRectMake(lx, y, 388, 26)];
+            [bb setTitle:r[1]];
+            [bb setTarget:self];
+            [bb setAction:CPSelectorFromString(r[2])];
+            [doc addSubview:bb];
+            y += 32;
+        }
+        else if (type === "note")
+        {
+            var n = [CPTextField labelWithTitle:r[1]];
+            [n setLineBreakMode:CPLineBreakByWordWrapping];
+            [n setFont:[CPFont systemFontOfSize:11.0]];
+            [n setTextColor:[CPColor grayColor]];
+            [n setFrame:CGRectMake(lx, y, 388, 34)];
+            [doc addSubview:n];
+            y += 38;
+        }
+        else if (type === "preset")
+        {
+            var pp = [[CPPopUpButton alloc] initWithFrame:CGRectMake(lx, y, 300, 26) pullsDown:NO];
+            var presets = AZPresets();
+            for (var k = 0; k < presets.length; k++)
+                [pp addItemWithTitle:presets[k][0]];
+            [doc addSubview:pp];
+            var lb = [[CPButton alloc] initWithFrame:CGRectMake(lx + 306, y, 82, 26)];
+            [lb setTitle:@"Laden"];
+            [lb setTarget:self];
+            [lb setAction:@selector(loadPreset:)];
+            [doc addSubview:lb];
+            fields.push({ type: "presetpop", control: pp });
+            y += 32;
+        }
+    }
+    return y;
+}
+
+- (void)_label:(CPString)t at:(CGPoint)p into:(CPView)doc
+{
+    var l = [CPTextField labelWithTitle:t];
+    [l setFont:AZLabelFont];
+    [l setFrame:CGRectMake(p.x, p.y, 226, 20)];
+    [l setLineBreakMode:CPLineBreakByTruncatingTail];
+    [doc addSubview:l];
+}
+
+- (void)_pullConfigIntoForms
+{
+    for (var i = 0; i < fields.length; i++)
+    {
+        var f = fields[i];
+        if (!f.path) continue;
+        var v = AZGet(config, f.path);
+        if (f.type === "num")
+            [f.control setStringValue:(v === undefined || v === null) ? @"" : String(v).replace(".", ",")];
+        else if (f.type === "list")
+            [f.control setStringValue:(v || []).map(function(x) { return String(x).replace(".", ","); }).join("; ")];
+        else if (f.type === "chk")
+            [f.control setState:v ? CPOnState : CPOffState];
+        else if (f.type === "pop")
+        {
+            var idx = 0;
+            for (var k = 0; k < f.options.length; k++)
+                if (f.options[k][0] == v) idx = k;
+            [f.control selectItemAtIndex:idx];
+        }
+        else if (f.type === "file")
+            [f.control setStringValue:v ? ("geladen: " + Math.round(v.length / 1024) + " kB") : @"keine Datei"];
+    }
+}
+
+- (void)_pushFormsIntoConfig
+{
+    for (var i = 0; i < fields.length; i++)
+    {
+        var f = fields[i];
+        if (!f.path) continue;
+        if (f.type === "num")
+        {
+            var s = [f.control stringValue].replace(",", ".").trim(),
+                v = parseFloat(s);
+            if (!isNaN(v))
+                AZSet(config, f.path, v);
+        }
+        else if (f.type === "list")
+        {
+            var parts = [f.control stringValue].split(/[;\s]+/).map(function(x) { return parseFloat(x.replace(",", ".")); }).filter(function(x) { return !isNaN(x) && x > 0; });
+            AZSet(config, f.path, parts);
+        }
+        else if (f.type === "chk")
+            AZSet(config, f.path, [f.control state] === CPOnState);
+        else if (f.type === "pop")
+            AZSet(config, f.path, [[f.control selectedItem] representedObject]);
+    }
+}
+
+- (void)pickFile:(id)sender
+{
+    var f = fields[[sender tag]], me = self;
+    AZPickFile(f.accept, f.mode, function(data, name, size)
+    {
+        AZSet(config, f.path, data);
+        [f.control setStringValue:name + " (" + Math.round(size / 1024) + " kB)"];
+        if (f.path === "image.dataUrl")
+        {
+            AZSet(config, "image.source", "upload");
+            [me _pushFormsIntoConfig];
+            AZSet(config, "image.source", "upload");
+            [me _pullConfigIntoForms];
+        }
+        if (f.path.indexOf("cornea.maps.") === 0)
+        {
+            var key = f.path.replace(".csv", ".enable");
+            AZSet(config, key, true);
+            [me _pushFormsIntoConfig];
+            AZSet(config, key, true);
+            [me _pullConfigIntoForms];
+        }
+    });
+}
+
+- (void)clearFile:(id)sender
+{
+    var f = fields[[sender tag]];
+    AZSet(config, f.path, "");
+    [f.control setStringValue:@"keine Datei"];
+}
+
+- (void)loadSampleMap:(id)sender
+{
+    [self _pushFormsIntoConfig];
+    config.cornea.maps.anterior.csv = sampleMap;
+    config.cornea.maps.anterior.enable = true;
+    config.cornea.maps.anterior.kind = "elevation_bfs";
+    config.cornea.maps.anterior.units = "um";
+    config.cornea.maps.anterior.bfsR = 7.6;
+    config.view.pupilMm = Math.max(config.view.pupilMm, 5);
+    [self _pullConfigIntoForms];
+    [self setStatus:@"Beispiel-Höhenkarte (Keratokonus, rel. BFS 7,60 mm) geladen."];
+}
+
+- (void)loadPreset:(id)sender
+{
+    var pop = nil;
+    for (var i = 0; i < fields.length; i++)
+        if (fields[i].type === "presetpop") pop = fields[i].control;
+    var idx = [pop indexOfSelectedItem],
+        presets = AZPresets();
+    config = AZCopy(defaults);
+    presets[idx][1](config);
+    [self _pullConfigIntoForms];
+    [self setStatus:@"Beispielfall „" + presets[idx][0] + "“ geladen."];
+    [self simulate:nil];
+}
+
+- (void)resetDefaults:(id)sender
+{
+    config = AZCopy(defaults);
+    [self _pullConfigIntoForms];
+    [self setStatus:@"Standardwerte wiederhergestellt."];
+}
+
+- (void)saveConfig:(id)sender
+{
+    [self _pushFormsIntoConfig];
+    AZDownload("augenzwilling-konfiguration.json", JSON.stringify(config, null, 2));
+}
+
+- (void)loadConfig:(id)sender
+{
+    var me = self;
+    AZPickFile(".json,application/json", "text", function(text, name)
+    {
+        try
+        {
+            var c = JSON.parse(text), base = AZCopy(defaults);
+            // rekursiv über Standardwerte legen (fehlende Felder bleiben erhalten)
+            (function merge(dst, src) {
+                for (var k in src)
+                    if (src[k] !== null && typeof src[k] === "object" && !Array.isArray(src[k]) && typeof dst[k] === "object")
+                        merge(dst[k], src[k]);
+                    else
+                        dst[k] = src[k];
+            })(base, c);
+            config = base;
+            [me _pullConfigIntoForms];
+            [me setStatus:@"Konfiguration „" + name + "“ geladen."];
+        }
+        catch (e)
+        {
+            [me setStatus:@"Datei ist keine gültige Konfiguration: " + e];
+        }
+    });
+}
+
+- (void)solveIOL:(id)sender
+{
+    [self _pushFormsIntoConfig];
+    var me = self;
+    [self setBusy:YES];
+    [self setStatus:@"Berechne IOL-Stärke …"];
+    AZPost("api/solveiol", config, function(j)
+    {
+        [me setBusy:NO];
+        config.lens.iol.powerD = Math.round(j.power * 2) / 2;
+        config.lens.iol.autoPower = false;
+        [me _pullConfigIntoForms];
+        [me setStatus:@"IOL-Stärke für Zielrefraktion: " + AZFmt(j.power, 2) + " dpt (eingetragen: " + AZFmt(config.lens.iol.powerD, 1) + " dpt)."];
+    }, function(e) { [me setBusy:NO]; [me setStatus:@"Fehler: " + e]; });
+}
+
+- (void)adoptRefraction:(id)sender
+{
+    if (!lastResult || !lastResult.refraction)
+    {
+        [self setStatus:@"Bitte zuerst simulieren."];
+        return;
+    }
+    [self _pushFormsIntoConfig];
+    var r = lastResult.refraction, s = config.spectacles;
+    // gemessene Überrefraktion zur vorhandenen Brille addieren (Näherung für kleine Werte)
+    var sph = (s.enable ? s.sph : 0) + r.sphSpec, cyl = r.cylSpec, ax = r.axis;
+    if (s.enable && s.cyl)
+    {
+        // Zylinderaddition über Powervektoren
+        var a1 = s.axis * Math.PI / 90, a2 = ax * Math.PI / 90;
+        var j0 = -s.cyl / 2 * Math.cos(a1) - cyl / 2 * Math.cos(a2), j45 = -s.cyl / 2 * Math.sin(a1) - cyl / 2 * Math.sin(a2);
+        var M = s.sph + s.cyl / 2 + r.sphSpec + r.cylSpec / 2;
+        cyl = -2 * Math.sqrt(j0 * j0 + j45 * j45);
+        ax = Math.atan2(j45, j0) * 90 / Math.PI;
+        if (ax <= 0) ax += 180;
+        sph = M - cyl / 2;
+    }
+    s.enable = true;
+    s.sph = Math.round(sph * 4) / 4;
+    s.cyl = Math.round(cyl * 4) / 4;
+    s.axis = Math.round(ax);
+    [self _pullConfigIntoForms];
+    [self setStatus:@"Brille gesetzt: " + AZFmt(s.sph, 2) + " / " + AZFmt(s.cyl, 2) + " × " + s.axis + "° – bitte erneut simulieren."];
+}
+
+// --------------------------------------------------------------------------------
+// Ergebnis-Tabs
+// --------------------------------------------------------------------------------
+
+- (CPScrollView)_imageScroll:(CPString)name frame:(CGRect)f
+{
+    var sv = [[CPScrollView alloc] initWithFrame:f];
+    [sv setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [sv setAutohidesScrollers:YES];
+    [[sv contentView] setBackgroundColor:[CPColor whiteColor]];
+    var iv = [[CPImageView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
+    [iv setImageScaling:CPImageScaleAxesIndependently];
+    [sv setDocumentView:iv];
+    views[name] = iv;
+    return sv;
+}
+
+- (void)_tab:(CPString)label view:(CPView)v
+{
+    var item = [[CPTabViewItem alloc] initWithIdentifier:label];
+    [item setLabel:label];
+    // Inhalt unter die Reiterleiste schieben
+    var f = [v frame], wrap = [[CPView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(f), CGRectGetHeight(f))];
+    [v setFrame:CGRectMake(0, 16, CGRectGetWidth(f), CGRectGetHeight(f) - 16)];
+    [v setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [wrap addSubview:v];
+    v = wrap;
+    [item setView:v];
+    [rightTabs addTabViewItem:item];
+}
+
+- (void)_buildResultTabs
+{
+    var b = [rightTabs bounds],
+        W = CGRectGetWidth(b), H = CGRectGetHeight(b) - 30;
+
+    // Netzhautbild
+    var c1 = [[CPView alloc] initWithFrame:CGRectMake(0, 0, W, H)];
+    var zl = [CPTextField labelWithTitle:@"Zoom:"];
+    [zl setFrameOrigin:CGPointMake(10, 10)];
+    [c1 addSubview:zl];
+    var zp = [[CPPopUpButton alloc] initWithFrame:CGRectMake(58, 5, 90, 26) pullsDown:NO];
+    [zp addItemsWithTitles:["50 %", "75 %", "100 %", "150 %", "200 %", "300 %"]];
+    [zp selectItemAtIndex:2];
+    [zp setTarget:self];
+    [zp setAction:@selector(changeZoom:)];
+    [c1 addSubview:zp];
+    scaleLabel = [CPTextField labelWithTitle:@""];
+    [scaleLabel setFrame:CGRectMake(160, 10, W - 170, 20)];
+    [scaleLabel setAutoresizingMask:CPViewWidthSizable];
+    [scaleLabel setTextColor:[CPColor colorWithHexString:@"666666"]];
+    [c1 addSubview:scaleLabel];
+    [c1 addSubview:[self _imageScroll:"retina" frame:CGRectMake(0, 36, W, H - 36)]];
+    [self _tab:@"Netzhautbild" view:c1];
+
+    [self _tab:@"Vorlage" view:[self _imageScroll:"input" frame:CGRectMake(0, 0, W, H)]];
+
+    // PSF & Wellenfront nebeneinander
+    var c3 = [[CPView alloc] initWithFrame:CGRectMake(0, 0, W, H)];
+    var t1 = [CPTextField labelWithTitle:@"Punktbildfunktion (log. Skala, ±12′, Strich = 5′)"];
+    [t1 setFrame:CGRectMake(10, 8, 420, 20)];
+    [c3 addSubview:t1];
+    var t2 = [CPTextField labelWithTitle:@"Wellenfront ohne Piston/Tilt (blau –, rot +)"];
+    [t2 setFrame:CGRectMake(470, 8, 400, 20)];
+    [c3 addSubview:t2];
+    var psf = [[CPImageView alloc] initWithFrame:CGRectMake(10, 32, 440, 440)];
+    [psf setImageScaling:CPImageScaleProportionallyUpOrDown];
+    [c3 addSubview:psf];
+    views.psf = psf;
+    var wf = [[CPImageView alloc] initWithFrame:CGRectMake(470, 32, 440, 440)];
+    [wf setImageScaling:CPImageScaleProportionallyUpOrDown];
+    [c3 addSubview:wf];
+    views.wavefront = wf;
+    [self _tab:@"PSF & Wellenfront" view:c3];
+
+    // MTF & Zernike
+    var sv4 = [[CPScrollView alloc] initWithFrame:CGRectMake(0, 0, W, H)];
+    [sv4 setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [sv4 setAutohidesScrollers:YES];
+    var d4 = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 640, 700)];
+    var mtf = [[CPImageView alloc] initWithFrame:CGRectMake(10, 10, 620, 340)];
+    var zer = [[CPImageView alloc] initWithFrame:CGRectMake(10, 360, 620, 320)];
+    [d4 addSubview:mtf];
+    [d4 addSubview:zer];
+    views.mtf = mtf;
+    views.zernike = zer;
+    [sv4 setDocumentView:d4];
+    [self _tab:@"MTF & Zernike" view:sv4];
+
+    // Defokuskurve
+    var c5 = [[CPView alloc] initWithFrame:CGRectMake(0, 0, W, H)];
+    var x = 10;
+    var mk = function(label, val, w) {
+        var l = [CPTextField labelWithTitle:label];
+        [l setFrameOrigin:CGPointMake(x, 10)];
+        [l sizeToFit];
+        [c5 addSubview:l];
+        x += CGRectGetWidth([l frame]) + 4;
+        var f = [[CPTextField alloc] initWithFrame:CGRectMake(x, 4, w, 26)];
+        [f setEditable:YES];
+        [f setBezeled:YES];
+        [f setStringValue:val];
+        [c5 addSubview:f];
+        x += w + 12;
+        return f;
+    };
+    tfFrom = mk("von (dpt)", "-4", 60);
+    tfTo = mk("bis (dpt)", "1", 60);
+    tfStep = mk("Schritt", "0,25", 60);
+    var tb = [[CPButton alloc] initWithFrame:CGRectMake(x, 5, 120, 24)];
+    [tb setTitle:@"Berechnen"];
+    [tb setTarget:self];
+    [tb setAction:@selector(throughFocus:)];
+    [c5 addSubview:tb];
+    var sv5 = [self _imageScroll:"tf" frame:CGRectMake(0, 38, W, H - 38)];
+    [c5 addSubview:sv5];
+    [self _tab:@"Defokuskurve" view:c5];
+
+    [self _tab:@"Schnittbild" view:[self _imageScroll:"schematic" frame:CGRectMake(0, 0, W, H)]];
+
+    // Kennzahlen
+    var c7 = [[CPView alloc] initWithFrame:CGRectMake(0, 0, W, H)];
+    var ts = [[CPScrollView alloc] initWithFrame:CGRectMake(0, 0, W, H * 0.55)];
+    [ts setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable | CPViewMaxYMargin];
+    [ts setAutohidesScrollers:YES];
+    metricsTable = [[CPTableView alloc] initWithFrame:[ts bounds]];
+    [metricsTable setUsesAlternatingRowBackgroundColors:YES];
+    var cn = [[CPTableColumn alloc] initWithIdentifier:@"name"];
+    [[cn headerView] setStringValue:@"Kennzahl"];
+    [cn setWidth:380];
+    [metricsTable addTableColumn:cn];
+    var cv = [[CPTableColumn alloc] initWithIdentifier:@"value"];
+    [[cv headerView] setStringValue:@"Wert"];
+    [cv setWidth:420];
+    [metricsTable addTableColumn:cv];
+    metricsSource = [[AZTableSource alloc] init];
+    [metricsTable setDataSource:metricsSource];
+    [ts setDocumentView:metricsTable];
+    [c7 addSubview:ts];
+    var ns = [[CPScrollView alloc] initWithFrame:CGRectMake(0, H * 0.55 + 6, W, H * 0.45 - 6)];
+    [ns setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable | CPViewMinYMargin];
+    [ns setAutohidesScrollers:YES];
+    notesView = [[CPTextView alloc] initWithFrame:[ns bounds]];
+    [notesView setEditable:NO];
+    [notesView setAutoresizingMask:CPViewWidthSizable];
+    [notesView setFont:[CPFont systemFontOfSize:12.0]];
+    [ns setDocumentView:notesView];
+    [c7 addSubview:ns];
+    [self _tab:@"Kennzahlen & Hinweise" view:c7];
+
+    [self _tab:@"IOLMaster-Import" view:[self _buildIOLMasterTab:CGRectMake(0, 0, W, H)]];
+}
+
+- (void)changeZoom:(id)sender
+{
+    zoom = [0.5, 0.75, 1, 1.5, 2, 3][[sender indexOfSelectedItem]];
+    if (lastResult)
+        [self _showImage:"retina" url:lastResult.retinaImage size:CGSizeMake(lastResult.imageWidth, lastResult.imageHeight) zoom:zoom];
+}
+
+- (void)_showImage:(CPString)name url:(CPString)url size:(CGSize)size zoom:(float)z
+{
+    var iv = views[name];
+    if (!iv || !url) return;
+    var s = CGSizeMake(Math.round(size.width * z), Math.round(size.height * z));
+    [iv setFrameSize:s];
+    [iv setImage:[[CPImage alloc] initWithContentsOfFile:url size:size]];
+}
+
+- (void)_showImageAuto:(CPString)name url:(CPString)url maxWidth:(float)maxW
+{
+    var me = self, img = new Image();
+    img.onload = function()
+    {
+        var z = (maxW && img.width > maxW) ? maxW / img.width : 1;
+        [me _showImage:name url:url size:CGSizeMake(img.width, img.height) zoom:z];
+        AZFlush();
+    };
+    img.src = url;
+}
+
+// --------------------------------------------------------------------------------
+// Simulation
+// --------------------------------------------------------------------------------
+
+- (void)simulate:(id)sender
+{
+    if (busy || !config) return;
+    [self _pushFormsIntoConfig];
+    [self setBusy:YES];
+    [self setStatus:@"Raytracing und Beugungsrechnung laufen …"];
+    var me = self, t0 = Date.now();
+    AZPost("api/simulate", config, function(r)
+    {
+        [me setBusy:NO];
+        [me _showResult:r];
+        [me setStatus:@"Fertig in " + AZFmt((Date.now() - t0) / 1000, 1) + " s (Server " + r.elapsedMs + " ms)." + (r.warnings && r.warnings.length ? "  ⚠ " + r.warnings.length + " Hinweis(e) – siehe Kennzahlen." : "")];
+    }, function(e)
+    {
+        [me setBusy:NO];
+        [me setStatus:@"Fehler: " + e];
+    });
+}
+
+- (void)_showResult:(JSObject)r
+{
+    lastResult = r;
+    if (r.iolPower && config.lens.iol.autoPower)
+        ; // Stärke wird im Hinweis angezeigt
+    [self _showImage:"retina" url:r.retinaImage size:CGSizeMake(r.imageWidth, r.imageHeight) zoom:zoom];
+    [self _showImage:"input" url:r.inputImage size:CGSizeMake(r.imageWidth, r.imageHeight) zoom:1];
+    [views.psf setImage:[[CPImage alloc] initWithContentsOfFile:r.psfImage size:CGSizeMake(440, 440)]];
+    [views.wavefront setImage:[[CPImage alloc] initWithContentsOfFile:r.wavefrontImage size:CGSizeMake(256, 256)]];
+    [views.mtf setImage:[[CPImage alloc] initWithContentsOfFile:AZSvgURL(r.mtfSvg) size:AZSvgSize(r.mtfSvg)]];
+    [views.zernike setImage:[[CPImage alloc] initWithContentsOfFile:AZSvgURL(r.zernikeSvg) size:AZSvgSize(r.zernikeSvg)]];
+    var ss = AZSvgSize(r.schematicSvg);
+    [self _showImage:"schematic" url:AZSvgURL(r.schematicSvg) size:ss zoom:1];
+    [scaleLabel setStringValue:@"1 Pixel = " + AZFmt(r.arcminPerPixel, 3) + "′ Sehwinkel = " + AZFmt(r.umPerPixel, 2) + " µm Netzhaut · roter Balken unten rechts = 100 µm (bzw. 50 µm)" + (config.sim.retinal ? " · Netzhautorientierung (180° gedreht)" : " · Wahrnehmungsorientierung")];
+    var rows = r.metrics.map(function(m) { return [m.name, m.value]; });
+    [metricsSource setRows:rows];
+    [metricsTable reloadData];
+    var txt = "";
+    if (r.warnings && r.warnings.length)
+        txt += "Warnungen:\n" + r.warnings.map(function(w) { return "  ⚠ " + w; }).join("\n") + "\n\n";
+    txt += "Modell:\n" + (r.notes || []).map(function(n) { return "  • " + n; }).join("\n");
+    txt += "\n\nZernike-Koeffizienten (OSA/ANSI, µm, Basiswellenfront ohne Phasenprofile/Streuschirme):\n";
+    txt += r.zernike.filter(function(z) { return z.j >= 3; }).map(function(z) { return "  Z(" + z.n + "," + z.m + ") " + z.name + ": " + AZFmt(z.um, 3); }).join("\n");
+    [notesView setString:txt];
+}
+
+- (void)throughFocus:(id)sender
+{
+    if (busy || !config) return;
+    [self _pushFormsIntoConfig];
+    var p = function(f) { return parseFloat([f stringValue].replace(",", ".")); };
+    var req = { config: config, from: p(tfFrom), to: p(tfTo), step: p(tfStep) };
+    [self setBusy:YES];
+    [self setStatus:@"Berechne Defokuskurve …"];
+    var me = self;
+    AZPost("api/throughfocus", req, function(r)
+    {
+        [me setBusy:NO];
+        [me _showImage:"tf" url:AZSvgURL(r.svg) size:AZSvgSize(r.svg) zoom:1];
+        [rightTabs selectTabViewItemAtIndex:4];
+        var best = r.points.reduce(function(a, b) { return b.logMAR < a.logMAR ? b : a; });
+        [me setStatus:@"Defokuskurve fertig – bestes logMAR " + AZFmt(best.logMAR, 2) + " bei " + AZFmt(best.vergenceD, 2) + " dpt (Schätzung)."];
+    }, function(e) { [me setBusy:NO]; [me setStatus:@"Fehler: " + e]; });
+}
+
+// --------------------------------------------------------------------------------
+// IOLMaster-Import
+// --------------------------------------------------------------------------------
+
+- (CPView)_buildIOLMasterTab:(CGRect)f
+{
+    var sv = [[CPScrollView alloc] initWithFrame:f];
+    [sv setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [sv setAutohidesScrollers:YES];
+    var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 1040, 1120)];
+    var y = 10;
+
+    var intro = [CPTextField labelWithTitle:@"IOLMaster-700-Ausdruck (PDF) oder einzelne Kontrollbilder laden. Biometrie wird aus dem Text gelesen; das Vorderabschnitts-OCT liefert einen Linsendichte-Index (→ Kernkatarakt), das Frontalbild den Pupillendurchmesser (Maßstab über WTW). Das Makula-OCT wird nur angezeigt. Bildzuordnung und Zuschnitt werden im Browser gespeichert."];
+    [intro setLineBreakMode:CPLineBreakByWordWrapping];
+    [intro setFrame:CGRectMake(10, y, 1010, 36)];
+    [intro setTextColor:[CPColor colorWithHexString:@"444444"]];
+    [doc addSubview:intro];
+    y += 44;
+
+    var pb = [[CPButton alloc] initWithFrame:CGRectMake(10, y, 150, 26)];
+    [pb setTitle:@"PDF-Ausdruck laden …"];
+    [pb setTarget:self];
+    [pb setAction:@selector(iolmLoadPDF:)];
+    [doc addSubview:pb];
+    iolmFile = [CPTextField labelWithTitle:@"kein PDF geladen"];
+    [iolmFile setFrame:CGRectMake(170, y + 4, 330, 20)];
+    [doc addSubview:iolmFile];
+    var el = [CPTextField labelWithTitle:@"Auge:"];
+    [el setFrameOrigin:CGPointMake(510, y + 4)];
+    [doc addSubview:el];
+    iolmEye = [[CPPopUpButton alloc] initWithFrame:CGRectMake(555, y, 150, 26) pullsDown:NO];
+    [iolmEye addItemsWithTitles:["automatisch", "OD (rechts)", "OS (links)"]];
+    [doc addSubview:iolmEye];
+    y += 36;
+
+    iolmChecks = {};
+    var cx = 10;
+    var checks = [["biometry", "Biometrie übernehmen", true], ["pupil", "Pupille aus Frontalbild", true], ["cataract", "Katarakt aus OCT", true], ["calibrate", "Linse an Refraktion kalibrieren", false]];
+    for (var i = 0; i < checks.length; i++)
+    {
+        var cb = [CPCheckBox checkBoxWithTitle:checks[i][1]];
+        [cb setState:AZLoad("chk." + checks[i][0], checks[i][2]) ? CPOnState : CPOffState];
+        [cb sizeToFit];
+        [cb setFrameOrigin:CGPointMake(cx, y + 3)];
+        [doc addSubview:cb];
+        iolmChecks[checks[i][0]] = cb;
+        cx += CGRectGetWidth([cb frame]) + 18;
+    }
+    y += 30;
+    var mkf = function(label, val, x, w) {
+        var l = [CPTextField labelWithTitle:label];
+        [l setFrameOrigin:CGPointMake(x, y + 4)];
+        [l sizeToFit];
+        [doc addSubview:l];
+        var tf = [[CPTextField alloc] initWithFrame:CGRectMake(x + CGRectGetWidth([l frame]) + 4, y, w, 26)];
+        [tf setEditable:YES];
+        [tf setBezeled:YES];
+        [tf setStringValue:val];
+        [doc addSubview:tf];
+        return tf;
+    };
+    iolmRefSE = mkf("gemessenes SÄ (dpt, leer = aus PDF):", "", 10, 70);
+    iolmD0 = mkf("OCT-Index für Grad 0:", String(AZLoad("d0", 0.05)).replace(".", ","), 340, 60);
+    iolmD1 = mkf("für Grad 1:", String(AZLoad("d1", 0.5)).replace(".", ","), 560, 60);
+    var ab = [[CPButton alloc] initWithFrame:CGRectMake(700, y, 230, 26)];
+    [ab setTitle:@"Analysieren & übernehmen"];
+    [ab setTarget:self];
+    [ab setAction:@selector(iolmAnalyze:)];
+    [doc addSubview:ab];
+    y += 40;
+
+    iolmRoles = {};
+    var roles = [["anterior", "Vorderabschnitts-OCT"], ["frontal", "Frontalbild (Pupille)"], ["fovea", "Makula-OCT"]];
+    for (var r = 0; r < roles.length; r++)
+    {
+        var x0 = 10 + r * 345, ry = y;
+        var t = [CPTextField labelWithTitle:roles[r][1]];
+        [t setFont:[CPFont boldSystemFontOfSize:13.0]];
+        [t setFrameOrigin:CGPointMake(x0, ry)];
+        [t sizeToFit];
+        [doc addSubview:t];
+        ry += 24;
+        var src = [[CPPopUpButton alloc] initWithFrame:CGRectMake(x0, ry, 230, 26) pullsDown:NO];
+        [src addItemWithTitle:@"– keines –"];
+        [src setTarget:self];
+        [src setAction:@selector(iolmSourceChanged:)];
+        [src setTag:r];
+        [doc addSubview:src];
+        var fb = [[CPButton alloc] initWithFrame:CGRectMake(x0 + 236, ry, 90, 26)];
+        [fb setTitle:@"Bilddatei …"];
+        [fb setTarget:self];
+        [fb setAction:@selector(iolmPickImage:)];
+        [fb setTag:r];
+        [doc addSubview:fb];
+        ry += 32;
+        var crop = AZLoad("crop." + roles[r][0], [0, 100, 0, 100]), cfs = [];
+        var names = ["x von %", "bis", "y von %", "bis"];
+        for (var k = 0; k < 4; k++)
+        {
+            var cl = [CPTextField labelWithTitle:names[k]];
+            [cl setFont:[CPFont systemFontOfSize:10.0]];
+            [cl setFrameOrigin:CGPointMake(x0 + k * 82, ry + 6)];
+            [cl sizeToFit];
+            [doc addSubview:cl];
+            var cf = [[CPTextField alloc] initWithFrame:CGRectMake(x0 + k * 82 + CGRectGetWidth([cl frame]) + 2, ry, 40, 24)];
+            [cf setEditable:YES];
+            [cf setBezeled:YES];
+            [cf setStringValue:String(crop[k])];
+            [cf setTarget:self];
+            [cf setAction:@selector(iolmCropChanged:)];
+            [cf setTag:r];
+            [doc addSubview:cf];
+            cfs.push(cf);
+        }
+        ry += 32;
+        var prev = [[CPImageView alloc] initWithFrame:CGRectMake(x0, ry, 330, 220)];
+        [prev setImageScaling:CPImageScaleProportionallyUpOrDown];
+        [prev setBackgroundColor:[CPColor colorWithHexString:@"e8e8e8"]];
+        [doc addSubview:prev];
+        ry += 228;
+        var ov = [[CPImageView alloc] initWithFrame:CGRectMake(x0, ry, 330, 220)];
+        [ov setImageScaling:CPImageScaleProportionallyUpOrDown];
+        [ov setBackgroundColor:[CPColor colorWithHexString:@"f4f4f4"]];
+        [doc addSubview:ov];
+        ry += 226;
+        var res = [CPTextField labelWithTitle:@""];
+        [res setLineBreakMode:CPLineBreakByWordWrapping];
+        [res setFont:[CPFont systemFontOfSize:11.0]];
+        [res setFrame:CGRectMake(x0, ry, 330, 64)];
+        [doc addSubview:res];
+        iolmRoles[roles[r][0]] = { popup: src, crop: cfs, preview: prev, overlay: ov, result: res, data: null, srcData: null, idx: r };
+    }
+    y += 24 + 32 + 32 + 228 + 226 + 70;
+
+    var rs = [[CPScrollView alloc] initWithFrame:CGRectMake(10, y, 1010, 260)];
+    [rs setAutohidesScrollers:YES];
+    iolmReport = [[CPTextView alloc] initWithFrame:CGRectMake(0, 0, 1000, 260)];
+    [iolmReport setEditable:NO];
+    [iolmReport setFont:[CPFont fontWithName:@"Menlo, Courier" size:12.0]];
+    [rs setDocumentView:iolmReport];
+    [doc addSubview:rs];
+    [doc setFrameSize:CGSizeMake(1040, y + 280)];
+    [sv setDocumentView:doc];
+    return sv;
+}
+
+- (JSObject)_roleByIndex:(int)i
+{
+    return iolmRoles[["anterior", "frontal", "fovea"][i]];
+}
+
+- (void)iolmLoadPDF:(id)sender
+{
+    var me = self;
+    AZPickFile("application/pdf,.pdf", "buffer", function(buf, name, size)
+    {
+        [me setBusy:YES];
+        [me setStatus:@"Lese PDF …"];
+        [iolmFile setStringValue:name];
+        AZPdf.load(buf, function(err, pdf)
+        {
+            [me setBusy:NO];
+            if (err)
+            {
+                [me setStatus:@"PDF konnte nicht gelesen werden: " + err];
+                AZFlush();
+                return;
+            }
+            iolm.pdf = pdf;
+            [me _iolmFillSources];
+            var p = pdf.pages[pdf.best];
+            [me setStatus:@"PDF gelesen: " + pdf.numPages + " Seite(n); Biometrie auf Seite " + p.page + ", " + p.images.length + " Bild(er) gefunden."];
+            [iolmReport setString:"Text der Biometrieseite (links | rechts):\n\n" + p.textLeft + "\n\n────────\n\n" + p.textRight];
+            AZFlush();
+        });
+    });
+}
+
+- (void)_iolmFillSources
+{
+    var pdf = iolm.pdf, src = [];
+    for (var i = 0; i < pdf.pages.length; i++)
+    {
+        var p = pdf.pages[i];
+        src.push({ title: "Seite " + p.page + " (ganz)", dataUrl: p.pageImage, role: "" });
+        for (var k = 0; k < p.images.length; k++)
+        {
+            var im = p.images[k];
+            src.push({ title: "S." + p.page + " Bild " + (k + 1) + " (" + im.side + ", " + im.w + "×" + im.h + ")", dataUrl: im.dataUrl, role: im.role, side: im.side, page: p.page });
+        }
+    }
+    iolm.sources = src;
+    var saved = AZLoad("roles", {});
+    var eyeIdx = [iolmEye indexOfSelectedItem], side = eyeIdx === 2 ? "rechts" : "links";
+    for (var key in iolmRoles)
+    {
+        var R = iolmRoles[key], pop = R.popup;
+        [pop removeAllItems];
+        [pop addItemWithTitle:@"– keines –"];
+        for (var i = 0; i < src.length; i++)
+            [pop addItemWithTitle:src[i].title];
+        // gespeicherte Zuordnung (gleicher Titel) bevorzugen, sonst Heuristik
+        var sel = 0;
+        for (var i = 0; i < src.length; i++)
+            if (saved[key] && saved[key] === src[i].title) sel = i + 1;
+        if (!sel)
+            for (var i = 0; i < src.length; i++)
+                if (src[i].role === key && src[i].side === side && src[i].page === pdf.pages[pdf.best].page) { sel = i + 1; break; }
+        [pop selectItemAtIndex:sel];
+        R.srcData = sel ? src[sel - 1].dataUrl : null;
+        [self _iolmUpdateCrop:R];
+    }
+}
+
+- (void)iolmSourceChanged:(id)sender
+{
+    var R = [self _roleByIndex:[sender tag]], i = [sender indexOfSelectedItem];
+    R.srcData = i ? iolm.sources[i - 1].dataUrl : null;
+    var saved = AZLoad("roles", {});
+    saved[["anterior", "frontal", "fovea"][[sender tag]]] = i ? iolm.sources[i - 1].title : "";
+    AZStore("roles", saved);
+    [self _iolmUpdateCrop:R];
+}
+
+- (void)iolmPickImage:(id)sender
+{
+    var R = [self _roleByIndex:[sender tag]], me = self;
+    AZPickFile("image/*", "dataurl", function(data, name)
+    {
+        R.srcData = data;
+        [R.popup addItemWithTitle:name];
+        [R.popup selectItemAtIndex:[R.popup numberOfItems] - 1];
+        for (var k = 0; k < 4; k++)
+            [R.crop[k] setStringValue:k % 2 ? "100" : "0"];
+        [me _iolmUpdateCrop:R];
+    });
+}
+
+- (void)iolmCropChanged:(id)sender
+{
+    var R = [self _roleByIndex:[sender tag]];
+    [self _iolmUpdateCrop:R];
+}
+
+- (void)_iolmUpdateCrop:(JSObject)R
+{
+    var v = R.crop.map(function(f) { return parseFloat([f stringValue].replace(",", ".")); });
+    AZStore("crop." + ["anterior", "frontal", "fovea"][R.idx], v);
+    if (!R.srcData)
+    {
+        R.data = null;
+        [R.preview setImage:nil];
+        return;
+    }
+    AZPdf.crop(R.srcData, v[0] / 100, v[1] / 100, v[2] / 100, v[3] / 100, function(url, w, h)
+    {
+        R.data = url;
+        [R.preview setImage:url ? [[CPImage alloc] initWithContentsOfFile:url size:CGSizeMake(w, h)] : nil];
+        AZFlush();
+    });
+}
+
+- (void)iolmAnalyze:(id)sender
+{
+    if (busy || !config) return;
+    [self _pushFormsIntoConfig];
+    var p = iolm.pdf ? iolm.pdf.pages[iolm.pdf.best] : null;
+    var num = function(f) { var v = parseFloat([f stringValue].replace(",", ".")); return isNaN(v) ? null : v; };
+    var chk = function(k) { var on = [iolmChecks[k] state] === CPOnState; AZStore("chk." + k, on); return on; };
+    var d0 = num(iolmD0), d1 = num(iolmD1);
+    AZStore("d0", d0);
+    AZStore("d1", d1);
+    var req = {
+        config: config,
+        textLeft: p ? p.textLeft : "",
+        textRight: p ? p.textRight : "",
+        eye: ["", "OD", "OS"][[iolmEye indexOfSelectedItem]],
+        anterior: iolmRoles.anterior.data || "",
+        frontal: iolmRoles.frontal.data || "",
+        fovea: iolmRoles.fovea.data || "",
+        apply: { biometry: chk("biometry"), pupil: chk("pupil"), cataract: chk("cataract") },
+        calibrate: chk("calibrate"),
+        d0: d0 === null ? 0.05 : d0,
+        d1: d1 === null ? 0.5 : d1
+    };
+    var se = num(iolmRefSE);
+    if (se !== null) req.refSE = se;
+    [self setBusy:YES];
+    [self setStatus:@"Werte IOLMaster-Daten aus …"];
+    var me = self;
+    AZPost("api/iolmaster", req, function(r)
+    {
+        [me setBusy:NO];
+        [me _iolmShow:r];
+        config = r.config;
+        [me _pullConfigIntoForms];
+        [me setStatus:@"IOLMaster-Daten übernommen (" + (r.changes || []).length + " Änderungen, Auge " + r.eye + ") – simuliere …"];
+        [me simulate:nil];
+    }, function(e) { [me setBusy:NO]; [me setStatus:@"Fehler: " + e]; });
+}
+
+- (void)_iolmShow:(JSObject)r
+{
+    var R = iolmRoles;
+    var setOv = function(role, url, text) {
+        [R[role].overlay setImage:url ? [[CPImage alloc] initWithContentsOfFile:url size:CGSizeMake(330, 220)] : nil];
+        [R[role].result setStringValue:text || ""];
+        if (url)
+        {
+            var img = new Image();
+            img.onload = function() { [R[role].overlay setImage:[[CPImage alloc] initWithContentsOfFile:url size:CGSizeMake(img.width, img.height)]]; AZFlush(); };
+            img.src = url;
+        }
+    };
+    if (r.lens)
+        setOv("anterior", r.lens.overlay, r.lens.ok ? ("Linsendichte-Index " + AZFmt(r.lens.index, 3) + " → Kerngrad " + AZFmt(r.lens.nuclear, 2) + "\n" + r.lens.note) : r.lens.note);
+    if (r.pupil)
+        setOv("frontal", r.pupil.overlay, r.pupil.ok ? ("Pupille " + AZFmt(r.pupil.pupilMm, 2) + " mm\n" + r.pupil.note) : r.pupil.note);
+    if (r.foveaNote)
+        setOv("fovea", iolmRoles.fovea.data, r.foveaNote);
+    var t = "Biometrie (aus PDF-Text):\n";
+    var keys = [["al", "AL (mm)", 2], ["acd", "ACD (mm)", 2], ["lt", "LT (mm)", 2], ["cct", "CCT (µm)", 0], ["wtw", "WTW (mm)", 1], ["k1", "K1 (dpt)", 2], ["k1Axis", "K1 Achse", 0], ["k2", "K2 (dpt)", 2], ["k2Axis", "K2 Achse", 0], ["tk1", "TK1 (dpt)", 2], ["tk2", "TK2 (dpt)", 2]];
+    var od = r.biometry && r.biometry.OD, os = r.biometry && r.biometry.OS;
+    t += "                      OD        OS\n";
+    for (var i = 0; i < keys.length; i++)
+    {
+        var k = keys[i], a = od ? od[k[0]] : 0, b = os ? os[k[0]] : 0;
+        var pad = (k[1] + "                    ").substr(0, 20);
+        t += "  " + pad + ("        " + (a ? AZFmt(a, k[2]) : "–")).slice(-8) + "  " + ("        " + (b ? AZFmt(b, k[2]) : "–")).slice(-8) + "\n";
+    }
+    t += "\nÜbernommen für " + r.eye + ":\n" + (r.changes || []).map(function(c) { return "  • " + c; }).join("\n");
+    if (r.warnings && r.warnings.length)
+        t += "\n\nHinweise:\n" + r.warnings.map(function(w) { return "  ⚠ " + w; }).join("\n");
+    t += "\n\nGrenzen: Der OCT-Linsendichte-Index ist ein heuristisches Maß aus dem komprimierten PDF-Bild und muss an eigenen Daten (z. B. LOCS III, Visus) kalibriert werden (Felder „OCT-Index für Grad 0/1“). Ohne gemessene Refraktion beruht die Linsenbrechkraft auf dem Navarro-Modell.";
+    [iolmReport setString:t];
+}
+
+@end

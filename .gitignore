@@ -1,0 +1,12 @@
+# fertige Programme gehören in GitHub-Releases, nicht ins Repository
+bin/
+# LaTeX-Hilfsdateien
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/*.fls
+docs/*.fdb_latexmk
+docs/*.xdv
+# System
+.DS_Store

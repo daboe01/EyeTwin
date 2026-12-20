@@ -1,0 +1,645 @@
+package eye
+
+import (
+	"fmt"
+	"math"
+	"sync"
+
+	"augenzwilling/optics"
+)
+
+// Model ist das gebaute optische System mit Metadaten.
+type Model struct {
+	Sys       *optics.System
+	IrisIdx   int
+	RetinaIdx int
+	ZRetina   float64
+	Vitreous  optics.Medium
+	IOLPower  float64 // verwendete IOL-Brechkraft (dpt) falls IOL
+	Notes     []string
+	Warnings  []string
+	Cfg       Config
+}
+
+func (m *Model) note(f string, a ...interface{}) { m.Notes = append(m.Notes, fmt.Sprintf(f, a...)) }
+func (m *Model) warn(f string, a ...interface{}) {
+	m.Warnings = append(m.Warnings, fmt.Sprintf(f, a...))
+}
+
+func gauss2(x, y, cx, cy, s float64) float64 {
+	return math.Exp(-((x-cx)*(x-cx) + (y-cy)*(y-cy)) / (2 * s * s))
+}
+
+// BuildOpts steuert den Aufbau.
+type BuildOpts struct {
+	BareEye        bool    // ohne Brille/Kontaktlinse (für Pupillenvergrößerung)
+	IrisR          float64 // Irisradius (mm); 0 = unbegrenzt
+	IOLPower       float64 // Überschreibt IOL-Stärke falls != NaN
+	UseIOLOverride bool
+}
+
+// Build erzeugt das optische System.
+func Build(c Config, o BuildOpts) (*Model, error) {
+	m := &Model{Cfg: c}
+	cc := c.Cornea
+	um := 1e-3
+
+	// --- Medien ---
+	tear := optics.Cauchy{Name: "Tränenfilm", Nd: cc.NTear, Vd: 55}
+	epi := optics.Cauchy{Name: "Epithel", Nd: cc.NEpi, Vd: cc.VCornea}
+	stroma := optics.Cauchy{Name: "Stroma", Nd: cc.NStroma, Vd: cc.VCornea}
+	dm := optics.Cauchy{Name: "Descemet", Nd: cc.NDM, Vd: cc.VCornea}
+	endo := optics.Cauchy{Name: "Endothel", Nd: cc.NEndo, Vd: cc.VCornea}
+	aq := optics.Cauchy{Name: "Kammerwasser", Nd: c.Eye.NAqueous, Vd: c.Eye.VAqueous}
+	vit := optics.Cauchy{Name: "Glaskörper", Nd: c.Eye.NVitreous, Vd: c.Eye.VVitreous}
+	m.Vitreous = vit
+
+	var surfs []*optics.Surface
+	add := func(s *optics.Surface) *optics.Surface { surfs = append(surfs, s); return s }
+
+	// --- Hornhaut-Vorderfläche (gemeinsame Form) ---
+	antBase := optics.ToricBiconic(cc.AntRFlat, cc.AntRSteep, cc.AntAxis, cc.AntQ)
+	var antExtra []optics.SagFunc
+	kc := cc.Keratoconus
+	comp := 0.0
+	if kc.Enable {
+		comp = math.Max(0, math.Min(1, kc.EpiCompPct/100))
+		A := kc.AntUm * um * (1 - comp)
+		antExtra = append(antExtra, func(x, y float64) float64 { return -A * gauss2(x, y, kc.X, kc.Y, kc.SigmaMm) })
+		m.note("Keratokonus: Vorwölbung Stroma %.0f µm, Oberfläche %.0f µm (Epithel-Kompensation %.0f%%), Rückfläche %.0f µm", kc.AntUm, kc.AntUm*(1-comp), comp*100, kc.PostUm)
+	}
+	if cc.Maps.Anterior.Enable && cc.Maps.Anterior.CSV != "" {
+		base, f, note, err := elevationSurface(cc.Maps.Anterior)
+		if err != nil {
+			return nil, fmt.Errorf("Vorderflächenkarte: %v", err)
+		}
+		antBase = base
+		antExtra = []optics.SagFunc{f}
+		m.note("Vorderflächenkarte: %s", note)
+		if kc.Enable {
+			m.warn("Keratokonus-Simulation wird bei importierter Vorderflächenkarte ignoriert (Vorderfläche)")
+		}
+	}
+	antSag := func(x, y float64) float64 {
+		s := antBase.Sag(x, y)
+		for _, f := range antExtra {
+			s += f(x, y)
+		}
+		return s
+	}
+	tearUm := cc.TearUm
+	epiUm := cc.EpiUm
+	cct := cc.CCTUm
+
+	// Epithelkarte / Kompensation → Stroma-Vorderfläche
+	var epiDelta optics.SagFunc // Abweichung der Epitheldicke vom Zentrum (mm)
+	if cc.Maps.Epi.Enable && cc.Maps.Epi.CSV != "" {
+		g, note, err := ParseMapCSV(cc.Maps.Epi.CSV, cc.Maps.Epi.Step, unitScale(cc.Maps.Epi.Units))
+		if err != nil {
+			return nil, fmt.Errorf("Epithelkarte: %v", err)
+		}
+		e0 := g.Eval(0, 0)
+		epiUm = e0 / um
+		epiDelta = func(x, y float64) float64 { return g.Eval(x, y) - e0 }
+		m.note("Epithelkarte: %s (zentral %.0f µm)", note, epiUm)
+	} else if kc.Enable && comp > 0 {
+		A := kc.AntUm * um * comp
+		epiDelta = func(x, y float64) float64 { return -A * gauss2(x, y, kc.X, kc.Y, kc.SigmaMm) }
+	}
+
+	zTear := 0.0
+	zEpi := tearUm * um
+	zStroma := (tearUm + epiUm) * um
+	zPost := (tearUm + cct) * um
+
+	sTear := &optics.Surface{Name: "Tränenfilm", Group: "Hornhaut", Kind: optics.Refracting, Z0: zTear, Base: antBase, Extra: antExtra, After: tear, Tag: "tear"}
+	sEpi := &optics.Surface{Name: "Epithel", Group: "Hornhaut", Kind: optics.Refracting, Z0: zEpi, Base: antBase, Extra: antExtra, After: epi, Tag: "epi"}
+	stromaExtra := append([]optics.SagFunc{}, antExtra...)
+	if epiDelta != nil {
+		stromaExtra = append(stromaExtra, epiDelta)
+	}
+	sStroma := &optics.Surface{Name: "Bowman/Stroma", Group: "Hornhaut", Kind: optics.Refracting, Z0: zStroma, Base: antBase, Extra: stromaExtra, After: stroma, Tag: "stroma"}
+
+	// --- Rückfläche ---
+	postBase := optics.ToricBiconic(cc.PostRFlat, cc.PostRSteep, cc.PostAxis, cc.PostQ)
+	var postExtra []optics.SagFunc
+	if kc.Enable {
+		P := kc.PostUm * um
+		postExtra = append(postExtra, func(x, y float64) float64 { return -P * gauss2(x, y, kc.X, kc.Y, kc.SigmaMm) })
+	}
+	if cc.Maps.Posterior.Enable && cc.Maps.Posterior.CSV != "" {
+		base, f, note, err := elevationSurface(cc.Maps.Posterior)
+		if err != nil {
+			return nil, fmt.Errorf("Rückflächenkarte: %v", err)
+		}
+		postBase, postExtra = base, []optics.SagFunc{f}
+		m.note("Rückflächenkarte: %s", note)
+	} else if cc.Maps.Pachy.Enable && cc.Maps.Pachy.CSV != "" {
+		g, note, err := ParseMapCSV(cc.Maps.Pachy.CSV, cc.Maps.Pachy.Step, unitScale(cc.Maps.Pachy.Units))
+		if err != nil {
+			return nil, fmt.Errorf("Pachymetriekarte: %v", err)
+		}
+		p0 := g.Eval(0, 0)
+		cct = p0 / um
+		zPost = (tearUm + cct) * um
+		postBase = optics.Biconic{}
+		postExtra = []optics.SagFunc{func(x, y float64) float64 { return antSag(x, y) + g.Eval(x, y) - p0 }}
+		m.note("Pachymetriekarte: %s; Rückfläche = Vorderfläche + Dicke (zentral %.0f µm)", note, cct)
+	}
+	zStromaPost := zPost - (cc.DMUm+cc.EndoUm)*um
+	zDMPost := zPost - cc.EndoUm*um
+	sStromaPost := &optics.Surface{Name: "Stroma/Descemet", Group: "Hornhaut", Kind: optics.Refracting, Z0: zStromaPost, Base: postBase, Extra: append([]optics.SagFunc{}, postExtra...), After: dm, Tag: "stromapost"}
+	sDMPost := &optics.Surface{Name: "Descemet/Endothel", Group: "Hornhaut", Kind: optics.Refracting, Z0: zDMPost, Base: postBase, Extra: append([]optics.SagFunc{}, postExtra...), After: endo, Tag: "dm"}
+	sEndo := &optics.Surface{Name: "Endothel/Kammerwasser", Group: "Hornhaut", Kind: optics.Refracting, Z0: zPost, Base: postBase, Extra: append([]optics.SagFunc{}, postExtra...), After: aq, Tag: "endo"}
+
+	// --- Keratoplastik ---
+	guttaeClear := 0.0 // Radius ohne Guttae (Transplantat)
+	var dsaekInterface *optics.Surface
+	switch c.Keratoplasty.Type {
+	case "pk":
+		pk := c.Keratoplasty.PK
+		Rg := pk.DiamMm / 2
+		graftAnt := optics.ToricBiconic(pk.AntRFlat, pk.AntRSteep, pk.AntAxis, pk.AntQ)
+		graftAnt.DX, graftAnt.DY = pk.DX, pk.DY
+		graftPost := optics.SphereBiconic(pk.PostR, 0)
+		graftPost.DX, graftPost.DY = pk.DX, pk.DY
+		mk := func(s *optics.Surface, shape optics.Biconic, step float64) {
+			off := 0.0
+			for k := 0; k < 72; k++ {
+				a := 2 * math.Pi * float64(k) / 72
+				x := pk.DX + Rg*math.Cos(a)
+				y := pk.DY + Rg*math.Sin(a)
+				off += s.Sag(x, y) - shape.Sag(x, y)
+			}
+			off /= 72
+			s.Override = &optics.Override{CX: pk.DX, CY: pk.DY, Radius: Rg, Width: math.Max(pk.ScarMm, 0.05), Shape: shape, Offset: off - step}
+		}
+		st := pk.StepUm * um
+		for _, s := range []*optics.Surface{sTear, sEpi, sStroma} {
+			mk(s, graftAnt, st)
+		}
+		for _, s := range []*optics.Surface{sStromaPost, sDMPost, sEndo} {
+			mk(s, graftPost, st)
+		}
+		guttaeClear = Rg
+		if pk.ScarHaze > 0 {
+			scr := cachedField(fmt.Sprintf("pkscar%v", pk.ScarMm), 12, 0.03, 101)
+			amp := pk.ScarHaze * um
+			sStroma.Phase = append(sStroma.Phase, func(x, y, lam float64) float64 {
+				r := math.Hypot(x-pk.DX, y-pk.DY)
+				w := math.Exp(-sq((r - Rg) / math.Max(pk.ScarMm/2, 0.05)))
+				if w < 1e-3 {
+					return 0
+				}
+				return amp * w * scr.EvalBilinear(x, y)
+			})
+		}
+		m.note("PKP: Transplantat Ø %.2f mm, K %.2f/%.2f mm @%.0f°, Dezentrierung (%.2f, %.2f) mm, Stufe %.0f µm", pk.DiamMm, pk.AntRFlat, pk.AntRSteep, pk.AntAxis, pk.DX, pk.DY, pk.StepUm)
+	case "dsaek":
+		ds := c.Keratoplasty.DSAEK
+		Rg := ds.DiamMm / 2
+		tc := ds.CenterUm * um
+		te := ds.EdgeUm * um
+		thick := func(x, y float64) float64 {
+			r := math.Hypot(x, y)
+			if r <= Rg {
+				return tc + (te-tc)*(r/Rg)*(r/Rg)
+			}
+			return te * (1 - smooth(Rg, Rg+0.25, r))
+		}
+		// Host-Rückfläche wird Interface; Transplantat-Schichten dahinter
+		dsaekInterface = &optics.Surface{Name: "DSAEK-Interface", Group: "Hornhaut", Kind: optics.Dummy, Z0: zStromaPost, Base: postBase, Extra: append([]optics.SagFunc{}, postExtra...), Tag: "dsaekif"}
+		for _, s := range []*optics.Surface{sStromaPost, sDMPost, sEndo} {
+			s.Z0 += tc
+			s.Extra = append(s.Extra, func(x, y float64) float64 { return thick(x, y) - tc })
+		}
+		zPost += tc
+		guttaeClear = Rg
+		if ds.HazeRMSUm > 0 {
+			scr := cachedField(fmt.Sprintf("dsaek%v", ds.HazeCorrUm), 12, math.Max(ds.HazeCorrUm, 5)*um, 202)
+			amp := ds.HazeRMSUm * um
+			dsaekInterface.Phase = append(dsaekInterface.Phase, func(x, y, lam float64) float64 {
+				if math.Hypot(x, y) > Rg {
+					return 0
+				}
+				return amp * scr.EvalBilinear(x, y)
+			})
+		}
+		m.note("DSAEK: Lentikel Ø %.1f mm, zentral %.0f µm, Rand %.0f µm (negative Meniskuswirkung)", ds.DiamMm, ds.CenterUm, ds.EdgeUm)
+	case "dmek":
+		dk := c.Keratoplasty.DMEK
+		guttaeClear = dk.DiamMm / 2
+		if dk.Folds.Enable {
+			sDMPost.Phase = append(sDMPost.Phase, foldsPhase(dk.Folds, cc.NStroma, c.Eye.NAqueous))
+		}
+		m.note("DMEK: Transplantat Ø %.1f mm (Wirt-Descemet/Guttae im Transplantatbereich ersetzt)", dk.DiamMm)
+	}
+
+	// --- Pathologien als dünne Phasenelemente ---
+	if cc.TearBreakup.Enable {
+		tb := cc.TearBreakup
+		scr := cachedField(fmt.Sprintf("tear%d_%v", tb.Seed, tb.CorrUm), 12, math.Max(tb.CorrUm, 5)*um, tb.Seed)
+		amp := tb.RMSUm * um
+		sTear.Phase = append(sTear.Phase, func(x, y, lam float64) float64 {
+			if math.Hypot(x, y) > tb.RadiusMm {
+				return 0
+			}
+			nt := tear.N(lam)
+			return (nt - 1) * amp * scr.EvalBilinear(x, y)
+		})
+		m.note("Tränenfilm-Irregularität: Dicken-RMS %.2f µm, Korrelationslänge %.0f µm", tb.RMSUm, tb.CorrUm)
+	}
+	if cc.Haze.Enable {
+		hz := cc.Haze
+		scr := cachedField(fmt.Sprintf("haze%d_%v", hz.Seed, hz.CorrUm), 2*hz.RadiusMm+1, math.Max(hz.CorrUm, 4)*um, hz.Seed)
+		amp := hz.RMSUm * um
+		tr := hz.Trans
+		sStroma.Phase = append(sStroma.Phase, func(x, y, lam float64) float64 {
+			if math.Hypot(x, y) > hz.RadiusMm {
+				return 0
+			}
+			return amp * scr.EvalBilinear(x, y)
+		})
+		if tr > 0 && tr < 1 {
+			sStroma.Amp = append(sStroma.Amp, func(x, y, lam float64) float64 {
+				if math.Hypot(x, y) > hz.RadiusMm {
+					return 1
+				}
+				return tr
+			})
+		}
+		m.note("Stromatrübung (Haze): OPD-RMS %.3f µm (≈ %.0f %% Streuanteil bei 555 nm), Korrelationslänge %.0f µm, Amplitudentransmission %.2f", hz.RMSUm, 100*(1-math.Exp(-sq(2*math.Pi*hz.RMSUm/0.555))), hz.CorrUm, hz.Trans)
+	}
+	if cc.Guttae.Enable {
+		gt := cc.Guttae
+		b := cachedBumps(gt)
+		dn := cc.NDM - c.Eye.NAqueous
+		clear := guttaeClear
+		sEndo.Phase = append(sEndo.Phase, func(x, y, lam float64) float64 {
+			if clear > 0 && math.Hypot(x, y) < clear {
+				return 0
+			}
+			return dn * b.Height(x, y)
+		})
+		m.note("Cornea guttata: %d Guttae (Dichte %.0f/mm², Ø %.0f µm, Höhe %.0f µm)%s", b.Count(), gt.Density, gt.DiamUm, gt.HeightUm,
+			map[bool]string{true: fmt.Sprintf(", im Transplantat (Ø %.1f mm) entfernt", 2*clear), false: ""}[clear > 0])
+	}
+	if cc.Folds.Enable {
+		sStromaPost.Phase = append(sStromaPost.Phase, foldsPhase(cc.Folds, cc.NStroma, c.Eye.NAqueous))
+		m.note("Descemetfalten: Amplitude %.1f µm, Periode %.0f µm", cc.Folds.AmpUm, cc.Folds.PeriodUm)
+	}
+
+	// --- Brille ---
+	if c.Spectacles.Enable && !o.BareEye {
+		sp := c.Spectacles
+		mat := optics.Cauchy{Name: "Brillenglas", Nd: sp.N, Vd: sp.V}
+		n := sp.N
+		F2 := sp.BaseD / 1000
+		t := sp.ThickMm
+		R2 := math.Inf(1)
+		if F2 != 0 {
+			R2 = (1 - n) / F2
+		}
+		front := func(F float64) float64 { // Vorderflächenbrechwert für Scheitelbrechwert F
+			d := F - F2
+			F1 := d / (1 + t/n*d)
+			if F1 == 0 {
+				return math.Inf(1)
+			}
+			return (n - 1) / F1
+		}
+		Ra := front(sp.Sph / 1000)
+		Rb := front((sp.Sph + sp.Cyl) / 1000)
+		fb := optics.ToricBiconic(Ra, Rb, sp.Axis, 0)
+		fb.DX, fb.DY = sp.DX, sp.DY
+		bb := optics.SphereBiconic(R2, 0)
+		bb.DX, bb.DY = sp.DX, sp.DY
+		zb := -sp.VertexMm
+		add(&optics.Surface{Name: "Brille Vorderfläche", Group: "Brille", Kind: optics.Refracting, Z0: zb - t, Base: fb, After: mat})
+		add(&optics.Surface{Name: "Brille Rückfläche", Group: "Brille", Kind: optics.Refracting, Z0: zb, Base: bb, After: optics.Air})
+		m.note("Brille: %+.2f / %+.2f × %.0f°, HSA %.1f mm, n=%.3f", sp.Sph, sp.Cyl, sp.Axis, sp.VertexMm, sp.N)
+	}
+
+	// --- Kontaktlinse ---
+	if c.Contact.Enable && !o.BareEye {
+		cl := c.Contact
+		mat := optics.Cauchy{Name: "Kontaktlinse", Nd: cl.N, Vd: cl.V}
+		n := cl.N
+		t := cl.ThickUm * um
+		switch cl.Type {
+		case "soft":
+			z0 := -2 * um
+			back := &optics.Surface{Name: "KL Rückfläche (weich)", Group: "Kontaktlinse", Kind: optics.Refracting, Z0: z0,
+				Extra: []optics.SagFunc{sTear.Sag}, After: tear}
+			// Dicke Meniskuslinse gleicher Radien hat Eigenbrechkraft t(n-1)²/(nR²): kompensieren,
+			// damit "Sph" der Scheitelbrechwert der Linse ist
+			Rm := (cc.AntRFlat + cc.AntRSteep) / 2
+			pm := t * (n - 1) * (n - 1) / (n * Rm * Rm)
+			Pu, Pv := cl.Sph/1000-pm, (cl.Sph+cl.Cyl)/1000-pm
+			ax := cl.Axis * math.Pi / 180
+			frontExtra := func(x, y float64) float64 {
+				u := x*math.Cos(ax) + y*math.Sin(ax)
+				v := -x*math.Sin(ax) + y*math.Cos(ax)
+				return sTear.Sag(x, y) + (Pu*u*u+Pv*v*v)/(2*(n-1))
+			}
+			front := &optics.Surface{Name: "KL Vorderfläche (weich)", Group: "Kontaktlinse", Kind: optics.Refracting, Z0: z0 - t,
+				Extra: []optics.SagFunc{frontExtra}, After: mat}
+			add(front)
+			add(back)
+			m.note("Weiche KL: %+.2f / %+.2f × %.0f° (schmiegt sich der Hornhaut an – Irregularitäten bleiben)", cl.Sph, cl.Cyl, cl.Axis)
+		default: // rgp, scleral
+			Rbc := cl.BaseCurveMm
+			bc := optics.SphereBiconic(Rbc, 0)
+			// Scheitel so legen, dass die Linse die Hornhaut in der optischen Zone nicht berührt
+			minGap := math.Inf(1)
+			lim := math.Min(cl.DiamMm/2-0.3, 4.0)
+			for y := -lim; y <= lim; y += 0.1 {
+				for x := -lim; x <= lim; x += 0.1 {
+					if math.Hypot(x, y) > lim {
+						continue
+					}
+					g := sTear.Z(x, y) - bc.Sag(x, y)
+					if g < minGap {
+						minGap = g
+					}
+				}
+			}
+			zb := minGap - cl.ClearanceUm*um
+			F2 := (1 - n) / Rbc
+			front := func(F float64) float64 {
+				d := F - F2
+				F1 := d / (1 + t/n*d)
+				if F1 == 0 {
+					return math.Inf(1)
+				}
+				return (n - 1) / F1
+			}
+			fb := optics.ToricBiconic(front(cl.Sph/1000), front((cl.Sph+cl.Cyl)/1000), cl.Axis, 0)
+			semi := cl.DiamMm / 2
+			add(&optics.Surface{Name: "KL Vorderfläche", Group: "Kontaktlinse", Kind: optics.Refracting, Z0: zb - t, Base: fb, After: mat, Semi: semi, PassOutside: true})
+			add(&optics.Surface{Name: "KL Rückfläche", Group: "Kontaktlinse", Kind: optics.Refracting, Z0: zb, Base: bc, After: tear, Semi: semi, PassOutside: true})
+			kind := "Formstabile KL"
+			if cl.Type == "scleral" {
+				kind = "Sklerallinse"
+			}
+			m.note("%s: BC %.2f mm, %+.2f / %+.2f × %.0f°, Scheitelabstand %.0f µm – Tränenlinse gleicht Vorderflächen-Irregularität aus", kind, Rbc, cl.Sph, cl.Cyl, cl.Axis, (sTear.Z0-zb)/um)
+		}
+	}
+
+	add(sTear)
+	add(sEpi)
+	add(sStroma)
+	if dsaekInterface != nil {
+		add(dsaekInterface)
+	}
+	add(sStromaPost)
+	add(sDMPost)
+	add(sEndo)
+
+	// --- Linse / IOL ---
+	irisR := o.IrisR
+	if irisR <= 0 {
+		irisR = 100
+	}
+	lt := c.Lens.Type
+	var zLensAnt float64
+	switch lt {
+	case "navarro", "grin":
+		A := math.Max(0, c.View.AccommodationD)
+		la := math.Log(A + 1)
+		acd := c.Eye.ACD
+		if lt == "navarro" {
+			if acd <= 0 {
+				acd = 3.05 - 0.05*la
+			}
+		} else {
+			if acd <= 0 {
+				acd = 3.16
+			}
+			if A > 0 {
+				m.warn("GRIN-Linse (Liou-Brennan) ist nicht akkommodationsfähig – Akkommodation ignoriert")
+			}
+		}
+		zLensAnt = zPost + acd
+		zIris := zLensAnt - 0.0005
+		if c.AddOn.Enable && c.AddOn.Kind == "icl" {
+			th := c.AddOn.IOL.ThickMm
+			if th <= 0 {
+				th = 0.3
+			}
+			zIris = zLensAnt - 0.5 - th - 0.15 // Iris liegt der ICL auf
+			if zIris < zPost+1.2 {
+				m.warn("Sehr flache Vorderkammer für ICL (Abstand Endothel–Iris %.2f mm)", zIris-zPost)
+			}
+		}
+		iris := add(&optics.Surface{Name: "Iris", Group: "Iris", Kind: optics.Dummy, Z0: zIris, IsStop: true, Semi: irisR, Tag: "iris"})
+		m.IrisIdx = len(surfs) - 1
+		_ = iris
+		if c.AddOn.Enable {
+			if err := addAddOn(m, c, &surfs, zLensAnt, aq); err != nil {
+				return nil, err
+			}
+		}
+		if lt == "navarro" {
+			nl := 1.42 + 0.00009*(10*A+A*A) + c.Lens.NOffset
+			lens := optics.Cauchy{Name: "Linse", Nd: nl, Vd: 47}
+			th := 4.0 + 0.1*la
+			if c.Lens.ThickMm > 0 {
+				th = c.Lens.ThickMm + 0.1*la
+			}
+			ra := 10.2 - 1.75*la
+			rp := -6.0 + 0.2294*la
+			qa := -3.1316 - 0.34*la
+			qp := -1.0 - 0.125*la
+			ba := optics.SphereBiconic(ra, qa)
+			ba.DX, ba.DY = c.Lens.DX, c.Lens.DY
+			bp := optics.SphereBiconic(rp, qp)
+			bp.DX, bp.DY = c.Lens.DX, c.Lens.DY
+			sa := add(&optics.Surface{Name: "Linse Vorderfläche", Group: "Linse", Kind: optics.Refracting, Z0: zLensAnt, Base: ba, After: lens, Semi: 4.5, PassOutside: true, Tag: "lensant"})
+			var nuc *optics.Surface
+			if c.Lens.Cataract.Enable {
+				nuc = add(&optics.Surface{Name: "Linsenkern", Group: "Linse", Kind: optics.Dummy, Z0: zLensAnt + 0.45*th, Tag: "nucleus"})
+			}
+			sp := add(&optics.Surface{Name: "Linse Rückfläche", Group: "Linse", Kind: optics.Refracting, Z0: zLensAnt + th, Base: bp, After: vit, Semi: 4.5, PassOutside: true, Tag: "lenspost"})
+			if c.Lens.Cataract.Enable {
+				addCataract(m, c.Lens.Cataract, sa, nuc, sp, c.Lens.DX, c.Lens.DY)
+			}
+			m.note("Navarro-Linse: Akkommodation %.2f dpt, R %.2f / %.2f mm, d %.2f mm, n %.4f, VKT %.2f mm", A, ra, rp, th, nl, acd)
+		} else {
+			disp := optics.Cauchy{Nd: 1.40, Vd: 47}
+			ga := optics.GRIN{Name: "GRIN vorn", Z0: zLensAnt, N00: 1.368 + c.Lens.NOffset, N01: 0.049057, N02: -0.015427, N10: -0.001978, Disp: disp}
+			gp := optics.GRIN{Name: "GRIN hinten", Z0: zLensAnt + 1.59, N00: 1.407 + c.Lens.NOffset, N01: 0, N02: -0.006605, N10: -0.001978, Disp: disp}
+			ba := optics.SphereBiconic(12.40, -0.94)
+			bp := optics.SphereBiconic(-8.10, 0.96)
+			sa := add(&optics.Surface{Name: "Linse Vorderfläche", Group: "Linse", Kind: optics.Refracting, Z0: zLensAnt, Base: ba, After: ga, Semi: 4.5, Tag: "lensant"})
+			nuc := add(&optics.Surface{Name: "Linsenäquator (GRIN)", Group: "Linse", Kind: optics.Dummy, Z0: zLensAnt + 1.59, After: gp, Tag: "nucleus"})
+			sp := add(&optics.Surface{Name: "Linse Rückfläche", Group: "Linse", Kind: optics.Refracting, Z0: zLensAnt + 4.02, Base: bp, After: vit, Semi: 4.5, Tag: "lenspost"})
+			if c.Lens.Cataract.Enable {
+				addCataract(m, c.Lens.Cataract, sa, nuc, sp, 0, 0)
+			}
+			if c.Lens.ThickMm > 0 {
+				m.warn("Linsendicke wird beim GRIN-Modell nicht angepasst (feste Liou-Brennan-Geometrie)")
+			}
+			m.note("GRIN-Linse nach Liou & Brennan (1997), VKT %.2f mm", acd)
+		}
+	case "iol", "aphakic":
+		zi := c.Eye.IrisPlane
+		if zi < zPost+0.5 {
+			zi = zPost + 0.5
+		}
+		add(&optics.Surface{Name: "Iris", Group: "Iris", Kind: optics.Dummy, Z0: zi, IsStop: true, Semi: irisR, Tag: "iris"})
+		m.IrisIdx = len(surfs) - 1
+		if lt == "iol" {
+			ic := c.Lens.IOL
+			if o.UseIOLOverride {
+				ic.PowerD = o.IOLPower
+			}
+			if ic.PositionMm < zi+0.2 {
+				ic.PositionMm = zi + 0.2
+			}
+			zLensAnt = ic.PositionMm
+			if c.AddOn.Enable {
+				if err := addAddOn(m, c, &surfs, zLensAnt, aq); err != nil {
+					return nil, err
+				}
+			}
+			ant, post, th := iolSurfaces(ic, zLensAnt, aq, vit, "IOL")
+			add(ant)
+			add(post)
+			m.IOLPower = ic.PowerD
+			m.note("IOL im Kapselsack: %.2f dpt, Design %s, n=%.3f, Position %.2f mm, Dicke %.2f mm, Optik Ø %.1f mm", ic.PowerD, designName(ic.Design), ic.N, ic.PositionMm, th, ic.OpticMm)
+			if ic.CylD != 0 {
+				m.note("Torische IOL: Zyl %+.2f dpt (IOL-Ebene), Achse %.0f°", ic.CylD, ic.CylAxis)
+			}
+			pcoSurf := &optics.Surface{Name: "Hinterkapsel", Group: "Linse", Kind: optics.Dummy, Z0: zLensAnt + th + 0.02, Tag: "capsule"}
+			if c.PCO.Enable {
+				addPCO(m, c.PCO, ic, pcoSurf)
+			}
+			add(pcoSurf)
+		} else {
+			if c.AddOn.Enable {
+				if err := addAddOn(m, c, &surfs, zi+0.6, aq); err != nil {
+					return nil, err
+				}
+			}
+			// Aphakie: Glaskörper direkt hinter Iris (Kammerwasser ~ Glaskörper)
+			add(&optics.Surface{Name: "Glaskörpergrenze", Group: "Linse", Kind: optics.Dummy, Z0: zi + 1.0, After: vit})
+			m.note("Aphakie")
+		}
+	default:
+		return nil, fmt.Errorf("unbekannter Linsentyp %q", lt)
+	}
+
+	// --- Netzhaut ---
+	al := c.Eye.AxialLength
+	last := surfs[len(surfs)-1]
+	if al < last.Z0+1 {
+		return nil, fmt.Errorf("Achslänge %.2f mm zu kurz", al)
+	}
+	ret := add(&optics.Surface{Name: "Netzhaut (Fovea)", Group: "Netzhaut", Kind: optics.Dummy, Z0: al, Base: optics.SphereBiconic(c.Eye.RetinaR, 0), Tag: "retina"})
+	_ = ret
+	m.RetinaIdx = len(surfs) - 1
+	m.ZRetina = al
+	m.Sys = &optics.System{Surfaces: surfs, Start: optics.Air}
+	return m, nil
+}
+
+func smooth(e0, e1, x float64) float64 {
+	if x <= e0 {
+		return 0
+	}
+	if x >= e1 {
+		return 1
+	}
+	t := (x - e0) / (e1 - e0)
+	return t * t * (3 - 2*t)
+}
+
+func sq(x float64) float64 { return x * x }
+
+func unitScale(u string) float64 {
+	if u == "mm" {
+		return 1
+	}
+	return 1e-3
+}
+
+// elevationSurface baut aus einer Höhenkarte Grundform + Zusatzfunktion.
+func elevationSurface(mc MapCfg) (optics.Biconic, optics.SagFunc, string, error) {
+	g, note, err := ParseMapCSV(mc.CSV, mc.Step, unitScale(mc.Units))
+	if err != nil {
+		return optics.Biconic{}, nil, "", err
+	}
+	sign := 1.0
+	if mc.Invert {
+		sign = -1
+	}
+	switch mc.Kind {
+	case "elevation_abs":
+		z0 := g.Eval(0, 0)
+		return optics.Biconic{}, func(x, y float64) float64 { return sign * (g.Eval(x, y) - z0) }, note + " (absolute Pfeilhöhe)", nil
+	default: // elevation_bfs: positiv = vor der BFS (Pentacam-Konvention)
+		base := optics.SphereBiconic(mc.BFSR, 0)
+		e0 := g.Eval(0, 0)
+		return base, func(x, y float64) float64 { return -sign * (g.Eval(x, y) - e0) }, note + fmt.Sprintf(" (relativ zur BFS %.2f mm)", mc.BFSR), nil
+	}
+}
+
+func foldsPhase(f FoldsCfg, n1, n2 float64) optics.PhaseFunc {
+	a := f.AxisDeg * math.Pi / 180
+	ca, sa := math.Cos(a), math.Sin(a)
+	amp := f.AmpUm * 1e-3 * (n1 - n2)
+	k := 2 * math.Pi / (f.PeriodUm * 1e-3)
+	return func(x, y, lam float64) float64 {
+		xd, yd := x-f.X, y-f.Y
+		r := math.Hypot(xd, yd)
+		if r > f.RadiusMm*1.5 {
+			return 0
+		}
+		w := math.Exp(-sq(r/f.RadiusMm) * 2)
+		u := -xd*sa + yd*ca // senkrecht zur Faltenrichtung
+		// Falten sind eher schmale Grate: |sin| erzeugt gratartige Profile
+		return amp * w * (math.Abs(math.Sin(k*u/2))*2 - 1.27)
+	}
+}
+
+// --- Zufallsfelder (gecacht) ---
+var (
+	cacheMu    sync.Mutex
+	fieldCache = map[string]*optics.Grid{}
+	bumpCache  = map[string]*optics.Bumps{}
+)
+
+func cachedField(key string, size, corr float64, seed int64) *optics.Grid {
+	key = fmt.Sprintf("%s|%.3f|%.5f|%d", key, size, corr, seed)
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	if g, ok := fieldCache[key]; ok {
+		return g
+	}
+	n := 256
+	for float64(n) < 3*size/corr && n < 2048 {
+		n *= 2
+	}
+	g := optics.RandomField(n, size, corr, seed)
+	if len(fieldCache) > 24 {
+		fieldCache = map[string]*optics.Grid{}
+	}
+	fieldCache[key] = g
+	return g
+}
+
+func cachedBumps(gt GuttaeCfg) *optics.Bumps {
+	key := fmt.Sprintf("%v", gt)
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	if b, ok := bumpCache[key]; ok {
+		return b
+	}
+	b := optics.NewBumps(gt.Density, gt.RadiusMm, gt.DiamUm*1e-3, gt.HeightUm*1e-3, gt.Central, gt.Seed)
+	if len(bumpCache) > 8 {
+		bumpCache = map[string]*optics.Bumps{}
+	}
+	bumpCache[key] = b
+	return b
+}

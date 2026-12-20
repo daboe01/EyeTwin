@@ -1,0 +1,268 @@
+/*
+ * FormSpec.j – deklarative Beschreibung der Parameterformulare.
+ * Typen: sec (Abschnitt), num (Zahl), chk (Checkbox), pop (Auswahl), list (Zahlenliste),
+ *        file (Datei → Konfigurationsfeld), btn (Aktion), note (Hinweistext)
+ */
+
+var YESNO = null;
+
+function AZFormTabs()
+{
+    var kinds = [["elevation_bfs", "Höhe rel. BFS (Pentacam)"], ["elevation_abs", "absolute Pfeilhöhe"], ["thickness", "Dicke"]],
+        units = [["um", "µm"], ["mm", "mm"]];
+
+    function mapBlock(key, title, defKind)
+    {
+        var p = "cornea.maps." + key + ".";
+        return [
+            ["sec", title],
+            ["chk", "Karte verwenden", p + "enable"],
+            ["file", "CSV-Datei", p + "csv", ".csv,.txt,.tsv", "text"],
+            ["pop", "Art der Werte", p + "kind", kinds],
+            ["pop", "Einheit der Werte", p + "units", units],
+            ["num", "BFS-Radius (mm)", p + "bfsR"],
+            ["chk", "Vorzeichen umkehren", p + "invert"],
+            ["num", "Raster ohne Kopfzeile (mm)", p + "step"]
+        ];
+    }
+
+    var designs = [["monofocal", "monofokal"], ["diff_bifocal", "diffraktiv bifokal"], ["diff_trifocal", "diffraktiv trifokal"],
+                   ["edof_diff", "EDOF diffraktiv (Echelette)"], ["edof_sa", "EDOF refraktiv (sphär. Aberration)"],
+                   ["refr_zonal", "refraktiv zonal (Ringe)"], ["refr_sector", "refraktiv segmental (Sektor)"]];
+
+    function iolBlock(p, full)
+    {
+        var rows = [
+            ["num", "Brechkraft (dpt)", p + "powerD"],
+            ["pop", "Design", p + "design", designs],
+            ["num", "Addition IOL-Ebene (dpt)", p + "addD"],
+            ["num", "Zylinder IOL-Ebene (dpt)", p + "cylD"],
+            ["num", "Zylinderachse / Markierung (°)", p + "cylAxis"],
+            ["num", "Brechungsindex n", p + "n"],
+            ["num", "Abbe-Zahl", p + "v"],
+            ["num", "Vorderscheitel ab HH-Scheitel (mm)", p + "positionMm"],
+            ["num", "Mittendicke (mm, 0 = auto)", p + "thickMm"],
+            ["num", "Optik-Ø (mm)", p + "opticMm"],
+            ["num", "Dezentrierung x (mm)", p + "dx"],
+            ["num", "Dezentrierung y (mm)", p + "dy"],
+            ["num", "Stufenhöhe / Modulation (λ)", p + "stepFrac"]
+        ];
+        if (full)
+            rows = rows.concat([
+                ["num", "Formfaktor (Anteil Vorderfläche)", p + "shapeFront"],
+                ["num", "Asphärik Z(4,0) über 6 mm (µm)", p + "z40Um"],
+                ["chk", "Apodisierung (diffraktiv)", p + "apodize"],
+                ["num", "Apodisierter Bereich Ø (mm)", p + "apodMm"],
+                ["num", "Designwellenlänge (nm)", p + "designNm"],
+                ["num", "Zonenbreite / zentrale Zone (mm)", p + "zoneMm"],
+                ["chk", "Zentrum = Nahzone (zonal)", p + "centerNear"],
+                ["num", "Sektorwinkel Nahsegment (°)", p + "sectorDeg"],
+                ["num", "EDOF Z(4,0) (µm)", p + "edofZ40Um"],
+                ["num", "EDOF Z(6,0) (µm)", p + "edofZ60Um"]
+            ]);
+        return rows;
+    }
+
+    var tabs = [];
+
+    tabs.push(["Auge", [
+        ["sec", "Vorlage"],
+        ["preset", "Beispielfall laden"],
+        ["sec", "Sehbedingungen"],
+        ["num", "Pupille (Eintrittspupille, mm)", "view.pupilMm"],
+        ["num", "Objektabstand (m, 0 = Ferne)", "view.objectDistM"],
+        ["num", "Akkommodation (dpt, nur phak)", "view.accommodationD"],
+        ["num", "Feldwinkel horizontal (°)", "view.fieldXDeg"],
+        ["num", "Feldwinkel vertikal (°)", "view.fieldYDeg"],
+        ["sec", "Geometrie"],
+        ["num", "Achslänge (mm)", "eye.axialLength"],
+        ["num", "Vorderkammertiefe (mm, 0 = Modell)", "eye.acd"],
+        ["num", "Netzhautradius (mm)", "eye.retinaR"],
+        ["num", "Irisebene pseudophak (mm)", "eye.irisPlane"],
+        ["num", "n Kammerwasser", "eye.nAqueous"],
+        ["num", "n Glaskörper", "eye.nVitreous"]
+    ]]);
+
+    var corneaRows = [
+        ["sec", "Schichtdicken"],
+        ["num", "Tränenfilm (µm)", "cornea.tearUm"],
+        ["num", "Epithel (µm)", "cornea.epiUm"],
+        ["num", "Pachymetrie zentral (µm)", "cornea.cctUm"],
+        ["num", "Descemet (µm)", "cornea.dmUm"],
+        ["num", "Endothel (µm)", "cornea.endoUm"],
+        ["sec", "Brechungsindizes"],
+        ["num", "Tränenfilm", "cornea.nTear"],
+        ["num", "Epithel", "cornea.nEpi"],
+        ["num", "Stroma", "cornea.nStroma"],
+        ["num", "Descemet", "cornea.nDM"],
+        ["num", "Endothel", "cornea.nEndo"],
+        ["num", "Abbe-Zahl Hornhaut", "cornea.vCornea"],
+        ["sec", "Vorderfläche (Tränenfilm)"],
+        ["num", "Radius flach (mm)", "cornea.antRFlat"],
+        ["num", "Radius steil (mm)", "cornea.antRSteep"],
+        ["num", "Achse flacher Meridian (°)", "cornea.antAxis"],
+        ["num", "Asphärizität Q", "cornea.antQ"],
+        ["sec", "Rückfläche"],
+        ["num", "Radius flach (mm)", "cornea.postRFlat"],
+        ["num", "Radius steil (mm)", "cornea.postRSteep"],
+        ["num", "Achse flacher Meridian (°)", "cornea.postAxis"],
+        ["num", "Asphärizität Q", "cornea.postQ"],
+        ["sec", "Keratokonus (synthetisch)"],
+        ["chk", "Keratokonus simulieren", "cornea.keratoconus.enable"],
+        ["num", "Vorwölbung Stroma (µm)", "cornea.keratoconus.antUm"],
+        ["num", "Vorwölbung Rückfläche (µm)", "cornea.keratoconus.postUm"],
+        ["num", "Konus x (mm, + = rechts)", "cornea.keratoconus.x"],
+        ["num", "Konus y (mm, + = oben)", "cornea.keratoconus.y"],
+        ["num", "Konusbreite σ (mm)", "cornea.keratoconus.sigmaMm"],
+        ["num", "Epithel-Kompensation (%)", "cornea.keratoconus.epiCompPct"]
+    ];
+    corneaRows = corneaRows.concat(mapBlock("anterior", "Karte Vorderfläche"));
+    corneaRows.push(["btn", "Beispielkarte (Keratokonus) laden", "loadSampleMap:"]);
+    corneaRows = corneaRows.concat(mapBlock("posterior", "Karte Rückfläche"));
+    corneaRows = corneaRows.concat(mapBlock("pachy", "Karte Pachymetrie (statt Rückfläche)"));
+    corneaRows = corneaRows.concat(mapBlock("epi", "Karte Epitheldicke"));
+    corneaRows = corneaRows.concat([
+        ["sec", "Tränenfilm-Irregularität (Sicca)"],
+        ["chk", "aktiv", "cornea.tearBreakup.enable"],
+        ["num", "Dicken-RMS (µm)", "cornea.tearBreakup.rmsUm"],
+        ["num", "Korrelationslänge (µm)", "cornea.tearBreakup.corrUm"],
+        ["num", "Bereich Radius (mm)", "cornea.tearBreakup.radiusMm"],
+        ["sec", "Cornea guttata (Fuchs)"],
+        ["chk", "aktiv", "cornea.guttae.enable"],
+        ["num", "Dichte (1/mm²)", "cornea.guttae.density"],
+        ["num", "Durchmesser (µm)", "cornea.guttae.diamUm"],
+        ["num", "Höhe (µm)", "cornea.guttae.heightUm"],
+        ["num", "Bereich Radius (mm)", "cornea.guttae.radiusMm"],
+        ["num", "Zentrale Häufung (0–1)", "cornea.guttae.central"],
+        ["sec", "Descemetfalten"],
+        ["chk", "aktiv", "cornea.folds.enable"],
+        ["num", "Amplitude (µm)", "cornea.folds.ampUm"],
+        ["num", "Periode (µm)", "cornea.folds.periodUm"],
+        ["num", "Faltenrichtung (°)", "cornea.folds.axisDeg"],
+        ["num", "Bereich Radius (mm)", "cornea.folds.radiusMm"],
+        ["sec", "Stromatrübung / Haze / Ödem"],
+        ["chk", "aktiv", "cornea.haze.enable"],
+        ["num", "OPD-RMS (µm)", "cornea.haze.rmsUm"],
+        ["num", "Korrelationslänge (µm)", "cornea.haze.corrUm"],
+        ["num", "Bereich Radius (mm)", "cornea.haze.radiusMm"],
+        ["num", "Amplitudentransmission", "cornea.haze.trans"]
+    ]);
+    tabs.push(["Hornhaut", corneaRows]);
+
+    tabs.push(["Keratoplastik", [
+        ["sec", "Verfahren"],
+        ["pop", "Keratoplastik", "keratoplasty.type", [["none", "keine"], ["pk", "perforierend (PKP)"], ["dsaek", "DSAEK"], ["dmek", "DMEK"]]],
+        ["sec", "PKP-Transplantat"],
+        ["num", "Durchmesser (mm)", "keratoplasty.pk.diamMm"],
+        ["num", "Vorderfläche Radius flach (mm)", "keratoplasty.pk.antRFlat"],
+        ["num", "Vorderfläche Radius steil (mm)", "keratoplasty.pk.antRSteep"],
+        ["num", "Achse flacher Meridian (°)", "keratoplasty.pk.antAxis"],
+        ["num", "Asphärizität Q", "keratoplasty.pk.antQ"],
+        ["num", "Rückfläche Radius (mm)", "keratoplasty.pk.postR"],
+        ["num", "Dezentrierung x (mm)", "keratoplasty.pk.dx"],
+        ["num", "Dezentrierung y (mm)", "keratoplasty.pk.dy"],
+        ["num", "Stufe am Rand (µm)", "keratoplasty.pk.stepUm"],
+        ["num", "Narbenbreite (mm)", "keratoplasty.pk.scarMm"],
+        ["num", "Narbentrübung OPD-RMS (µm)", "keratoplasty.pk.scarHaze"],
+        ["sec", "DSAEK-Lentikel"],
+        ["num", "Durchmesser (mm)", "keratoplasty.dsaek.diamMm"],
+        ["num", "Dicke zentral (µm)", "keratoplasty.dsaek.centerUm"],
+        ["num", "Dicke am Rand (µm)", "keratoplasty.dsaek.edgeUm"],
+        ["num", "Interface-Trübung OPD-RMS (µm)", "keratoplasty.dsaek.hazeRmsUm"],
+        ["num", "Interface Korrelationslänge (µm)", "keratoplasty.dsaek.hazeCorrUm"],
+        ["sec", "DMEK-Transplantat"],
+        ["num", "Durchmesser (mm)", "keratoplasty.dmek.diamMm"],
+        ["chk", "Transplantatfalten", "keratoplasty.dmek.folds.enable"],
+        ["num", "Faltenamplitude (µm)", "keratoplasty.dmek.folds.ampUm"],
+        ["num", "Faltenperiode (µm)", "keratoplasty.dmek.folds.periodUm"],
+        ["num", "Faltenrichtung (°)", "keratoplasty.dmek.folds.axisDeg"],
+        ["num", "Faltenbereich Radius (mm)", "keratoplasty.dmek.folds.radiusMm"],
+        ["note", "Guttae werden im Transplantatbereich automatisch entfernt."]
+    ]]);
+
+    var lensRows = [
+        ["sec", "Linse"],
+        ["pop", "Linsenstatus", "lens.type", [["navarro", "phak – Navarro (akkommodierend)"], ["grin", "phak – GRIN (Liou-Brennan)"], ["iol", "pseudophak – IOL im Kapselsack"], ["aphakic", "aphak"]]],
+        ["num", "Linsendezentrierung x (mm)", "lens.dx"],
+        ["num", "Linsendezentrierung y (mm)", "lens.dy"],
+        ["num", "Linsendicke phak (mm, 0 = Modell)", "lens.thickMm"],
+        ["num", "Linsenindex-Korrektur Δn (Kalibrierung)", "lens.nOffset"],
+        ["sec", "Katarakt (phake Linse)"],
+        ["chk", "Linsentrübung simulieren", "lens.cataract.enable"],
+        ["num", "Kernstreuung (0–1)", "lens.cataract.nuclear"],
+        ["num", "Kernfärbung / Brunescence (0–1)", "lens.cataract.brunescence"],
+        ["num", "Rindenspeichen (0–1)", "lens.cataract.cortical"],
+        ["num", "hintere subkapsulär (0–1)", "lens.cataract.psc"],
+        ["num", "Zufallssaat", "lens.cataract.seed"],
+        ["sec", "IOL im Kapselsack"],
+        ["chk", "Stärke für Zielrefraktion berechnen", "lens.iol.autoPower"],
+        ["num", "Zielrefraktion (dpt)", "lens.iol.targetD"],
+        ["btn", "IOL-Stärke jetzt berechnen", "solveIOL:"]
+    ];
+    lensRows = lensRows.concat(iolBlock("lens.iol.", true));
+    lensRows = lensRows.concat([
+        ["sec", "Add-on-IOL (Sulcus) / ICL"],
+        ["chk", "Add-on-Linse einsetzen", "addon.enable"],
+        ["pop", "Art", "addon.kind", [["sulcus", "Sulcus-Add-on (pseudophak)"], ["icl", "phake Hinterkammerlinse (ICL)"]]]
+    ]);
+    lensRows = lensRows.concat(iolBlock("addon.iol.", false));
+    lensRows = lensRows.concat([
+        ["sec", "Nachstar (Hinterkapsel)"],
+        ["chk", "Nachstar", "pco.enable"],
+        ["pop", "Typ", "pco.kind", [["fibrosis", "Fibrose"], ["pearls", "Elschnig-Perlen"]]],
+        ["num", "Schweregrad (0–1)", "pco.severity"],
+        ["num", "Korrelationslänge (µm)", "pco.corrUm"],
+        ["num", "YAG-Kapsulotomie Ø (mm, 0 = keine)", "pco.yagMm"]
+    ]);
+    tabs.push(["Linse / IOL", lensRows]);
+
+    tabs.push(["Korrektur", [
+        ["sec", "Brille"],
+        ["chk", "Brille tragen", "spectacles.enable"],
+        ["num", "Sphäre (dpt)", "spectacles.sph"],
+        ["num", "Zylinder (dpt)", "spectacles.cyl"],
+        ["num", "Achse (°)", "spectacles.axis"],
+        ["num", "Hornhautscheitelabstand (mm)", "spectacles.vertexMm"],
+        ["num", "Brechungsindex n", "spectacles.n"],
+        ["num", "Abbe-Zahl", "spectacles.v"],
+        ["num", "Mittendicke (mm)", "spectacles.thickMm"],
+        ["num", "Rückflächenbrechwert (dpt)", "spectacles.baseD"],
+        ["num", "Dezentrierung x (mm)", "spectacles.dx"],
+        ["num", "Dezentrierung y (mm)", "spectacles.dy"],
+        ["btn", "Berechnete Refraktion als Brille übernehmen", "adoptRefraction:"],
+        ["sec", "Kontaktlinse"],
+        ["chk", "Kontaktlinse tragen", "contact.enable"],
+        ["pop", "Typ", "contact.type", [["soft", "weich"], ["rgp", "formstabil (RGP)"], ["scleral", "Sklerallinse"]]],
+        ["num", "Sphäre (dpt)", "contact.sph"],
+        ["num", "Zylinder (dpt)", "contact.cyl"],
+        ["num", "Achse (°)", "contact.axis"],
+        ["num", "Basiskurve (mm, formstabil)", "contact.baseCurveMm"],
+        ["num", "Scheitelabstand / Vault (µm)", "contact.clearanceUm"],
+        ["num", "Mittendicke (µm)", "contact.thickUm"],
+        ["num", "Brechungsindex n", "contact.n"],
+        ["num", "Durchmesser (mm)", "contact.diamMm"]
+    ]]);
+
+    tabs.push(["Bild & Rechnung", [
+        ["sec", "Sehzeichen / Bild"],
+        ["pop", "Quelle", "image.source", [["landolt", "Landolt-Ringe (Visusreihe)"], ["upload", "eigenes Bild"]]],
+        ["file", "Bilddatei", "image.dataUrl", "image/*", "dataurl"],
+        ["num", "Bildbreite (Bogenminuten)", "image.widthArcmin"],
+        ["list", "Visusstufen (dezimal, ; getrennt)", "image.rows"],
+        ["num", "Kontrast (0–1)", "image.contrast"],
+        ["num", "Zufallssaat Orientierung", "image.seed"],
+        ["sec", "Darstellung"],
+        ["chk", "wie auf der Netzhaut (um 180° gedreht)", "sim.retinal"],
+        ["chk", "Foveola/Fovea einzeichnen", "sim.showFovea"],
+        ["chk", "Helligkeit normieren", "sim.normalize"],
+        ["sec", "Numerik"],
+        ["pop", "Spektrum", "sim.spectral", [["luminance", "polychromatisch, Luminanz (Standard)"], ["rgb", "polychromatisch RGB (chromat. Aberration sichtbar)"], ["mono", "monochromatisch"]]],
+        ["num", "Wellenlänge mono (nm)", "sim.monoNm"],
+        ["num", "Abtastung (Bogenminuten/Pixel)", "sim.sampleArcmin"],
+        ["pop", "PSF-Raster N", "sim.gridN", [[256, "256"], [512, "512"], [1024, "1024"], [2048, "2048"]]],
+        ["num", "Strahlraster (Strahlen über Pupille)", "sim.coarseN"],
+        ["chk", "Stiles-Crawford-Effekt", "sim.stilesCrawford"],
+        ["note", "Größere PSF-Raster erlauben stärkere Unschärfe und feinere Streustrukturen (Guttae, Nachstar), rechnen aber länger."]
+    ]]);
+    return tabs;
+}
