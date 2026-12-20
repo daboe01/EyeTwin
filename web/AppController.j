@@ -18,6 +18,7 @@
 // --------------------------------------------------------------------------------
 
 var AZTrees = [];
+var AZTreeMode = false;
 
 function AZGet(obj, path)
 {
@@ -457,7 +458,10 @@ var AZLabelFont = nil;
         [scroll setHasHorizontalScroller:NO];
         [scroll setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
         var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(frame) - 18, 100)];
+        // aufklappbare Abschnitte nur bei den Erkrankungen, sonst feste Überschriften
+        AZTreeMode = tabs[t][0] === "Erkrankungen";
         var y = [self _buildRows:tabs[t][1] into:doc];
+        AZTreeMode = false;
         [doc setFrameSize:CGSizeMake(CGRectGetWidth(frame) - 18, y + 20)];
         [scroll setDocumentView:doc];
         [item setView:scroll];
@@ -494,22 +498,39 @@ var AZLabelFont = nil;
             var enablePath = null;
             for (var q = i + 1; q < rows.length && rows[q][0] !== "sec"; q++)
                 if (rows[q][0] === "chk" && rows[q][1] === "aktiv") { enablePath = rows[q][2]; break; }
-            var open = AZLoad(key, !/^Detail/.test(r[1]) && !enablePath);
-            var b = [[CPButton alloc] initWithFrame:CGRectMake(lx - 4, y, 390, 22)];
-            [b setBordered:NO];
-            [b setAlignment:CPLeftTextAlignment];
-            [b setFont:[CPFont boldSystemFontOfSize:13.0]];
-            [b setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
-            [b setTarget:self];
-            [b setAction:@selector(_toggleTreeItem:)];
-            [doc addSubview:b];
+            // aufklappbar nur Krankheitsbilder (Abschnitte mit „aktiv“) im Reiter Erkrankungen
+            var collapsible = AZTreeMode && !!enablePath;
+            var open = collapsible ? AZLoad(key, false) : true;
+            var b = null;
+            if (collapsible)
+            {
+                b = [[CPButton alloc] initWithFrame:CGRectMake(lx - 4, y, 390, 22)];
+                [b setBordered:NO];
+                [b setAlignment:CPLeftTextAlignment];
+                [b setFont:[CPFont boldSystemFontOfSize:13.0]];
+                [b setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
+                [b setTarget:self];
+                [b setAction:@selector(_toggleTreeItem:)];
+                [doc addSubview:b];
+            }
+            else
+            {
+                var hl = [CPTextField labelWithTitle:r[1]];
+                [hl setFont:[CPFont boldSystemFontOfSize:13.0]];
+                [hl setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
+                [hl setFrame:CGRectMake(lx, y + 2, 380, 20)];
+                [doc addSubview:hl];
+            }
             var line = [[CPBox alloc] initWithFrame:CGRectMake(lx, y + 23, 390, 1)];
             [line setBoxType:CPBoxSeparator];
             [doc addSubview:line];
             y += 30;
             var it = { kind: "sec", title: r[1], open: open, key: key, button: b, enablePath: enablePath };
-            b._azTree = tree;
-            b._azItem = it;
+            if (b)
+            {
+                b._azTree = tree;
+                b._azItem = it;
+            }
             sec = tree.items.length;
             tree.items.push(it);
             it.views = [doc subviews].slice(n0);
