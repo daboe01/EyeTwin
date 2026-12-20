@@ -206,7 +206,7 @@ nutzt alle Prozessorkerne.
     nächsten \ui{Simulieren}.
   \item[Rechte Seite: Ergebnisse]
     \ui{Netzhautbild}, \ui{Vorlage}, \ui{PSF/Wellenfront}, \ui{MTF/Zernike}, \ui{Defokuskurve},
-    \ui{Schnittbild}, \ui{Kennzahlen}, \ui{Hornhaut-Editor}, \ui{IOLMaster}.
+    \ui{Schnittbild}, \ui{Kennzahlen}, \ui{Hornhaut-Editor}, \ui{Hornhaut-OCT}, \ui{IOLMaster}.
 \end{description}
 
 \section{Typischer Arbeitsablauf}
@@ -386,8 +386,27 @@ zeigt das erwartete Format. Sie eignet sich zum Ausprobieren der Importfunktion.
 \item[DSAEK]
   Hinter der Wirts-Hornhaut liegt ein Lentikel, dessen Dicke von der Mitte (\SI{100}{\micro m}) zum Rand
   (\SI{180}{\micro m}) zunimmt – eine negative Meniskuslinse, die einen Hyperopieshift bewirkt
-  (Standardfall $\approx +0{,}4$\dpt). Die Grenzfläche Wirt/Transplantat ist optisch unsichtbar,
-  kann aber eine Interface-Trübung tragen.
+  (Standardfall $\approx +0{,}4$\dpt). Wirts- und Transplantatstroma haben dieselbe Brechzahl; die
+  Grenzfläche wirkt deshalb nur über die folgenden Größen (Abschnitt \ui{DSAEK-Interface und Wirt}):
+  \begin{itemize}
+    \item \ui{Interface-Streuung fein/grob} (Streuanteil $S$, Korrelationslänge \SI{20}{\micro m} bzw.\
+      \SI{150}{\micro m}, wie beim Kataraktmodell): Schleier und Kontrastverlust durch das Interface.
+    \item \ui{Interface-Welligkeit} (Höhen-RMS, Korrelationslänge) mit \ui{$\Delta n$ Transplantat $-$ Wirt}:
+      Mikrofalten der Wirtsrückfläche wirken als Phasenschirm $\Delta n\cdot h$. Ohne Brechzahlunterschied
+      sind sie optisch unwirksam; $\Delta n$ von einigen Tausendsteln entspricht z.\,B.\ einem
+      Hydratationsunterschied oder Flüssigkeit im Interface.
+    \item \ui{Lentikel-Rückfläche unregelmäßig}: Unregelmäßigkeit der Grenzfläche Transplantat/Kammerwasser
+      ($\Delta n\approx 0{,}04$), wird geraytract und erzeugt höhere Aberrationen.
+    \item \ui{Trübung vorderes Wirtsstroma} ($S$): Streuung im vorderen Wirtsstroma, etwa nach
+      langjährigem Ödem.
+    \item \ui{Dezentrierung x/y} des Lentikels.
+  \end{itemize}
+  Bei \SI{4}{mm} Pupille sinkt der geschätzte Visus im Modell z.\,B.\ von 1,08 (nur Lentikel) auf 0,93
+  (Interface-Streuung fein $S=0{,}2$), 0,80 (Welligkeit \SI{4}{\micro m} bei $\Delta n=0{,}02$ oder
+  Rückfläche \SI{1{,}5}{\micro m} RMS) und 0,69 in der Kombination der Vorlage
+  \enquote{DSAEK mit Interface-Trübung} (\texttt{go test ./sim -run TestDSAEKInterface -v}).
+  Die Werte der Vorlage sind Startwerte, nicht an Patientendaten kalibriert. Die gemessene Lentikelform
+  lässt sich aus OCT-Schnitten übernehmen (Kapitel~\ref{kap:oct}).
 \item[DMEK]
   Wirts-Descemet und Guttae werden im Transplantatdurchmesser ersetzt; Transplantatfalten sind einstellbar.
 \end{description}
@@ -771,6 +790,82 @@ Koma; Absorption 0,5 halbiert die Transmission (\texttt{go test ./sim -run TestL
 \end{hinweis}
 
 % =====================================================================================
+\chapter{Hornhaut-OCT-Import}\label{kap:oct}
+
+\section{Zweck}
+Im Reiter \ui{Hornhaut-OCT} werden Schnittbilder eines Vorderabschnitts-OCT (entwickelt an Bildern des
+Tomey CASIA, DSAEK) eingelesen. Das Programm segmentiert Vorder- und Rückfläche, misst die \emph{axiale}
+Hornhautdicke entlang des Schnitts und übernimmt die Differenz OCT $-$ Modell als Karte
+\enquote{Bowman/Stroma: Dicke} in den Hornhaut-Editor. Die Vorderfläche bleibt die des Modells (Keratometrie,
+IOLMaster); verändert wird die Lage der Rückfläche. So gehen Lentikelform, Lentikelrand und Dickenunterschiede
+in die Simulation ein.
+
+\section{Ablauf}
+\begin{enumerate}[leftmargin=*]
+  \item \ui{Bild hinzufügen \ldots} (PNG, JPEG, BMP; mehrere Bilder möglich). Je Bild den \ui{Meridian} in Grad
+    angeben (0 = horizontal, 90 = vertikal; die rechte Bildseite zeigt in Richtung des Meridianwinkels,
+    \ui{spiegeln} kehrt das um) und bei Bedarf \ui{Zuschnitt} in Prozent setzen, etwa um Fotos oder zweite
+    Schnitte im selben Bild auszuschließen.
+  \item \textbf{Maßstab quer}: \ui{Vorderflächenradius des Modells} (Standard; der Kreis an die zentrale
+    Vorderfläche bis $\pm$\SI{3}{mm} wird auf den Radius des Modells in diesem Meridian gebracht) oder die
+    \ui{Bildbreite in mm} des ungeschnittenen Bildes (bei Original-Exporten des Geräts).
+  \item \textbf{Tiefe}: Bleibt \ui{zentrale Pachymetrie} leer, gelten quadratische Pixel. Bildschirmfotos und
+    Abbildungen aus Publikationen sind aber oft in der Tiefe anders skaliert; dann die zentrale Dicke in µm
+    eintragen (z.\,B.\ vom Gerät). Bei einer unplausiblen zentralen Dicke ($<350$ oder $>900$\,µm) erscheint ein
+    Hinweis.
+  \item \ui{Segmentieren}: Das Bild zeigt Vorderfläche (blau), Rückfläche (grün), verworfene Spalten (rot:
+    Beschriftung, Reflexlinie, Iris), Spalten außerhalb des Auswerteradius (grau) und den Scheitel (orange).
+    Das Diagramm vergleicht die gemessene mit der bisherigen Modelldicke. Mögliche Stufen der Rückfläche
+    (Lentikelrand) werden mit Position und Höhe genannt.
+  \item \ui{In den Editor übernehmen} legt die Karte an (eine frühere OCT-Karte wird ersetzt), schaltet
+    \ui{Befunde in Simulation verwenden} ein und simuliert.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{hornhaut_oct}
+  \caption{Reiter \ui{Hornhaut-OCT} mit dem \emph{synthetischen} Testschnitt (zentral \SI{550}{\micro m},
+  Lentikelstufe \SI{-80}{\micro m} bei \SI{+2{,}5}{mm}): Vorderfläche blau, Rückfläche grün, die Stufe ist
+  rechts der Mitte zu sehen. Darunter die gemessene axiale Dicke gegen das bisherige Modell.}\label{abb:oct}
+\end{figure}
+
+\section{Auswertung im Einzelnen}
+\begin{itemize}
+  \item Graustufen als Minimum der Farbkanäle: farbige Beschriftung verschwindet. Der dunkle OCT-Bereich wird
+    gesucht, gestrichelte Lineale am Rand werden gelöscht, eine waagrechte Medianfilterung entfernt die
+    senkrechte Scheitel-Reflexlinie.
+  \item Vorderfläche: dynamische Programmierung über alle Spalten auf einen Dunkel-hell-Stufendetektor, mit
+    Strafterm für Gewebe darüber. Rückfläche: Hell-dunkel-Stufe in einem Band unter der Vorderfläche, mit
+    Strafterm für Gewebe darunter; dadurch wird bei DSAEK nicht das Interface, sondern die Lentikelrückfläche
+    gefunden. Feinlage per Gradientenmaximum mit Subpixel-Parabel.
+  \item Plausibilitätsprüfung: Spalten, deren Vorderfläche zu weit vom angepassten Kreis abweicht, sowie
+    Reflexspalten werden verworfen; kurze Lücken werden linear überbrückt.
+  \item Karte: je Bild zwei Halbmeridiane (Schritt \SI{0{,}02}{mm}, Glättung $\sigma=\SI{0{,}08}{mm}$ gegen
+    Speckle), zwischen den Halbmeridianen linear über den Winkel interpoliert, außerhalb des Auswerteradius
+    über \SI{0{,}75}{mm} auf null auslaufend. Mit einem einzigen Schnitt ist die Karte zwischen 0° und 180°
+    eine Annahme; mehrere Meridiane verbessern sie.
+\end{itemize}
+
+\begin{hinweis}
+Mit einem synthetischen Schnitt bekannter Geometrie (zentral \SI{550}{\micro m}, Stufe \SI{-80}{\micro m}
+bei \SI{+2{,}5}{mm}) liefern alle drei Kalibrierwege den Maßstab auf 1\,\% genau, die zentrale Dicke auf
+\SI{\pm 10}{\micro m} und die Stufe an der richtigen Stelle (\texttt{go test ./cornoct -v}). An Bildschirmfotos
+klinischer CASIA-Bilder wurden Lentikelränder erkannt; deren Rauschen von etwa \SI{\pm 20}{\micro m} erzeugt nach
+der Glättung noch Schein-Aberrationen höherer Ordnung. Original-Exporte in voller Auflösung sind deshalb
+vorzuziehen.
+\end{hinweis}
+
+\section{Grenzen}
+\begin{itemize}
+  \item Das Bild muss brechungskorrigiert sein (Standardanzeige des CASIA). Unkorrigierte Rohbilder zeigen die
+    Rückfläche verzerrt.
+  \item Die Interface-Linie zwischen Wirt und Transplantat wird nicht segmentiert; ihre Streuung wird über die
+    DSAEK-Parameter eingestellt (Abschnitt Keratoplastik).
+  \item Ist im Reiter KPL DSAEK gewählt, korrigiert die Karte den dort modellierten Lentikel auf den
+    gemessenen Verlauf. Nach Änderung der Hornhautgeometrie im Modell die OCT-Karte neu übernehmen.
+\end{itemize}
+
+% =====================================================================================
 \chapter{IOLMaster-Import}\label{kap:iolmaster}
 
 \section{Prinzip}
@@ -906,6 +1001,7 @@ Visus) kalibriert werden.
 26 & Nachstar (Fibrose) & Streuung und Lichtverlust\\
 27 & Nachstar nach YAG-Kapsulotomie & klare zentrale Öffnung\\
 28 & Lesen \SI{40}{cm}, phak, 45 Jahre & beginnende Presbyopie (1,5\dpt{} Akkommodation)\\
+29 & DSAEK mit Interface-Trübung & Interface-Streuung, Welligkeit, unregelmäßige Rückfläche, Wirtstrübung\\
 \bottomrule
 \end{longtable}
 
@@ -1111,6 +1207,7 @@ IOLMaster-Bildanalyse (synthetisch) & Pupille 3,12\,mm (Soll 3,15\,mm); OCT-Inde
 \texttt{POST /api/solveiol} & Konfiguration $\rightarrow$ IOL-Stärke für \cfg{lens.iol.targetD}\\
 \texttt{POST /api/iolmaster} & Text, Bilder und Optionen $\rightarrow$ angepasste Konfiguration und Befunde\\
 \texttt{POST /api/maptogrid} & CSV-Karte $\rightarrow$ Editorraster (base64, float32)\\
+\texttt{POST /api/corneaoct} & OCT-Schnitte segmentieren $\rightarrow$ Dickendifferenzkarte, Profile, Überlagerungen\\
 \bottomrule
 \end{longtable}
 

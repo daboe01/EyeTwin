@@ -3,6 +3,7 @@ package eye
 import (
 	"fmt"
 	"math"
+	"strings"
 	"sync"
 
 	"augenzwilling/optics"
@@ -201,7 +202,7 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		tc := ds.CenterUm * um
 		te := ds.EdgeUm * um
 		thick := func(x, y float64) float64 {
-			r := math.Hypot(x, y)
+			r := math.Hypot(x-ds.DX, y-ds.DY)
 			if r <= Rg {
 				return tc + (te-tc)*(r/Rg)*(r/Rg)
 			}
@@ -219,13 +220,60 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 			scr := cachedField(fmt.Sprintf("dsaek%v", ds.HazeCorrUm), 12, math.Max(ds.HazeCorrUm, 5)*um, 202)
 			amp := ds.HazeRMSUm * um
 			dsaekInterface.Phase = append(dsaekInterface.Phase, func(x, y, lam float64) float64 {
-				if math.Hypot(x, y) > Rg {
+				if math.Hypot(x-ds.DX, y-ds.DY) > Rg {
 					return 0
 				}
 				return amp * scr.EvalBilinear(x, y)
 			})
 		}
-		m.note("DSAEK: Lentikel Ø %.1f mm, zentral %.0f µm, Rand %.0f µm (negative Meniskuswirkung)", ds.DiamMm, ds.CenterUm, ds.EdgeUm)
+		inGraft := func(x, y float64) float64 { return 1 - smooth(Rg-0.1, Rg+0.1, math.Hypot(x-ds.DX, y-ds.DY)) }
+		var ifParts []string
+		// Interface-Streuung (feinkörnig + grob, wie bei der Katarakt kalibriert über S = 1 − exp(−σφ²))
+		for k, sc := range []struct {
+			S    float64
+			corr float64
+			name string
+		}{{ds.ScatterFine, 20, "fein"}, {ds.ScatterCoarse, 150, "grob"}} {
+			if sc.S <= 0 {
+				continue
+			}
+			f := cachedField(fmt.Sprintf("dsaekS%d", k), 12, sc.corr*um, 300+ds.Seed+int64(k))
+			a := OPDForScatter(math.Min(sc.S, 0.98))
+			dsaekInterface.Phase = append(dsaekInterface.Phase, func(x, y, lam float64) float64 { return a * inGraft(x, y) * f.EvalBilinear(x, y) })
+			ifParts = append(ifParts, fmt.Sprintf("Streuung %s S=%.2f", sc.name, sc.S))
+		}
+		// Welligkeit des Interface: optisch nur über den Brechzahlsprung wirksam
+		if ds.IfIrregUm > 0 && ds.IfDn != 0 {
+			corr := math.Max(ds.IfIrregCorrMm, 0.05)
+			f := cachedField("dsaekIf", 12, corr, 320+ds.Seed)
+			a := ds.IfIrregUm * um * ds.IfDn
+			dsaekInterface.Phase = append(dsaekInterface.Phase, func(x, y, lam float64) float64 { return a * inGraft(x, y) * f.EvalBilinear(x, y) })
+			ifParts = append(ifParts, fmt.Sprintf("Welligkeit %.1f µm RMS (%.2f mm) × Δn %.3f", ds.IfIrregUm, corr, ds.IfDn))
+		}
+		// Unregelmäßige Transplantat-Rückfläche (Δn Stroma/Kammerwasser) – geraytract
+		if ds.PostIrregUm > 0 {
+			corr := math.Max(ds.PostIrregCorrMm, 0.1)
+			f := cachedField("dsaekPost", 12, corr, 340+ds.Seed)
+			a := ds.PostIrregUm * um
+			irr := func(x, y float64) float64 { return a * inGraft(x, y) * f.EvalBilinear(x, y) }
+			for _, s := range []*optics.Surface{sStromaPost, sDMPost, sEndo} {
+				s.Extra = append(s.Extra, irr)
+			}
+			ifParts = append(ifParts, fmt.Sprintf("Rückfläche unregelmäßig %.1f µm RMS (%.2f mm)", ds.PostIrregUm, corr))
+		}
+		// Trübung des vorderen Wirtsstromas
+		if ds.HostHazeS > 0 {
+			f := cachedField("dsaekHost", 12, 30*um, 360+ds.Seed)
+			f2 := cachedField("dsaekHost2", 12, 150*um, 361+ds.Seed)
+			a1 := OPDForScatter(math.Min(0.6*ds.HostHazeS, 0.98))
+			a2 := OPDForScatter(math.Min(0.4*ds.HostHazeS, 0.98))
+			sStroma.Phase = append(sStroma.Phase, func(x, y, lam float64) float64 { return a1*f.EvalBilinear(x, y) + a2*f2.EvalBilinear(x, y) })
+			ifParts = append(ifParts, fmt.Sprintf("vordere Wirtsstroma-Trübung S=%.2f", ds.HostHazeS))
+		}
+		if len(ifParts) > 0 {
+			m.note("DSAEK-Interface/Wirt: %s", strings.Join(ifParts, "; "))
+		}
+		m.note("DSAEK: Lentikel Ø %.1f mm, zentral %.0f µm, Rand %.0f µm (negative Meniskuswirkung), Dezentrierung (%.2f, %.2f) mm", ds.DiamMm, ds.CenterUm, ds.EdgeUm, ds.DX, ds.DY)
 	case "dmek":
 		dk := c.Keratoplasty.DMEK
 		guttaeClear = dk.DiamMm / 2

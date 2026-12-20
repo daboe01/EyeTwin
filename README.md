@@ -6,6 +6,7 @@ Bild auf der Fovea, mit Beugung, monochromatischen und chromatischen Aberratione
 Streuung und Absorption.
 
 - **Backend:** Go (keine externen Abhängigkeiten), Raytracing + FFT-Beugungsrechnung
+- **Hornhaut-OCT-Import:** Schnittbilder (z. B. Tomey CASIA) segmentieren → Dickenkarte (Lentikelform nach DSAEK)
 - **Frontend:** Cappuccino-SPA (Objective-J, Frameworks 1.3.1 liegen bei), pdf.js für den PDF-Import
 
 ---
@@ -24,6 +25,9 @@ Streuung und Absorption.
 Dann im Browser `http://127.0.0.1:8080/` öffnen (`-open` öffnet ihn automatisch).
 Optionen: `-addr 0.0.0.0:8080` (im Netz freigeben), `-web <Ordner>` (andere Oberfläche).
 Unter macOS muss man beim ersten Start evtl. „Rechtsklick → Öffnen“ wählen, weil das Programm nicht signiert ist.
+
+**Aktualisieren:** `git pull`, dann wie gewohnt `./start-macos-linux.sh` bzw. `start-windows.bat` –
+ist Go installiert, bauen die Startskripte das Programm vor jedem Start neu (inkrementell, wenige Sekunden).
 
 **Aus dem Quelltext** (Go ≥ 1.22):
 

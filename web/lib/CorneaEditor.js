@@ -519,8 +519,10 @@
     };
 
     // Rasterdaten (z. B. aus einer CSV über /api/maptogrid) als Strich hinzufügen
-    Editor.prototype.addGrid = function (layer, kind, base64) {
-        this.commit({ layer: layer, kind: kind, tool: "grid", grid: unb64(base64), value: 1, width: 0, pts: [[0, 0]] });
+    Editor.prototype.addGrid = function (layer, kind, base64, src) {
+        if (src) this.strokes = this.strokes.filter(function (s) { return s.src !== src; });
+        this.commit({ layer: layer, kind: kind, tool: "grid", grid: unb64(base64), value: 1, width: 0, pts: [[0, 0]], src: src || "" });
+        if (src) this.rebuild();
     };
 
     Editor.prototype.exportCSV = function () {

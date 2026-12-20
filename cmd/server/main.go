@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"time"
 
+	"augenzwilling/cornoct"
 	"augenzwilling/eye"
 	"augenzwilling/iolm"
 	"augenzwilling/optics"
@@ -255,6 +256,47 @@ func main() {
 			}
 		}
 		writeJSON(w, map[string]interface{}{"data": eye.EncodeGrid(out), "note": note, "min": mn, "max": mx})
+	})
+	mux.HandleFunc("/api/corneaoct", func(w http.ResponseWriter, r *http.Request) {
+		// Hornhaut-OCT-Schnitte segmentieren und als Dickenkarte (Stroma) relativ zum Modell liefern
+		req := struct {
+			Config eye.Config        `json:"config"`
+			Scans  []cornoct.ScanReq `json:"scans"`
+			Opts   cornoct.Opts      `json:"opts"`
+			NX     int               `json:"nx"`
+			X0     float64           `json:"x0"`
+			Step   float64           `json:"step"`
+		}{Config: eye.Default()}
+		if err := decodeConfig(r, &req); err != nil {
+			fail(w, err)
+			return
+		}
+		if req.NX <= 0 || req.NX > 2000 || req.Step <= 0 {
+			fail(w, fmt.Errorf("ungültiges Zielraster"))
+			return
+		}
+		zf, err := eye.CorneaZ(req.Config)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		res, err := cornoct.Analyze(req.Scans, req.Opts, zf, req.NX, req.X0, req.Step)
+		if err != nil && res == nil {
+			fail(w, err)
+			return
+		}
+		out := map[string]interface{}{"scans": res.Scans, "note": res.Note, "svg": res.SVG}
+		if err != nil {
+			out["error"] = err.Error()
+		} else {
+			g := &optics.Grid{X0: req.X0, Y0: req.X0, DX: req.Step, DY: req.Step, NX: req.NX, NY: req.NX, V: res.Map}
+			mn, mx := 0.0, 0.0
+			for _, v := range res.Map {
+				mn, mx = math.Min(mn, v), math.Max(mx, v)
+			}
+			out["data"], out["min"], out["max"] = eye.EncodeGrid(g), mn, mx
+		}
+		writeJSON(w, out)
 	})
 	if dir != "" {
 		mux.Handle("/", http.FileServer(http.Dir(dir)))

@@ -94,6 +94,22 @@ function AZPickFile(accept, mode, callback)
     input.click();
 }
 
+// beliebiges Bild (auch BMP) im Browser nach PNG umwandeln
+function AZToPNG(dataURL, callback)
+{
+    var img = new Image();
+    img.onload = function()
+    {
+        var c = document.createElement("canvas");
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        c.getContext("2d").drawImage(img, 0, 0);
+        callback(c.toDataURL("image/png"), c.width, c.height);
+    };
+    img.onerror = function() { callback(null, 0, 0); };
+    img.src = dataURL;
+}
+
 function AZDownload(name, text)
 {
     var blob = new Blob([text], { type: "application/json" });
@@ -255,6 +271,9 @@ var AZLabelFont = nil;
     JSObject        edc;        // Bedienelemente
     CPTextField     edStatus;
     CPTextField     edSummary;
+
+    // Hornhaut-OCT
+    JSObject        oct;
 }
 
 - (void)applicationDidFinishLaunching:(CPNotification)aNotification
@@ -894,6 +913,7 @@ var AZLabelFont = nil;
     [self _tab:@"Kennzahlen" view:c7];
 
     [self _tab:@"Hornhaut-Editor" view:[self _buildEditorTab:CGRectMake(0, 0, W, H)]];
+    [self _tab:@"Hornhaut-OCT" view:[self _buildOCTTab:CGRectMake(0, 0, W, H)]];
     [self _tab:@"IOLMaster" view:[self _buildIOLMasterTab:CGRectMake(0, 0, W, H)]];
 }
 
@@ -1331,6 +1351,272 @@ var AZLabelFont = nil;
         t += "\n\nHinweise:\n" + r.warnings.map(function(w) { return "  ⚠ " + w; }).join("\n");
     t += "\n\nGrenzen: Der OCT-Linsendichte-Index ist ein heuristisches Maß aus dem komprimierten PDF-Bild und muss an eigenen Daten (z. B. LOCS III, Visus) kalibriert werden (Felder „OCT-Index für Grad 0/1“). Ohne gemessene Refraktion beruht die Linsenbrechkraft auf dem Navarro-Modell.";
     [iolmReport setString:t];
+}
+
+// --------------------------------------------------------------------------------
+// Hornhaut-OCT (Schnittbilder, z. B. Tomey CASIA) → Dickenkarte
+// --------------------------------------------------------------------------------
+
+- (CPView)_buildOCTTab:(CGRect)f
+{
+    oct = { scans: [], cur: -1, last: null, c: {} };
+    var sv = [[CPScrollView alloc] initWithFrame:f];
+    [sv setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [sv setAutohidesScrollers:YES];
+    var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 1040, 1180)];
+    var y = 10, me = self, c = oct.c;
+
+    var intro = [CPTextField labelWithTitle:@"Hornhaut-Schnittbilder eines Vorderabschnitts-OCT (z. B. Tomey CASIA, brechungskorrigierte Anzeige) laden. Vorder- und Rückfläche werden segmentiert; die gemessene axiale Dicke wird mit dem Modell verglichen und als Dickenkarte (Schicht Bowman/Stroma) in den Hornhaut-Editor übernommen. Mehrere Bilder mit verschiedenen Meridianen werden über den Winkel interpoliert, ein einzelnes Bild über beide Halbmeridiane."];
+    [intro setLineBreakMode:CPLineBreakByWordWrapping];
+    [intro setFrame:CGRectMake(10, y, 1010, 50)];
+    [intro setTextColor:[CPColor colorWithHexString:@"444444"]];
+    [doc addSubview:intro];
+    y += 56;
+
+    var btn = function(t, x, w, sel) {
+        var b = [[CPButton alloc] initWithFrame:CGRectMake(x, y, w, 26)];
+        [b setTitle:t];
+        [b setTarget:me];
+        [b setAction:sel];
+        [doc addSubview:b];
+        return b;
+    };
+    var lab = function(t, x) {
+        var l = [CPTextField labelWithTitle:t];
+        [l setFrameOrigin:CGPointMake(x, y + 5)];
+        [l sizeToFit];
+        [doc addSubview:l];
+        return x + CGRectGetWidth([l frame]) + 4;
+    };
+    var fld = function(x, w, v, sel) {
+        var tf = [[CPTextField alloc] initWithFrame:CGRectMake(x, y, w, 26)];
+        [tf setEditable:YES];
+        [tf setBezeled:YES];
+        [tf setStringValue:v];
+        if (sel) { [tf setTarget:me]; [tf setAction:sel]; }
+        [doc addSubview:tf];
+        return tf;
+    };
+
+    btn("Bild hinzufügen …", 10, 140, @selector(octAdd:));
+    c.list = [[CPPopUpButton alloc] initWithFrame:CGRectMake(160, y, 260, 26) pullsDown:NO];
+    [c.list addItemWithTitle:@"(kein Bild)"];
+    [c.list setTarget:self];
+    [c.list setAction:@selector(octSelect:)];
+    [doc addSubview:c.list];
+    btn("Entfernen", 428, 90, @selector(octRemove:));
+    var x = lab("Meridian (°):", 532);
+    c.angle = fld(x, 50, "0", @selector(octFieldChanged:));
+    c.mirror = [CPCheckBox checkBoxWithTitle:@"spiegeln"];
+    [c.mirror sizeToFit];
+    [c.mirror setFrameOrigin:CGPointMake(x + 60, y + 4)];
+    [c.mirror setTarget:self];
+    [c.mirror setAction:@selector(octFieldChanged:)];
+    [doc addSubview:c.mirror];
+    y += 34;
+
+    x = lab("Zuschnitt x von %", 10);
+    c.crop = [];
+    c.crop[0] = fld(x, 46, "0", @selector(octFieldChanged:));
+    x = lab("bis", x + 52);
+    c.crop[1] = fld(x, 46, "100", @selector(octFieldChanged:));
+    x = lab("y von %", x + 56);
+    c.crop[2] = fld(x, 46, "0", @selector(octFieldChanged:));
+    x = lab("bis", x + 52);
+    c.crop[3] = fld(x, 46, "100", @selector(octFieldChanged:));
+    y += 34;
+
+    x = lab("Maßstab quer:", 10);
+    c.calib = [[CPPopUpButton alloc] initWithFrame:CGRectMake(x, y, 250, 26) pullsDown:NO];
+    [c.calib addItemsWithTitles:["Vorderflächenradius des Modells", "Bildbreite in mm:"]];
+    [c.calib selectItemAtIndex:Math.min(1, AZLoad("oct.calib", 0))];
+    [doc addSubview:c.calib];
+    c.calibVal = fld(x + 256, 56, String(AZLoad("oct.calibVal", 16)).replace(".", ","));
+    x = lab("Tiefe: zentrale Pachymetrie (µm, leer = quadratische Pixel):", x + 324);
+    var pv = AZLoad("oct.pachy", "");
+    c.pachy = fld(x, 60, pv === "" || pv === null ? "" : String(pv));
+    y += 34;
+    x = lab("Auswerteradius (mm):", 10);
+    c.rmax = fld(x, 50, String(AZLoad("oct.rmax", 4.5)).replace(".", ","));
+    btn("Segmentieren", x + 64, 120, @selector(octAnalyze:));
+    c.apply = btn("In den Editor übernehmen", x + 192, 190, @selector(octApply:));
+    [c.apply setEnabled:NO];
+    y += 38;
+
+    c.image = [[CPImageView alloc] initWithFrame:CGRectMake(10, y, 1010, 430)];
+    [c.image setImageScaling:CPImageScaleProportionallyDown];
+    [c.image setBackgroundColor:[CPColor colorWithHexString:@"f4f4f4"]];
+    [doc addSubview:c.image];
+    y += 438;
+    var leg = [CPTextField labelWithTitle:@"blau: Vorderfläche · grün: Rückfläche · rot: verworfen (Schrift, Reflexlinie, Iris) · grau: außerhalb des Auswerteradius · orange: Scheitel"];
+    [leg setFrameOrigin:CGPointMake(10, y)];
+    [leg sizeToFit];
+    [leg setTextColor:[CPColor colorWithHexString:@"555555"]];
+    [doc addSubview:leg];
+    y += 24;
+
+    c.plot = [[CPImageView alloc] initWithFrame:CGRectMake(10, y, 640, 300)];
+    [doc addSubview:c.plot];
+    c.report = [CPTextField labelWithTitle:@""];
+    [c.report setLineBreakMode:CPLineBreakByWordWrapping];
+    [c.report setFrame:CGRectMake(664, y, 356, 300)];
+    [c.report setFont:[CPFont systemFontOfSize:12.0]];
+    [doc addSubview:c.report];
+    y += 310;
+
+    var hint = [CPTextField labelWithTitle:@"Übernommen wird die Differenz der axialen Dicke OCT − Modell als Karte „Bowman/Stroma: Dicke“; die Vorderfläche bleibt wie im Modell (Keratometrie). Eine erneute Übernahme ersetzt die vorige OCT-Karte. Bei KPL-Modus DSAEK enthält das Modell bereits einen Lentikel – die Karte korrigiert dessen Form auf den gemessenen Verlauf."];
+    [hint setLineBreakMode:CPLineBreakByWordWrapping];
+    [hint setFrame:CGRectMake(10, y, 1010, 40)];
+    [hint setTextColor:[CPColor colorWithHexString:@"555555"]];
+    [doc addSubview:hint];
+
+    [sv setDocumentView:doc];
+    return sv;
+}
+
+- (float)_octNum:(CPTextField)f def:(float)d
+{
+    var v = parseFloat([f stringValue].replace(",", "."));
+    return isNaN(v) ? d : v;
+}
+
+- (void)_octShowCurrent
+{
+    var c = oct.c, S = oct.scans[oct.cur];
+    if (!S)
+    {
+        [c.image setImage:nil];
+        return;
+    }
+    [c.angle setStringValue:String(S.angle).replace(".", ",")];
+    [c.mirror setState:S.mirror ? CPOnState : CPOffState];
+    for (var k = 0; k < 4; k++)
+        [c.crop[k] setStringValue:String(S.crop[k])];
+    var url = S.overlay || S.data, w = S.overlay ? S.ow : S.w, h = S.overlay ? S.oh : S.h;
+    [c.image setImage:[[CPImage alloc] initWithContentsOfFile:url size:CGSizeMake(w, h)]];
+}
+
+- (void)_octFillList
+{
+    var c = oct.c;
+    [c.list removeAllItems];
+    if (!oct.scans.length) [c.list addItemWithTitle:@"(kein Bild)"];
+    for (var i = 0; i < oct.scans.length; i++)
+        [c.list addItemWithTitle:(i + 1) + ": " + oct.scans[i].name];
+    if (oct.cur >= 0) [c.list selectItemAtIndex:oct.cur];
+}
+
+- (void)octAdd:(id)sender
+{
+    var me = self;
+    AZPickFile("image/*,.bmp", "dataurl", function(data, name)
+    {
+        AZToPNG(data, function(png, w, h)
+        {
+            if (!png) { [oct.c.report setStringValue:@"Bild „" + name + "“ ist nicht lesbar."]; AZFlush(); return; }
+            var ang = /vert/i.test(name) ? 90 : 0;
+            oct.scans.push({ name: name, data: png, w: w, h: h, angle: oct.scans.length ? ang || oct.scans.length * 45 % 180 : ang, mirror: false, crop: AZLoad("oct.crop", [0, 100, 0, 100]) });
+            oct.cur = oct.scans.length - 1;
+            [me _octFillList];
+            [me _octShowCurrent];
+            AZFlush();
+        });
+    });
+}
+
+- (void)octSelect:(id)sender
+{
+    oct.cur = oct.scans.length ? [sender indexOfSelectedItem] : -1;
+    [self _octShowCurrent];
+}
+
+- (void)octRemove:(id)sender
+{
+    if (oct.cur < 0) return;
+    oct.scans.splice(oct.cur, 1);
+    oct.cur = Math.min(oct.cur, oct.scans.length - 1);
+    [self _octFillList];
+    [self _octShowCurrent];
+}
+
+- (void)octFieldChanged:(id)sender
+{
+    var S = oct.scans[oct.cur], c = oct.c;
+    if (!S) return;
+    S.angle = [self _octNum:c.angle def:0];
+    S.mirror = [c.mirror state] === CPOnState;
+    var def = [0, 100, 0, 100];
+    for (var k = 0; k < 4; k++)
+        S.crop[k] = Math.max(0, Math.min(100, [self _octNum:c.crop[k] def:def[k]]));
+    AZStore("oct.crop", S.crop);
+    S.overlay = null;
+    [self _octShowCurrent];
+}
+
+- (void)octAnalyze:(id)sender
+{
+    if (busy || !config) return;
+    var c = oct.c;
+    if (!oct.scans.length) { [c.report setStringValue:@"Zuerst ein OCT-Schnittbild hinzufügen."]; return; }
+    [self octFieldChanged:nil];
+    [self _pushFormsIntoConfig];
+    var ci = [c.calib indexOfSelectedItem], val = [self _octNum:c.calibVal def:0], rmax = [self _octNum:c.rmax def:4.5];
+    var pachy = [self _octNum:c.pachy def:0];
+    AZStore("oct.calib", ci);
+    AZStore("oct.calibVal", val);
+    AZStore("oct.rmax", rmax);
+    AZStore("oct.pachy", pachy > 0 ? pachy : "");
+    var payload = JSON.parse(JSON.stringify(config));
+    if (payload.cornea) payload.cornea.editor = null;
+    var N = AZCorneaEditor.N, st = AZCorneaEditor.STEP;
+    var req = {
+        config: payload,
+        scans: oct.scans.map(function(S) { return { data: S.data, crop: [S.crop[0] / 100, S.crop[1] / 100, S.crop[2] / 100, S.crop[3] / 100], angleDeg: S.angle, mirror: S.mirror, label: S.name }; }),
+        opts: { calib: ["radius", "width"][ci], widthMm: ci === 1 ? val : 0, pachyUm: pachy > 0 ? pachy : 0, rMaxMm: rmax },
+        nx: N, x0: -AZCorneaEditor.EXT + st / 2, step: st
+    };
+    var me = self;
+    [self setBusy:YES];
+    [self setStatus:@"Segmentiere OCT-Schnitte …"];
+    AZPost("api/corneaoct", req, function(r)
+    {
+        [me setBusy:NO];
+        oct.last = r;
+        for (var i = 0; i < r.scans.length && i < oct.scans.length; i++)
+        {
+            var S = oct.scans[i];
+            S.overlay = r.scans[i].overlay;
+            S.ow = Math.round(S.w * (S.crop[1] - S.crop[0]) / 100);
+            S.oh = Math.round(S.h * (S.crop[3] - S.crop[2]) / 100);
+        }
+        [me _octShowCurrent];
+        if (r.svg) [c.plot setImage:[[CPImage alloc] initWithContentsOfFile:AZSvgURL(r.svg) size:AZSvgSize(r.svg)]];
+        var t = r.scans.map(function(s) {
+            var w = "";
+            if (s.ok && !(pachy > 0) && (s.cctUm > 900 || s.cctUm < 350))
+                w = "\n⚠ zentrale Dicke unplausibel – das Bild ist vermutlich in der Tiefe anders skaliert als quer (z. B. Bildschirmfoto). Zentrale Pachymetrie eintragen.";
+            return (s.ok ? "✓ " : "✗ ") + s.label + " (" + s.angleDeg + "°): " + s.note + (s.ok ? "\nzentrale Dicke OCT " + Math.round(s.cctUm) + " µm, Modell " + Math.round(s.modelCctUm) + " µm" : "") + w;
+        }).join("\n\n");
+        if (r.error) t += "\n\n" + r.error;
+        else t += "\n\n" + r.note + "\nKarte OCT − Modell: " + AZFmt(r.min, 0) + " … " + AZFmt(r.max, 0) + " µm.";
+        [c.report setStringValue:t];
+        [c.apply setEnabled:!!r.data];
+        [me setStatus:r.data ? @"OCT segmentiert – Ergebnis prüfen, dann „In den Editor übernehmen“." : @"OCT: keine auswertbare Hornhaut gefunden."];
+    }, function(e) { [me setBusy:NO]; [me setStatus:@"Fehler: " + e]; });
+}
+
+- (void)octApply:(id)sender
+{
+    var r = oct.last;
+    if (!r || !r.data) return;
+    ed.addGrid("stroma", "thickness", r.data, "oct");
+    [self _edSelect:edc.layer value:"stroma"];
+    [self _edSelect:edc.kind value:"thickness"];
+    [self _edSync];
+    [edc.use setState:CPOnState];
+    [edStatus setStringValue:@"OCT-Dickenkarte übernommen (Bowman/Stroma: Dicke, " + AZFmt(r.min, 0) + " … " + AZFmt(r.max, 0) + " µm) – „Übernehmen & simulieren“ rechnet damit."];
+    [rightTabs selectTabViewItemAtIndex:7];
+    [self simulate:nil];
 }
 
 // --------------------------------------------------------------------------------

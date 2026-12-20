@@ -32,6 +32,7 @@ function AZPresets()
         ["Phake ICL bei Myopie −8 dpt", function(c) { c.eye.axialLength = 26.75; c.addon.enable = true; c.addon.kind = "icl"; c.addon.iol.powerD = -8.5; c.addon.iol.n = 1.45; }],
         ["Nachstar (Fibrose)", function(c) { c.lens.type = "iol"; c.pco.enable = true; c.pco.severity = 0.6; c.sim.gridN = 1024; }],
         ["Nachstar nach YAG-Kapsulotomie", function(c) { c.lens.type = "iol"; c.pco.enable = true; c.pco.severity = 0.6; c.pco.yagMm = 3.5; c.sim.gridN = 1024; }],
-        ["Lesen 40 cm, phak, 45 Jahre (1,5 dpt Akk.)", function(c) { c.view.objectDistM = 0.4; c.view.accommodationD = 1.5; }]
+        ["Lesen 40 cm, phak, 45 Jahre (1,5 dpt Akk.)", function(c) { c.view.objectDistM = 0.4; c.view.accommodationD = 1.5; }],
+        ["DSAEK mit Interface-Trübung", function(c) { c.keratoplasty.type = "dsaek"; c.view.pupilMm = 4; var d = c.keratoplasty.dsaek; d.scatterFine = 0.15; d.scatterCoarse = 0.15; d.ifIrregUm = 4; d.postIrregUm = 1.5; d.hostHazeS = 0.15; }]
     ];
 }
