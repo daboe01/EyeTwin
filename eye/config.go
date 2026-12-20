@@ -278,6 +278,7 @@ type SimCfg struct {
 	Normalize      bool    `json:"normalize"`
 	Retinal        bool    `json:"retinal"` // Bild wie auf der Netzhaut (um 180° gedreht)
 	ShowFovea      bool    `json:"showFovea"`
+	KeepTilt       bool    `json:"keepTilt"` // Prisma (Bildverschiebung) zeigen statt durch Fixation auszugleichen
 }
 
 type ImageCfg struct {

@@ -278,6 +278,7 @@ function AZFormTabs()
         ["pop", "PSF-Raster N", "sim.gridN", [[256, "256"], [512, "512"], [1024, "1024"], [2048, "2048"]]],
         ["num", "Strahlraster (Strahlen über Pupille)", "sim.coarseN"],
         ["chk", "Stiles-Crawford-Effekt", "sim.stilesCrawford"],
+        ["chk", "Prisma zeigen (ohne Fixationsausgleich)", "sim.keepTilt"],
         ["note", "Größere PSF-Raster erlauben stärkere Unschärfe und feinere Streustrukturen (Guttae, Nachstar), rechnen aber länger."]
     ]]);
     return tabs;

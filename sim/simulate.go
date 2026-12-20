@@ -69,6 +69,9 @@ type Prepared struct {
 	R        float64     // Radius der Bezugskugel
 	Notes    []string
 	Warnings []string
+	TiltX    float64 // Kippung der Wellenfront (Bezugswellenlänge, mm/mm = rad Objektraum), durch Fixation ausgeglichen
+	TiltY    float64
+	tiltOn   bool
 }
 
 // Prepare baut das Modell inkl. IOL-Berechnung, Pupillen und Netzhautmaßstab.
@@ -127,6 +130,20 @@ func Prepare(c eye.Config) (*Prepared, error) {
 	pr.Geo.RetinaUmPerArcmin = pr.retinaScale(ref)
 	pr.Notes = append(pr.Notes, m.Notes...)
 	pr.Warnings = append(pr.Warnings, m.Warnings...)
+	// Prisma: Kippung der Wellenfront bei der Bezugswellenlänge bestimmen. Das Auge fixiert –
+	// die Kippung wird für alle Wellenlängen gleich abgezogen (chromatische Querverschiebung bleibt).
+	if cd, _, err := traceCoarse(pr.Model, pr.Geo, pr.Launch, pr.RefNm, 48, nil, pr.P, pr.R); err == nil {
+		pr.TiltX, pr.TiltY = fitTilt(cd, pr.Geo.REP)
+		ang := 3437.75 * math.Hypot(pr.TiltX, pr.TiltY)
+		if ang > 0.5 {
+			if c.Sim.KeepTilt {
+				pr.Notes = append(pr.Notes, fmt.Sprintf("Prismatische Bildverschiebung %.1f′ (%.2f pdpt) wird gezeigt (keine Fixationskorrektur)", ang, 100*math.Hypot(pr.TiltX, pr.TiltY)))
+			} else {
+				pr.tiltOn = true
+				pr.Notes = append(pr.Notes, fmt.Sprintf("Prismatische Ablenkung %.1f′ (%.2f pdpt) durch Fixation ausgeglichen (Bild zentriert)", ang, 100*math.Hypot(pr.TiltX, pr.TiltY)))
+			}
+		}
+	}
 	return pr, nil
 }
 
@@ -173,6 +190,7 @@ func (pr *Prepared) PupilAt(lam float64, o PupilOpts) (*Pupil, *coarseData, erro
 	if err != nil {
 		return nil, nil, err
 	}
+	pr.untilt(cd)
 	pu := buildPupil(pr.Model, pr.Geo, cd, pr.Screens, lam, o)
 	return pu, cd, nil
 }
@@ -769,6 +787,9 @@ func ThroughFocus(c eye.Config, from, to, step float64) (*TFResult, error) {
 	var cds []pc
 	for _, l := range lams {
 		cd, _, err := traceCoarse(pr.Model, pr.Geo, pr.Launch, l, maxI(64, c.Sim.CoarseN), pr.Screens, pr.P, pr.R)
+		if err == nil {
+			pr.untilt(cd)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -946,4 +967,57 @@ func CalibrateLens(c eye.Config, targetSE float64) (float64, error) {
 		return x1, fmt.Errorf("unplausible Linsenindex-Korrektur %.3f – Biometrie/Refraktion prüfen", x1)
 	}
 	return x1, nil
+}
+
+// fitTilt passt eine Ebene an die grobe OPD innerhalb der Eintrittspupille an.
+func fitTilt(cd *coarseData, rep float64) (float64, float64) {
+	var sxx, syy, sxy, sx, sy, sxz, syz, sz, n float64
+	for j := 0; j < cd.n; j++ {
+		y := cd.x0 + float64(j)*cd.dc
+		for i := 0; i < cd.n; i++ {
+			x := cd.x0 + float64(i)*cd.dc
+			v := cd.opd[j*cd.n+i]
+			if math.IsNaN(v) || x*x+y*y > rep*rep {
+				continue
+			}
+			sxx += x * x
+			syy += y * y
+			sxy += x * y
+			sx += x
+			sy += y
+			sxz += x * v
+			syz += y * v
+			sz += v
+			n++
+		}
+	}
+	if n < 10 {
+		return 0, 0
+	}
+	// zentrierte Normalgleichungen
+	mx, my, mz := sx/n, sy/n, sz/n
+	cxx, cyy, cxy := sxx/n-mx*mx, syy/n-my*my, sxy/n-mx*my
+	cxz, cyz := sxz/n-mx*mz, syz/n-my*mz
+	det := cxx*cyy - cxy*cxy
+	if math.Abs(det) < 1e-18 {
+		return 0, 0
+	}
+	return (cxz*cyy - cyz*cxy) / det, (cyz*cxx - cxz*cxy) / det
+}
+
+// untilt zieht die Fixations-Kippung von der groben OPD ab.
+func (pr *Prepared) untilt(cd *coarseData) {
+	if !pr.tiltOn {
+		return
+	}
+	for j := 0; j < cd.n; j++ {
+		y := cd.x0 + float64(j)*cd.dc
+		for i := 0; i < cd.n; i++ {
+			x := cd.x0 + float64(i)*cd.dc
+			k := j*cd.n + i
+			if !math.IsNaN(cd.opd[k]) {
+				cd.opd[k] -= pr.TiltX*x + pr.TiltY*y
+			}
+		}
+	}
 }
