@@ -187,6 +187,75 @@ var AZLabelFont = nil;
 // AZCanvasView – Zeichenfläche des Hornhaut-Editors (HTML-Canvas in einer CPView)
 // --------------------------------------------------------------------------------
 
+// Aufklapp-Dreieck wie bei CPOutlineView: zeigt nach rechts (zu) bzw. unten (offen), dreht animiert
+@implementation AZDisclosure : CPView
+{
+    BOOL    open;
+    float   angle;      // 0 = nach rechts, 90 = nach unten
+    id      target;
+    SEL     action;
+    id      tag2;
+    int     animId;
+}
+
+- (void)setTarget:(id)t action:(SEL)a sender:(id)s { target = t; action = a; tag2 = s; }
+
+- (void)setOpen:(BOOL)o animate:(BOOL)anim
+{
+    if (o === open && angle === (o ? 90 : 0)) return;
+    open = o;
+    var to = o ? 90 : 0;
+    animId++;
+    if (!anim)
+    {
+        angle = to;
+        [self setNeedsDisplay:YES];
+        return;
+    }
+    var from = angle, t0 = Date.now(), id = animId, me = self;
+    var step = function()
+    {
+        if (me.animId !== id) return;
+        var p = Math.min(1, (Date.now() - t0) / 220), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        me.angle = from + (to - from) * e;
+        [me setNeedsDisplay:YES];
+        AZFlush();
+        if (p < 1) window.requestAnimationFrame(step);
+    };
+    window.requestAnimationFrame(step);
+}
+
+- (void)drawRect:(CGRect)r
+{
+    var ctx = [[CPGraphicsContext currentContext] graphicsPort], b = [self bounds],
+        w = CGRectGetWidth(b), h = CGRectGetHeight(b);
+    var t = Math.max(0, Math.min(1, self.angle / 90));
+    // spitzes Dreieck, Schwerpunkt in der Mitte; starre Drehung um den Schwerpunkt wie bei CPOutlineView
+    var R = [[0.3 * w, 0.24 * h], [0.9 * w, 0.5 * h], [0.3 * w, 0.76 * h]];
+    var gx = (R[0][0] + R[1][0] + R[2][0]) / 3;
+    for (var j = 0; j < 3; j++) R[j][0] += 0.5 * w - gx;
+    CGContextSetFillColor(ctx, [CPColor colorWithHexString:@"1b3a5c"]);
+    CGContextBeginPath(ctx);
+    for (var i = 0; i < 3; i++)
+    {
+        // um die Mitte drehen
+        var ax = R[i][0] - w / 2, ay = R[i][1] - h / 2, rr = Math.sqrt(ax * ax + ay * ay),
+            p0 = Math.atan2(ay, ax), ph = p0 + t * Math.PI / 2,
+            x = w / 2 + rr * Math.cos(ph), y = h / 2 + rr * Math.sin(ph);
+        if (i === 0) CGContextMoveToPoint(ctx, x, y);
+        else CGContextAddLineToPoint(ctx, x, y);
+    }
+    CGContextClosePath(ctx);
+    CGContextFillPath(ctx);
+}
+
+- (void)mouseDown:(CPEvent)e
+{
+    if (target && action) [target performSelector:action withObject:tag2];
+}
+
+@end
+
 @implementation AZCanvasView : CPView
 {
     JSObject    editor @accessors;
@@ -504,7 +573,9 @@ var AZLabelFont = nil;
             var b = null;
             if (collapsible)
             {
-                b = [[CPButton alloc] initWithFrame:CGRectMake(lx - 4, y, 390, 22)];
+                var tri = [[AZDisclosure alloc] initWithFrame:CGRectMake(lx - 2, y + 4, 14, 14)];
+                [doc addSubview:tri];
+                b = [[CPButton alloc] initWithFrame:CGRectMake(lx + 14, y, 376, 22)];
                 [b setBordered:NO];
                 [b setAlignment:CPLeftTextAlignment];
                 [b setFont:[CPFont boldSystemFontOfSize:13.0]];
@@ -530,7 +601,10 @@ var AZLabelFont = nil;
             {
                 b._azTree = tree;
                 b._azItem = it;
-            }
+                it.tri = tri;
+                [tri setTarget:self action:@selector(_toggleTreeItem:) sender:b];
+                [tri setOpen:open animate:NO];
+                    }
             sec = tree.items.length;
             tree.items.push(it);
             it.views = [doc subviews].slice(n0);
@@ -683,7 +757,8 @@ var AZLabelFont = nil;
         if (t.button)
         {
             var on = t.enablePath && config && AZGet(config, t.enablePath);
-            [t.button setTitle:(t.open ? "▾  " : "▸  ") + t.title + (on ? "   ● aktiv" : "")];
+            [t.button setTitle:t.title + (on ? "   ● aktiv" : "")];
+            if (t.tri) [t.tri setOpen:t.open animate:animate];
         }
         for (var j = 0; j < t.views.length; j++)
         {
