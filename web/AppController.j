@@ -394,7 +394,10 @@ var AZLabelFont = nil;
 
 - (void)setStatus:(CPString)s
 {
-    [statusField setStringValue:s];
+    var err = s.indexOf("Fehler") === 0;
+    [statusField setStringValue:err ? s + @"  – angezeigte Ergebnisse sind veraltet!" : s];
+    [statusField setTextColor:[CPColor colorWithHexString:err ? @"c0392b" : @"191919"]];
+    [statusField setFont:err ? [CPFont boldSystemFontOfSize:12.0] : [CPFont systemFontOfSize:12.0]];
 }
 
 - (void)setBusy:(BOOL)b

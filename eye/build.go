@@ -346,9 +346,9 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		}
 		behindStroma = append(behindStroma, sStromaPost, sDMPost, sEndo)
 		ls := map[string]layerSurfaces{
-			"surface": {front: []*optics.Surface{sTear}, phaseAt: sTear, dnFront: cc.NTear - 1,
+			"surface": {front: []*optics.Surface{sTear, sEpi, sStroma}, phaseAt: sTear, dnFront: cc.NTear - 1,
 				behind: []*optics.Surface{sTear}, shift: -1, dnThick: cc.NTear - 1},
-			"epi": {front: []*optics.Surface{sEpi}, phaseAt: sEpi, dnFront: cc.NEpi - cc.NTear,
+			"epi": {front: []*optics.Surface{sEpi, sStroma}, phaseAt: sEpi, dnFront: cc.NEpi - cc.NTear,
 				behind: []*optics.Surface{sTear, sEpi}, shift: -1, dnThick: cc.NEpi - 1},
 			"stroma": {front: []*optics.Surface{sStroma}, phaseAt: sStroma, dnFront: cc.NStroma - cc.NEpi,
 				behind: behindStroma, shift: 1, dnThick: cc.NStroma - nA},
@@ -358,6 +358,14 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		if err := applyLayerMaps(m, cc.Layers, ls); err != nil {
 			return nil, err
 		}
+		// Reihenfolge der Hornhautflächen erzwingen: eine tiefere Fläche darf eine vordere nicht
+		// überholen (z. B. tiefe Delle der Oberfläche durch den dünnen Tränenfilm) – sie wird mitgeschoben.
+		stack := []*optics.Surface{sTear, sEpi, sStroma}
+		if dsaekInterface != nil {
+			stack = append(stack, dsaekInterface)
+		}
+		stack = append(stack, sStromaPost, sDMPost, sEndo)
+		enforceOrder(stack, 0.5e-3)
 	}
 
 	// --- Brille ---
@@ -713,4 +721,28 @@ func cachedBumps(gt GuttaeCfg) *optics.Bumps {
 	}
 	bumpCache[key] = b
 	return b
+}
+
+// enforceOrder schiebt jede Fläche hinter ihre Vorgängerin (Mindestabstand tmin, mm).
+// Die Vorgänger-Lage wird über eine eingefrorene Kopie ausgewertet, damit keine Rekursion entsteht.
+func enforceOrder(stack []*optics.Surface, tmin float64) {
+	snap := func(s *optics.Surface) *optics.Surface {
+		c := *s
+		c.Extra = append([]optics.SagFunc(nil), s.Extra...)
+		if s.Override != nil {
+			o := *s.Override
+			o.Extra = append([]optics.SagFunc(nil), s.Override.Extra...)
+			c.Override = &o
+		}
+		return &c
+	}
+	prev := snap(stack[0])
+	for _, s := range stack[1:] {
+		own := snap(s)
+		p := prev
+		addExtra(s, func(x, y float64) float64 {
+			return math.Max(0, p.Z(x, y)+tmin-own.Z(x, y))
+		})
+		prev = snap(s)
+	}
 }
