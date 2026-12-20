@@ -68,6 +68,8 @@ function AZFormTabs()
     tabs.push(["Auge", [
         ["sec", "Vorlage"],
         ["preset", "Beispielfall laden"],
+        ["sec", "Messdaten"],
+        ["btn", "IOLMaster-Ausdruck importieren …", "openIOLMaster:"],
         ["sec", "Sehbedingungen"],
         ["num", "Pupille (Eintrittspupille, mm)", "view.pupilMm"],
         ["num", "Objektabstand (m, 0 = Ferne)", "view.objectDistM"],
@@ -84,6 +86,9 @@ function AZFormTabs()
     ]]);
 
     var corneaRows = [
+        ["sec", "Befunde und Messdaten"],
+        ["btn", "Hornhaut-Editor öffnen (Befunde zeichnen) …", "openCorneaEditor:"],
+        ["btn", "Hornhaut-OCT-Schnitte importieren …", "openCorneaOCT:"],
         ["sec", "Schichtdicken"],
         ["num", "Tränenfilm (µm)", "cornea.tearUm"],
         ["num", "Epithel (µm)", "cornea.epiUm"],

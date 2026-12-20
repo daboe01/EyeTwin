@@ -206,7 +206,12 @@ nutzt alle Prozessorkerne.
     nächsten \ui{Simulieren}.
   \item[Rechte Seite: Ergebnisse]
     \ui{Netzhautbild}, \ui{Vorlage}, \ui{PSF/Wellenfront}, \ui{MTF/Zernike}, \ui{Defokuskurve},
-    \ui{Schnittbild}, \ui{Kennzahlen}, \ui{Hornhaut-Editor}, \ui{Hornhaut-OCT}, \ui{IOLMaster}.
+    \ui{Schnittbild}, \ui{Kennzahlen}.
+  \item[Eingabewerkzeuge]
+    \ui{Hornhaut-Editor} und \ui{Hornhaut-OCT} werden im Reiter \ui{Hornhaut} (Abschnitt \enquote{Befunde und
+    Messdaten}), der \ui{IOLMaster}-Import im Reiter \ui{Auge} geöffnet. Sie nutzen die ganze Fensterbreite;
+    oben führen \ui{Zurück zu den Ergebnissen} und \ui{Übernehmen \& simulieren} zurück. Alle Eingaben bleiben
+    erhalten, wenn man zwischen Werkzeug und Ergebnissen wechselt.
 \end{description}
 
 \section{Typischer Arbeitsablauf}
@@ -654,7 +659,7 @@ und alle Zernike-Koeffizienten bis zur 6.\ Ordnung.
 \chapter{Hornhaut-Editor}\label{kap:editor}
 
 \section{Idee}
-Im Reiter \ui{Hornhaut-Editor} lassen sich beliebige Hornhautbefunde grafisch einzeichnen – unabhängig von
+Im Hornhaut-Editor (Reiter \ui{Hornhaut} $\rightarrow$ \ui{Hornhaut-Editor öffnen}) lassen sich beliebige Hornhautbefunde grafisch einzeichnen – unabhängig von
 den fest eingebauten Pathologien. Gezeichnet wird in der Aufsicht (Blick des Untersuchers, $x$ nach rechts,
 $y$ nach oben, Ursprung = optische Achse) auf \emph{Karten}. Jede Karte gehört zu einer \emph{Schicht} und einer
 \emph{Größe}. Alle Striche werden als Vektoren gespeichert und für die Simulation auf ein Raster von
@@ -776,7 +781,7 @@ Damit Befunde an der richtigen Stelle und in richtiger Größe liegen, kann ein 
   \item \ui{Pupillenmitte setzen} und die Pupillenmitte anklicken – sie wird Ursprung (optische Achse).
   \item Mit \ui{Deckkraft} lässt sich das Foto abschwächen, um die Karten besser zu sehen.
 \end{enumerate}
-\ui{IOLMaster-Bild} übernimmt das zuletzt im Reiter \ui{IOLMaster} ausgewertete Frontalbild mit automatisch
+\ui{IOLMaster-Bild} übernimmt das zuletzt im IOLMaster-Import ausgewertete Frontalbild mit automatisch
 erkannter Pupille und Limbus bereits kalibriert. Die Kalibrierung gleicht Maßstab und Lage aus, keine Verkippung
 oder perspektivische Verzerrung; frontale Aufnahmen sind daher am besten geeignet. Das Foto zeigt nur die Lage
 eines Befundes – Höhe, Dicke oder Trübungsgrad werden weiterhin am Werkzeug eingestellt.
@@ -815,7 +820,7 @@ Koma; Absorption 0,5 halbiert die Transmission (\texttt{go test ./sim -run TestL
 \chapter{Hornhaut-OCT-Import}\label{kap:oct}
 
 \section{Zweck}
-Im Reiter \ui{Hornhaut-OCT} werden Schnittbilder eines Vorderabschnitts-OCT (entwickelt an Bildern des
+Im Werkzeug \ui{Hornhaut-OCT} (Reiter \ui{Hornhaut} $\rightarrow$ \ui{Hornhaut-OCT-Schnitte importieren}) werden Schnittbilder eines Vorderabschnitts-OCT (entwickelt an Bildern des
 Tomey CASIA, DSAEK) eingelesen. Das Programm segmentiert Vorder- und Rückfläche, misst die \emph{axiale}
 Hornhautdicke entlang des Schnitts und übernimmt die Differenz OCT $-$ Modell als Karte
 \enquote{Bowman/Stroma: Dicke} in den Hornhaut-Editor. Die Vorderfläche bleibt die des Modells (Keratometrie,
@@ -846,7 +851,7 @@ in die Simulation ein.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{hornhaut_oct}
-  \caption{Reiter \ui{Hornhaut-OCT} mit dem \emph{synthetischen} Testschnitt (zentral \SI{550}{\micro m},
+  \caption{Werkzeug \ui{Hornhaut-OCT} mit dem \emph{synthetischen} Testschnitt (zentral \SI{550}{\micro m},
   Lentikelstufe \SI{-80}{\micro m} bei \SI{+2{,}5}{mm}): Vorderfläche blau, Rückfläche grün, die Stufe ist
   rechts der Mitte zu sehen. Darunter die gemessene axiale Dicke gegen das bisherige Modell.}\label{abb:oct}
 \end{figure}
@@ -910,7 +915,7 @@ extrahierte Text und die zugeschnittenen Bilder (lokal).
 
 \section{Ablauf}
 \begin{enumerate}[leftmargin=*]
-  \item Reiter \ui{IOLMaster} öffnen und \ui{PDF-Ausdruck laden \dots} wählen.
+  \item Im Reiter \ui{Auge} \ui{IOLMaster-Ausdruck importieren \dots} wählen, dann \ui{PDF-Ausdruck laden \dots} wählen.
   \item Die Seite mit den meisten Biometriebegriffen wird erkannt; ihr Text erscheint unten (links/rechts getrennt).
   \item Für jede der drei Bildrollen wird automatisch ein eingebettetes Bild vorgeschlagen
         (breit $\rightarrow$ OCT, hoch $\rightarrow$ Makula, sonst Frontalbild; Spalte links/rechts $\rightarrow$ Auge).

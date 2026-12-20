@@ -237,6 +237,9 @@ var AZLabelFont = nil;
 
     CPTabView       leftTabs;
     CPTabView       rightTabs;
+    CPView          toolView;
+    CPTextField     toolTitle;
+    JSObject        tools;
     CPButton        simButton;
     CPTextField     statusField;
     CPProgressIndicator spinner;
@@ -305,6 +308,15 @@ var AZLabelFont = nil;
     [contentView addSubview:rightTabs];
 
     [self _buildResultTabs];
+
+    // Eingabewerkzeuge (Hornhaut-Editor, Hornhaut-OCT, IOLMaster) über die ganze Fensterbreite
+    toolView = [[CPView alloc] initWithFrame:CGRectMake(4, barH, W - 8, H - barH - 4)];
+    [toolView setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [toolView setBackgroundColor:[CPColor colorWithHexString:@"f4f4f4"]];
+    [toolView setHidden:YES];
+    [contentView addSubview:toolView];
+    [self _buildToolView];
+
     [theWindow orderFront:self];
 
     [self setStatus:@"Lade Standardmodell …"];
@@ -915,9 +927,6 @@ var AZLabelFont = nil;
     [c7 addSubview:ns];
     [self _tab:@"Kennzahlen" view:c7];
 
-    [self _tab:@"Hornhaut-Editor" view:[self _buildEditorTab:CGRectMake(0, 0, W, H)]];
-    [self _tab:@"Hornhaut-OCT" view:[self _buildOCTTab:CGRectMake(0, 0, W, H)]];
-    [self _tab:@"IOLMaster" view:[self _buildIOLMasterTab:CGRectMake(0, 0, W, H)]];
 }
 
 - (void)changeZoom:(id)sender
@@ -1618,8 +1627,7 @@ var AZLabelFont = nil;
     [self _edSync];
     [edc.use setState:CPOnState];
     [edStatus setStringValue:@"OCT-Dickenkarte übernommen (Bowman/Stroma: Dicke, " + AZFmt(r.min, 0) + " … " + AZFmt(r.max, 0) + " µm) – „Übernehmen & simulieren“ rechnet damit."];
-    [rightTabs selectTabViewItemAtIndex:7];
-    [self simulate:nil];
+    [self _showTool:"editor"];
 }
 
 // --------------------------------------------------------------------------------
@@ -1888,7 +1896,7 @@ var AZLabelFont = nil;
     var p = iolm.lastPupil, me = self;
     if (!p || !p.ok || !iolm.lastFrontal)
     {
-        [edStatus setStringValue:@"Kein ausgewertetes IOLMaster-Frontalbild – zuerst im Reiter „IOLMaster“ analysieren."];
+        [edStatus setStringValue:@"Kein ausgewertetes IOLMaster-Frontalbild – zuerst unter Auge › „IOLMaster-Ausdruck importieren …“ analysieren."];
         return;
     }
     ed.setBackground(iolm.lastFrontal, { a: p.mmPerPx, pcx: p.cx, pcy: p.cy, wtw: p.limbusPx * p.mmPerPx }, function()
@@ -1957,8 +1965,86 @@ var AZLabelFont = nil;
 - (void)_edApply:(id)sender
 {
     [edc.use setState:CPOnState];
+    [self closeTool:nil];
     [self simulate:nil];
     [rightTabs selectTabViewItemAtIndex:0];
 }
+
+// --------------------------------------------------------------------------------
+// Werkzeugansicht
+// --------------------------------------------------------------------------------
+
+- (void)_buildToolView
+{
+    var b = [toolView bounds], W = CGRectGetWidth(b), H = CGRectGetHeight(b), hh = 44;
+    var back = [[CPButton alloc] initWithFrame:CGRectMake(8, 9, 230, 28)];
+    [back setTitle:@"← Zurück zu den Ergebnissen"];
+    [back setTarget:self];
+    [back setAction:@selector(closeTool:)];
+    [toolView addSubview:back];
+    var sim = [[CPButton alloc] initWithFrame:CGRectMake(246, 9, 230, 28)];
+    [sim setTitle:@"Übernehmen & simulieren"];
+    [sim setTarget:self];
+    [sim setAction:@selector(_toolSimulate:)];
+    [toolView addSubview:sim];
+    toolTitle = [CPTextField labelWithTitle:@""];
+    [toolTitle setFont:[CPFont boldSystemFontOfSize:16.0]];
+    [toolTitle setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
+    [toolTitle setFrame:CGRectMake(496, 13, 600, 24)];
+    [toolView addSubview:toolTitle];
+    var line = [[CPBox alloc] initWithFrame:CGRectMake(0, hh - 1, W, 1)];
+    [line setBoxType:CPBoxSeparator];
+    [line setAutoresizingMask:CPViewWidthSizable];
+    [toolView addSubview:line];
+
+    var fr = CGRectMake(0, hh, W, H - hh);
+    tools = {
+        editor: { title: "Hornhaut-Editor – Befunde je Schicht zeichnen", view: [self _buildEditorTab:CGRectMake(0, 0, W, H - hh)] },
+        oct: { title: "Hornhaut-OCT – Schnittbilder importieren", view: [self _buildOCTTab:CGRectMake(0, 0, W, H - hh)] },
+        iolm: { title: "IOLMaster – Ausdruck importieren", view: [self _buildIOLMasterTab:CGRectMake(0, 0, W, H - hh)] }
+    };
+    for (var k in tools)
+    {
+        var v = tools[k].view;
+        [v setFrame:fr];
+        [v setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+        [v setHidden:YES];
+        [toolView addSubview:v];
+    }
+}
+
+- (void)_showTool:(CPString)name
+{
+    for (var k in tools)
+        [tools[k].view setHidden:k !== name];
+    [toolTitle setStringValue:tools[name].title];
+    [leftTabs setHidden:YES];
+    [rightTabs setHidden:YES];
+    [toolView setHidden:NO];
+    if (name === "editor") [self _edSync];
+}
+
+- (void)closeTool:(id)sender
+{
+    [toolView setHidden:YES];
+    [leftTabs setHidden:NO];
+    [rightTabs setHidden:NO];
+}
+
+- (void)_toolSimulate:(id)sender
+{
+    if (tools.editor && ![tools.editor.view isHidden])
+    {
+        [self _edApply:nil];
+        return;
+    }
+    [self closeTool:nil];
+    [self simulate:nil];
+    [rightTabs selectTabViewItemAtIndex:0];
+}
+
+- (void)openCorneaEditor:(id)sender { [self _showTool:"editor"]; }
+- (void)openCorneaOCT:(id)sender { [self _showTool:"oct"]; }
+- (void)openIOLMaster:(id)sender { [self _showTool:"iolm"]; }
 
 @end
