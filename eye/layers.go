@@ -212,7 +212,7 @@ func applyLayerMaps(m *Model, maps []LayerMap, ls map[string]layerSurfaces) erro
 				if s <= 0 {
 					return 0
 				}
-				return OPDForScatter(math.Min(s, 0.98)) * f.EvalBilinear(x, y)
+				return OPDForScatter(math.Min(s, 0.999)) * f.EvalBilinear(x, y)
 			})
 		case "absorption":
 			L.phaseAt.Amp = append(L.phaseAt.Amp, func(x, y, lam float64) float64 {

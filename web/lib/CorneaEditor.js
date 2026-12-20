@@ -38,15 +38,19 @@
         ["Descemetfalte", { layer: "back", kind: "height", tool: "line", value: 4, width: 60, soft: true }],
         ["LASIK-Flap-Stria", { layer: "surface", kind: "height", tool: "line", value: 2, width: 80, soft: true }],
         ["Narbe (z. B. nach Ulkus)", { layer: "stroma", kind: "scatter", tool: "circle", value: 0.7, width: 300, soft: true, corrUm: 15 }],
+        ["Leukom (dichte Narbe)", { layer: "stroma", kind: "scatter", tool: "circle", value: 0.997, width: 300, soft: true, corrUm: 15,
+            also: [{ layer: "stroma", kind: "absorption", value: 0.6 }, { layer: "surface", kind: "height", value: -10 }] }],
         ["Narbe: Abflachung der Oberfläche", { layer: "surface", kind: "height", tool: "gauss", value: -15, width: 0, soft: true }],
         ["Haze nach PRK", { layer: "stroma", kind: "scatter", tool: "gauss", value: 0.3, width: 0, soft: true, corrUm: 15 }],
-        ["Infiltrat", { layer: "stroma", kind: "absorption", tool: "circle", value: 0.6, width: 300, soft: true }],
+        ["Infiltrat (dicht)", { layer: "stroma", kind: "scatter", tool: "circle", value: 0.99, width: 300, soft: true, corrUm: 15,
+            also: [{ layer: "stroma", kind: "absorption", value: 0.5 }, { layer: "stroma", kind: "thickness", value: 60 }] }],
         ["Stromaödem (Dicke)", { layer: "stroma", kind: "thickness", tool: "gauss", value: 80, width: 0, soft: true }],
         ["Stromaödem (Trübung)", { layer: "stroma", kind: "scatter", tool: "gauss", value: 0.25, width: 0, soft: true, corrUm: 20 }],
         ["Epitheliale Bullae", { layer: "surface", kind: "points", tool: "spray", value: 0, width: 1500, density: 25, pdiam: 100, pheight: 10 }],
         ["Epitheliale Mikrozysten", { layer: "epi", kind: "points", tool: "spray", value: 0, width: 1500, density: 150, pdiam: 20, pheight: 5 }],
         ["Guttae (Fuchs)", { layer: "back", kind: "points", tool: "spray", value: 0, width: 2000, density: 600, pdiam: 20, pheight: -5 }],
-        ["Bandkeratopathie", { layer: "stroma", kind: "absorption", tool: "brush", value: 0.6, width: 1500, soft: true }],
+        ["Bandkeratopathie", { layer: "stroma", kind: "scatter", tool: "brush", value: 0.9, width: 1500, soft: true, corrUm: 20,
+            also: [{ layer: "stroma", kind: "absorption", value: 0.5 }] }],
         ["Salzmann-Knötchen", { layer: "surface", kind: "height", tool: "gauss", value: 40, width: 0, soft: true }],
         ["Ektasie (Oberfläche)", { layer: "surface", kind: "height", tool: "gauss", value: 40, width: 0, soft: true }],
         ["Ektasie (Rückfläche)", { layer: "back", kind: "height", tool: "gauss", value: 60, width: 0, soft: true }],
@@ -235,7 +239,14 @@
         if (this.onChange) this.onChange();
     };
 
-    Editor.prototype.undo = function () { this.strokes.pop(); this.rebuild(); };
+    Editor.prototype.undo = function () {
+        var last = this.strokes.pop();
+        if (last && last.group) {
+            var g = last.group;
+            this.strokes = this.strokes.filter(function (s) { return s.group !== g; });
+        }
+        this.rebuild();
+    };
     Editor.prototype.clearLayer = function () {
         var t = this.tool;
         this.strokes = this.strokes.filter(function (s) {
@@ -284,6 +295,20 @@
             if ((s.tool === "circle" || s.tool === "gauss" || s.tool === "line") && s.pts.length < 2) s.pts.push(p);
             if (s.tool === "line" && Math.hypot(s.pts[1][0] - s.pts[0][0], s.pts[1][1] - s.pts[0][1]) < STEP) { this.render(); return; }
             this.commit(s);
+            // zusammengesetzte Befund-Vorlage: weitere Karten mit derselben Geometrie
+            var pa = this.presetAlso;
+            if (pa && pa.layer === s.layer && pa.kind === s.kind && pa.tool === s.tool) {
+                var g = s.id;
+                s.group = g;
+                for (var i = 0; i < pa.also.length; i++) {
+                    var a = pa.also[i], c2 = {};
+                    for (var k in s) if (k !== "id" && k !== "seed" && k !== "gen") c2[k] = s[k];
+                    c2.layer = a.layer; c2.kind = a.kind; c2.value = a.value;
+                    if (a.corrUm) c2.corrUm = a.corrUm;
+                    c2.group = g;
+                    this.commit(c2);
+                }
+            }
         }
     };
 

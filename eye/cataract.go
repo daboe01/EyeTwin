@@ -100,8 +100,8 @@ func OPDForScatter(S float64) float64 {
 	if S <= 0 {
 		return 0
 	}
-	if S > 0.98 {
-		S = 0.98
+	if S > 0.999 {
+		S = 0.999
 	}
 	sig := math.Sqrt(-math.Log(1 - S))
 	return sig * 555e-6 / (2 * math.Pi)

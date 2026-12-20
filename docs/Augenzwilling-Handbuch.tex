@@ -718,14 +718,15 @@ bei Bedarf angepasst.
 Descemetfalte & Rückfläche, Höhe 4\,µm, Linie, Breite \SI{60}{\micro m}\\
 LASIK-Flap-Stria & Oberfläche, Höhe 2\,µm, Linie, Breite \SI{80}{\micro m}\\
 Narbe (z.\,B.\ nach Ulkus) & Stroma, Streuung 0,7, Kreis, Korrelationslänge \SI{15}{\micro m}\\
+Leukom (dichte Narbe)$^*$ & Stroma, Streuung 0,997 + Absorption 0,6; Oberfläche Höhe $-10$\,µm; Kreis\\
 Narbe: Abflachung & Oberfläche, Höhe $-15$\,µm, Gauß-Hügel\\
 Haze nach PRK & Stroma, Streuung 0,3, Gauß-Hügel\\
-Infiltrat & Stroma, Absorption 0,6, Kreis\\
+Infiltrat (dicht)$^*$ & Stroma, Streuung 0,99 + Absorption 0,5 + Dicke $+60$\,µm (Ödem), Kreis\\
 Stromaödem (Dicke/Trübung) & Stroma, Dicke $+80$\,µm bzw.\ Streuung 0,25, Gauß-Hügel\\
 Epitheliale Bullae & Oberfläche, Punkte \SI{100}{\micro m}, $+10$\,µm, 25/mm²\\
 Epitheliale Mikrozysten & Epithel, Punkte \SI{20}{\micro m}, $+5$\,µm, 150/mm²\\
 Guttae (Fuchs) & Rückfläche, Punkte \SI{20}{\micro m}, $-5$\,µm (nach hinten), 600/mm²\\
-Bandkeratopathie & Stroma, Absorption 0,6, Pinsel \SI{1.5}{mm}\\
+Bandkeratopathie$^*$ & Stroma, Streuung 0,9 + Absorption 0,5, Pinsel \SI{1.5}{mm}\\
 Salzmann-Knötchen & Oberfläche, Höhe $+40$\,µm, Gauß-Hügel\\
 Ektasie (Oberfläche/Rückfläche) & Höhe $+40$ bzw.\ $+60$\,µm, Gauß-Hügel\\
 Epithelverdickung & Epithel, Dicke $+20$\,µm\\
@@ -733,6 +734,26 @@ CXL-Demarkationslinie & Stroma, Streuung 0,15, Kreis\\
 Tränenfilm-Aufriss (Fleck) & Oberfläche, Dicke $-2$\,µm\\
 \bottomrule
 \end{longtable}
+
+$^*$ Zusammengesetzte Vorlagen legen mit einem Strich mehrere Karten derselben Form an; \ui{Rückgängig}
+entfernt sie gemeinsam. Weiße, dichte Trübungen streuen den größten Teil des Lichts (Streuanteil nahe 1) und
+werfen einen Teil zurück, was hier als Absorption (Lichtverlust) eingeht. Absorption allein dunkelt das Bild nur
+gleichmäßig ab und verschlechtert die Schärfe kaum.
+
+\begin{hinweis}
+Wie stark eine zentrale Trübung den Visus mindert, hängt vor allem davon ab, ob sie die Pupille ganz bedeckt.
+Ein dichtes Infiltrat von \SI{3}{mm} Durchmesser ergibt bei \SI{4}{mm} Pupille im Modell einen Visus von etwa 0,4
+(Licht gelangt am Rand vorbei), bei \SI{2{,}5}{mm} Pupille je nach Dichte 0,26 (Streuung 0,99) bis 0,03
+(Streuung 0,997). Das Netzhautbild wird am Bildschirm stark vergrößert gezeigt (\SI{0.15}{'} je Pixel); kleine
+Optotypen sind dort oft noch zu erkennen, obwohl ihr Kontrast unter der Wahrnehmungsschwelle liegt. Maßgeblich
+ist der geschätzte Visus unter \ui{Kennzahlen}.
+
+Ähnlich bei Abflachungen: Eine kleine zentrale Delle (Durchmesser deutlich kleiner als die Pupille) wirkt wie
+eine zentrale Zusatzzone. Der Pupillenrand bildet weiter scharf ab, das Zentrum erzeugt einen Schleier. Die
+Zernike-Refraktion über die ganze Pupille zeigt dann eine große Hyperopie, die subjektiv so nicht gemessen würde.
+Eine breite Abflachung (Gauß-Hügel mit Radius \SI{3}{mm} oder mehr) hyperopisiert dagegen die ganze Pupille
+(\SI{-15}{\micro m}, $\sigma=\SI{1{,}5}{mm}$: $+1{,}3$\dpt, Visus 0,15 unkorrigiert).
+\end{hinweis}
 
 \section{Hintergrundfoto und Kalibrierung}
 

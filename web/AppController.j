@@ -1846,6 +1846,7 @@ var AZLabelFont = nil;
     var idx = [[sender selectedItem] representedObject];
     if (idx === "" || idx === null || idx === undefined) return;
     var p = AZCorneaEditor.PRESETS[idx][1];
+    ed.presetAlso = p.also ? { also: p.also, layer: p.layer, kind: p.kind, tool: p.tool } : null;
     [self _edSelect:edc.layer value:p.layer];
     [self _edSelect:edc.kind value:p.kind];
     [self _edSelect:edc.tool value:p.tool];
@@ -1859,7 +1860,8 @@ var AZLabelFont = nil;
     [edc.soft setState:p.soft === false ? CPOffState : CPOnState];
     [self _edSync];
     var hint = { line: "Linie aufziehen", circle: "Kreis vom Mittelpunkt aus aufziehen", gauss: "Hügel vom Mittelpunkt aus aufziehen (Radius ≈ 2σ)", brush: "mit gedrückter Maus malen", spray: "mit gedrückter Maus über den Bereich streichen" }[p.tool] || "";
-    [edStatus setStringValue:@"Vorlage „" + AZCorneaEditor.PRESETS[idx][0] + "“: " + hint + "."];
+    var extra = p.also ? " Zusätzlich angelegt: " + p.also.map(function(a) { return a.layer + "/" + a.kind + " " + a.value; }).join(", ") + "." : "";
+    [edStatus setStringValue:@"Vorlage „" + AZCorneaEditor.PRESETS[idx][0] + "“: " + hint + "." + extra];
 }
 
 - (void)_edChanged
