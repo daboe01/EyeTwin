@@ -51,7 +51,7 @@
 \newcommand{\arcmin}{\ensuremath{'}}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
-\title{Augenzwilling}
+\title{Digitaler Augenzwilling}
 \subtitle{Physikalisches Augenmodell zur Simulation des Netzhautbildes\\[0.5ex]Benutzer- und Methodenhandbuch}
 \author{Version 1.0}
 \date{Dezember 2026}
@@ -208,7 +208,7 @@ nutzt alle Prozessorkerne.
     \ui{Netzhautbild}, \ui{Vorlage}, \ui{PSF/Wellenfront}, \ui{MTF/Zernike}, \ui{Defokuskurve},
     \ui{Schnittbild}, \ui{Kennzahlen}.
   \item[Eingabewerkzeuge]
-    \ui{Hornhaut-Editor} und \ui{Hornhaut-OCT} werden im Reiter \ui{Hornhaut} (Abschnitt \enquote{Befunde und
+    \ui{Hornhaut-Editor} und \ui{Messdaten importieren} (Topographiekarten, OCT) werden im Reiter \ui{Hornhaut} (Abschnitt \enquote{Befunde und
     Messdaten}), der \ui{IOLMaster}-Import im Reiter \ui{Auge} geöffnet. Sie nutzen die ganze Fensterbreite;
     oben führen \ui{Zurück zu den Ergebnissen} und \ui{Übernehmen \& simulieren} zurück. \ui{Übernehmen \&
     simulieren} schaltet im Editor \ui{Befunde in Simulation verwenden} ein; \ui{Simulieren} in der Kopfleiste
@@ -295,10 +295,12 @@ n Kammerwasser / Glaskörper & 1,3374 / 1,336 & Brechungsindizes (bei 587,6\,nm)
 
 \section{Reiter \enquote{Hornhaut}}
 
-Der Reiter ist nach Krankheitsbildern gegliedert: oben \enquote{Befunde und Messdaten} (Editor, OCT), dann
-\enquote{Trockenes Auge (Sicca)}, \enquote{Keratokonus}, \enquote{Fuchs-Endotheldystrophie}, \enquote{Map-Dot-Fingerprint-Dystrophie},
-\enquote{Descemetfalten} und \enquote{Narben, Infiltrate, Ödem}, danach die gesunde Grundgeometrie, die
-Topographiekarten und ganz unten die Detailparameter.
+Der Reiter ist nach Krankheitsbildern gegliedert: oben \enquote{Befunde und Messdaten} mit
+\ui{Hornhaut-Editor öffnen} und \ui{Messdaten importieren (Topographie-Karten, OCT)}, dann
+\enquote{Trockenes Auge (Sicca)}, \enquote{Keratokonus}, \enquote{Fuchs-Endotheldystrophie},
+\enquote{Map-Dot-Fingerprint-Dystrophie}, \enquote{Descemetfalten} und \enquote{Diffuse Stromatrübung}, danach die
+gesunde Grundgeometrie und ganz unten die Detailparameter (Schichtdicken, Brechzahlen und die Feinwerte, die
+die Krankheitsbilder sonst selbst setzen).
 
 \subsection{Krankheitsbilder mit gekoppelten Parametern}\label{sec:krankheitsbilder}
 Für drei Krankheitsbilder genügt ein Stadium; das Programm setzt daraus mehrere physikalisch zusammenhängende
@@ -408,7 +410,9 @@ Eine gaußförmige Vorwölbung an der Position $(x,y)$ mit Breite $\sigma$:
 \end{itemize}
 
 \subsection{Import von Hornhautkarten}\label{sec:karten}
-Für Vorderfläche, Rückfläche, Pachymetrie und Epitheldicke kann je eine Karte als CSV-Datei geladen werden.
+Im Werkzeug \ui{Messdaten importieren} (Reiter \ui{Hornhaut}), Unterreiter
+\enquote{Topographie-/Tomographiekarten (CSV)}, kann für Vorderfläche, Rückfläche, Pachymetrie und Epitheldicke
+je eine Karte als CSV-Datei geladen werden.
 Mit dem Laden wird die Karte aktiviert.
 
 \begin{longtable}{L{3.8cm}L{10.8cm}}
@@ -915,7 +919,7 @@ Koma; Absorption 0,5 halbiert die Transmission (\texttt{go test ./sim -run TestL
 \chapter{Hornhaut-OCT-Import}\label{kap:oct}
 
 \section{Zweck}
-Im Werkzeug \ui{Hornhaut-OCT} (Reiter \ui{Hornhaut} $\rightarrow$ \ui{Hornhaut-OCT-Schnitte importieren}) werden Schnittbilder eines Vorderabschnitts-OCT (entwickelt an Bildern des
+Im Werkzeug \ui{Messdaten importieren} (Reiter \ui{Hornhaut}), Unterreiter \enquote{OCT-Schnitte}, werden Schnittbilder eines Vorderabschnitts-OCT (entwickelt an Bildern des
 Tomey CASIA, DSAEK) eingelesen. Das Programm segmentiert Vorder- und Rückfläche, misst die \emph{axiale}
 Hornhautdicke entlang des Schnitts und übernimmt die Differenz OCT $-$ Modell als Karte
 \enquote{Bowman/Stroma: Dicke} in den Hornhaut-Editor. Die Vorderfläche bleibt die des Modells (Keratometrie,
@@ -946,7 +950,7 @@ in die Simulation ein.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{hornhaut_oct}
-  \caption{Werkzeug \ui{Hornhaut-OCT} mit dem \emph{synthetischen} Testschnitt (zentral \SI{550}{\micro m},
+  \caption{Unterreiter \enquote{OCT-Schnitte} mit dem \emph{synthetischen} Testschnitt (zentral \SI{550}{\micro m},
   Lentikelstufe \SI{-80}{\micro m} bei \SI{+2{,}5}{mm}): Vorderfläche blau, Rückfläche grün, die Stufe ist
   rechts der Mitte zu sehen. Darunter die gemessene axiale Dicke gegen das bisherige Modell.}\label{abb:oct}
 \end{figure}

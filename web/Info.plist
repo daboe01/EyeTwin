@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CPBundleName</key>
-	<string>Augenzwilling</string>
+	<string>Digitaler Augenzwilling</string>
 	<key>CPBundleVersion</key>
 	<string>1.0</string>
 	<key>CPApplicationDelegateClass</key>

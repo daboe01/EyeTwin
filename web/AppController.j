@@ -372,7 +372,7 @@ var AZLabelFont = nil;
     [accent setBackgroundColor:[CPColor colorWithHexString:@"1b3a5c"]];
     [bar addSubview:accent];
 
-    var title = [CPTextField labelWithTitle:@"Augenzwilling"];
+    var title = [CPTextField labelWithTitle:@"Digitaler Augenzwilling"];
     [title setFont:[CPFont boldSystemFontOfSize:18.0]];
     [title setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
     [title sizeToFit];
@@ -383,10 +383,10 @@ var AZLabelFont = nil;
     [sub setFont:[CPFont systemFontOfSize:11.0]];
     [sub setTextColor:[CPColor colorWithHexString:@"4a6785"]];
     [sub sizeToFit];
-    [sub setFrameOrigin:CGPointMake(150, 19)];
+    [sub setFrameOrigin:CGPointMake(CGRectGetMaxX([title frame]) + 10, 19)];
     [bar addSubview:sub];
 
-    var x = 320;
+    var x = CGRectGetMaxX([sub frame]) + 24;
     simButton = [self _barButton:@"Simulieren" x:x action:@selector(simulate:) bar:bar width:110];
     [simButton setKeyEquivalent:CPCarriageReturnCharacter];
     x += 118;
@@ -2093,7 +2093,7 @@ var AZLabelFont = nil;
     var fr = CGRectMake(0, hh, W, H - hh);
     tools = {
         editor: { title: "Hornhaut-Editor – Befunde je Schicht zeichnen", view: [self _buildEditorTab:CGRectMake(0, 0, W, H - hh)] },
-        oct: { title: "Hornhaut-OCT – Schnittbilder importieren", view: [self _buildOCTTab:CGRectMake(0, 0, W, H - hh)] },
+        oct: { title: "Hornhaut-Messdaten importieren", view: [self _buildMeasureTool:CGRectMake(0, 0, W, H - hh)] },
         iolm: { title: "IOLMaster – Ausdruck importieren", view: [self _buildIOLMasterTab:CGRectMake(0, 0, W, H - hh)] }
     };
     for (var k in tools)
@@ -2104,6 +2104,32 @@ var AZLabelFont = nil;
         [v setHidden:YES];
         [toolView addSubview:v];
     }
+}
+
+// Messdaten: Unterreiter Topographie-Karten (CSV) und OCT-Schnitte
+- (CPView)_buildMeasureTool:(CGRect)f
+{
+    var tv = [[CPTabView alloc] initWithFrame:f];
+    [tv setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    var inner = CGRectMake(0, 0, CGRectGetWidth(f), CGRectGetHeight(f) - 30);
+
+    var topo = [[CPScrollView alloc] initWithFrame:inner];
+    [topo setAutohidesScrollers:YES];
+    [topo setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 440, 100)];
+    var y = [self _buildRows:AZTopoRows() into:doc];
+    [doc setFrameSize:CGSizeMake(440, y + 20)];
+    [topo setDocumentView:doc];
+    var i1 = [[CPTabViewItem alloc] initWithIdentifier:"topo"];
+    [i1 setLabel:@"Topographie-/Tomographiekarten (CSV)"];
+    [i1 setView:topo];
+    [tv addTabViewItem:i1];
+
+    var i2 = [[CPTabViewItem alloc] initWithIdentifier:"oct"];
+    [i2 setLabel:@"OCT-Schnitte (z. B. Tomey CASIA)"];
+    [i2 setView:[self _buildOCTTab:inner]];
+    [tv addTabViewItem:i2];
+    return tv;
 }
 
 - (void)_showTool:(CPString)name

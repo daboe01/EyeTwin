@@ -1,4 +1,4 @@
-# Augenzwilling – physikalisches Augenmodell („digitaler Zwilling“)
+# Digitaler Augenzwilling – physikalisches Augenmodell („digitaler Zwilling“)
 
 Ein Vorlagebild (Standard: Landolt-Ringe in Dezimalvisus-Stufen) wird durch ein
 schichtweise aufgebautes, raygetraceses Augenmodell abgebildet. Das Ergebnis ist das
