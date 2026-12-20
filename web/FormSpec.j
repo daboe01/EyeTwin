@@ -96,8 +96,7 @@ function AZFormTabs()
     ]]);
 
     var corneaRows = [
-        ["sec", "Befunde und Messdaten"],
-        ["btn", "Hornhaut-Editor öffnen (Befunde zeichnen) …", "openCorneaEditor:"],
+        ["sec", "Messdaten"],
         ["btn", "Messdaten importieren (Topographie-Karten, OCT) …", "openCorneaOCT:"],
         ["sec", "Keratometrie und Pachymetrie (gesunde Grundform)"],
         ["num", "Vorderfläche Radius flach (mm)", "cornea.antRFlat"],
@@ -123,8 +122,8 @@ function AZFormTabs()
     ];
 
     var diseaseRows = [
-        ["sec", "Umschriebene Befunde"],
-        ["btn", "Narben, Infiltrate, Leukome … im Hornhaut-Editor zeichnen …", "openCorneaEditor:"],
+        ["sec", "Umschriebene Befunde (Hornhaut-Editor)"],
+        ["btn", "Hornhaut-Editor öffnen (Narben, Infiltrate, Leukome …) …", "openCorneaEditor:"],
         ["sec", "Trockenes Auge (Sicca)"],
         ["chk", "aktiv", "cornea.sicca.enable"],
         ["pop", "Epitheldefekte (Oxford)", "cornea.sicca.oxford", [[0, "0 – keine"], [1, "I – minimal"], [2, "II – leicht"], [3, "III – mäßig"], [4, "IV – deutlich"], [5, "V – schwer, Zentrum betroffen"]]],
