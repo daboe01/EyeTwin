@@ -1,6 +1,6 @@
 /*
  * FormSpec.j – deklarative Beschreibung der Parameterformulare.
- * Typen: sec (aufklappbarer Abschnitt), sub (aufklappbarer Unterabschnitt, z. B. Details), num (Zahl), chk (Checkbox), pop (Auswahl), list (Zahlenliste),
+ * Typen: sec (aufklappbarer Abschnitt), sub (Trenner vor den Detailwerten), num (Zahl), chk (Checkbox), pop (Auswahl), list (Zahlenliste),
  *        file (Datei → Konfigurationsfeld), btn (Aktion), note (Hinweistext)
  */
 
@@ -99,7 +99,32 @@ function AZFormTabs()
         ["sec", "Befunde und Messdaten"],
         ["btn", "Hornhaut-Editor öffnen (Befunde zeichnen) …", "openCorneaEditor:"],
         ["btn", "Messdaten importieren (Topographie-Karten, OCT) …", "openCorneaOCT:"],
+        ["sec", "Keratometrie und Pachymetrie (gesunde Grundform)"],
+        ["num", "Vorderfläche Radius flach (mm)", "cornea.antRFlat"],
+        ["num", "Vorderfläche Radius steil (mm)", "cornea.antRSteep"],
+        ["num", "Vorderfläche Achse flach (°)", "cornea.antAxis"],
+        ["num", "Vorderfläche Asphärizität Q", "cornea.antQ"],
+        ["num", "Rückfläche Radius flach (mm)", "cornea.postRFlat"],
+        ["num", "Rückfläche Radius steil (mm)", "cornea.postRSteep"],
+        ["num", "Rückfläche Achse flach (°)", "cornea.postAxis"],
+        ["num", "Rückfläche Asphärizität Q", "cornea.postQ"],
+        ["num", "Pachymetrie zentral (µm)", "cornea.cctUm"],
+        ["sec", "Schichtdicken und Brechzahlen"],
+        ["num", "Tränenfilm (µm)", "cornea.tearUm"],
+        ["num", "Epithel (µm)", "cornea.epiUm"],
+        ["num", "Descemet (µm)", "cornea.dmUm"],
+        ["num", "Endothel (µm)", "cornea.endoUm"],
+        ["num", "Tränenfilm", "cornea.nTear"],
+        ["num", "Epithel", "cornea.nEpi"],
+        ["num", "Stroma", "cornea.nStroma"],
+        ["num", "Descemet", "cornea.nDM"],
+        ["num", "Endothel", "cornea.nEndo"],
+        ["num", "Abbe-Zahl Hornhaut", "cornea.vCornea"]
+    ];
 
+    var diseaseRows = [
+        ["sec", "Umschriebene Befunde"],
+        ["btn", "Narben, Infiltrate, Leukome … im Hornhaut-Editor zeichnen …", "openCorneaEditor:"],
         ["sec", "Trockenes Auge (Sicca)"],
         ["chk", "aktiv", "cornea.sicca.enable"],
         ["pop", "Epitheldefekte (Oxford)", "cornea.sicca.oxford", [[0, "0 – keine"], [1, "I – minimal"], [2, "II – leicht"], [3, "III – mäßig"], [4, "IV – deutlich"], [5, "V – schwer, Zentrum betroffen"]]],
@@ -158,36 +183,14 @@ function AZFormTabs()
         ["sec", "Diffuse Stromatrübung (Haze/Ödem)"],
         ["chk", "aktiv", "cornea.haze.enable"],
         ["num", "OPD-RMS (µm)", "cornea.haze.rmsUm"],
-        ["note", "Umschriebene Narben, Infiltrate, Leukome und Bandkeratopathie: im Hornhaut-Editor einzeichnen (Vorlagen)."],
         ["sub", "Details"],
         ["num", "Korrelationslänge (µm)", "cornea.haze.corrUm"],
         ["num", "Bereich Radius (mm)", "cornea.haze.radiusMm"],
-        ["num", "Amplitudentransmission", "cornea.haze.trans"],
+        ["num", "Amplitudentransmission", "cornea.haze.trans"]
 
-        ["sec", "Gesunde Grundgeometrie"],
-        ["num", "Vorderfläche Radius flach (mm)", "cornea.antRFlat"],
-        ["num", "Vorderfläche Radius steil (mm)", "cornea.antRSteep"],
-        ["num", "Vorderfläche Achse flach (°)", "cornea.antAxis"],
-        ["num", "Vorderfläche Asphärizität Q", "cornea.antQ"],
-        ["num", "Rückfläche Radius flach (mm)", "cornea.postRFlat"],
-        ["num", "Rückfläche Radius steil (mm)", "cornea.postRSteep"],
-        ["num", "Rückfläche Achse flach (°)", "cornea.postAxis"],
-        ["num", "Rückfläche Asphärizität Q", "cornea.postQ"],
-        ["num", "Pachymetrie zentral (µm)", "cornea.cctUm"],
-        ["sub", "Details: Schichtdicken"],
-        ["num", "Tränenfilm (µm)", "cornea.tearUm"],
-        ["num", "Epithel (µm)", "cornea.epiUm"],
-        ["num", "Descemet (µm)", "cornea.dmUm"],
-        ["num", "Endothel (µm)", "cornea.endoUm"],
-        ["sub", "Details: Brechzahlen"],
-        ["num", "Tränenfilm", "cornea.nTear"],
-        ["num", "Epithel", "cornea.nEpi"],
-        ["num", "Stroma", "cornea.nStroma"],
-        ["num", "Descemet", "cornea.nDM"],
-        ["num", "Endothel", "cornea.nEndo"],
-        ["num", "Abbe-Zahl Hornhaut", "cornea.vCornea"]
     ];
     tabs.push(["Hornhaut", corneaRows]);
+    tabs.push(["Erkrankungen", diseaseRows]);
 
     tabs.push(["KPL", [
         ["sec", "Verfahren"],

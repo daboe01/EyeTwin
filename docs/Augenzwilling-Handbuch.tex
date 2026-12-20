@@ -201,7 +201,7 @@ nutzt alle Prozessorkerne.
     sichern bzw. laden die gesamte Konfiguration als JSON-Datei. Rechts zeigt die Statuszeile Fortschritt,
     Rechenzeit und Warnungen.
   \item[Linke Seite: Parameter]
-    Sechs Reiter (\ui{Auge}, \ui{Hornhaut}, \ui{KPL}, \ui{Linse/IOL}, \ui{Korrektur},
+    Sieben Reiter (\ui{Auge}, \ui{Hornhaut}, \ui{Erkrankungen}, \ui{KPL}, \ui{Linse/IOL}, \ui{Korrektur},
     \ui{Bild}). Zahlen dürfen mit Komma oder Punkt eingegeben werden. Änderungen wirken erst beim
     nächsten \ui{Simulieren}.
   \item[Rechte Seite: Ergebnisse]
@@ -294,15 +294,79 @@ n Kammerwasser / Glaskörper & 1,3374 / 1,336 & Brechungsindizes (bei 587,6\,nm)
 
 \section{Reiter \enquote{Hornhaut}}
 
-Der Reiter ist nach Krankheitsbildern gegliedert: oben \enquote{Befunde und Messdaten} mit
-\ui{Hornhaut-Editor öffnen} und \ui{Messdaten importieren (Topographie-Karten, OCT)}, dann
-\enquote{Trockenes Auge (Sicca)}, \enquote{Keratokonus}, \enquote{Fuchs-Endotheldystrophie},
-\enquote{Map-Dot-Fingerprint-Dystrophie}, \enquote{Descemetfalten} und \enquote{Diffuse Stromatrübung}, danach die
-gesunde Grundgeometrie. Alle Abschnitte lassen sich wie ein Verzeichnisbaum auf- und zuklappen
-(Dreieck vor dem Titel); die Krankheitsbilder sind anfangs zugeklappt, ein eingeschaltetes trägt im Titel
-den Zusatz \enquote{aktiv}. Feinwerte stehen im jeweiligen Unterpunkt \enquote{Details} (z.\,B.\ Konusform beim
-Keratokonus, manuelle Guttae bei Fuchs, Schichtdicken und Brechzahlen bei der Grundgeometrie). Der Zustand der
-Abschnitte wird im Browser gespeichert. Die Gliederung gilt in allen Parameter-Reitern.
+Der Reiter enthält oben \enquote{Befunde und Messdaten} mit \ui{Hornhaut-Editor öffnen} und
+\ui{Messdaten importieren (Topographie-Karten, OCT)}, darunter die gesunde Grundform (Keratometrie, Asphärizität,
+Pachymetrie) sowie Schichtdicken und Brechzahlen. Die Krankheitsbilder stehen im eigenen Reiter
+\ui{Erkrankungen} (Abschnitt~\ref{sec:krankheitsbilder}).
+
+Alle Abschnitte der Parameter-Reiter lassen sich wie ein Verzeichnisbaum auf- und zuklappen (Dreieck vor dem
+Titel, mit kurzer Animation); der Zustand wird im Browser gespeichert.
+
+\subsection{Schichtdicken und Brechungsindizes}
+
+\begin{longtable}{L{3.4cm}L{2.2cm}L{1.8cm}L{7.0cm}}
+\toprule
+\textbf{Schicht} & \textbf{Dicke} & \textbf{$n_d$} & \textbf{Anmerkung}\\\midrule\endhead
+Tränenfilm & \SI{3}{\micro m} & 1,337 & eigene Grenzfläche Luft/Tränenfilm\\
+Epithel & \SI{53}{\micro m} & 1,401 & Dicke aus Karte oder Konus-Kompensation\\
+Stroma (inkl. Bowman) & Rest & 1,376 & ergibt sich aus der Pachymetrie\\
+Descemet & \SI{10}{\micro m} & 1,38 & Träger von Falten\\
+Endothel & \SI{4}{\micro m} & 1,373 & Träger der Guttae\\
+\midrule
+Pachymetrie (\cfg{cornea.cctUm}) & \SI{550}{\micro m} & & zentral, ohne Tränenfilm\\
+\bottomrule
+\end{longtable}
+
+Die Abbe-Zahl der Hornhaut (\cfg{cornea.vCornea}, Standard 56) bestimmt die Dispersion aller Hornhautschichten.
+
+\subsection{Vorder- und Rückfläche}
+Beide Flächen sind torische Kegelschnittflächen (Bikonik). Standard: vorne $R=\SI{7.72}{mm}$, $Q=-0{,}26$;
+hinten $R=\SI{6.50}{mm}$, $Q=0$ (Navarro). Für Astigmatismus Radius flach, Radius steil und die Achse des
+flachen Meridians eingeben. Beispiel nach der Regel: flach \SI{7.72}{mm} bei 180°, steil \SI{7.42}{mm}.
+
+\subsection{Import von Hornhautkarten}\label{sec:karten}
+Im Werkzeug \ui{Messdaten importieren} (Reiter \ui{Hornhaut}) kann im Unterreiter für
+Topographie- und Tomographiekarten für Vorderfläche, Rückfläche, Pachymetrie und Epitheldicke
+je eine Karte als CSV-Datei geladen werden.
+Mit dem Laden wird die Karte aktiviert.
+
+\begin{longtable}{L{3.8cm}L{10.8cm}}
+\toprule
+\textbf{Art der Werte} & \textbf{Interpretation}\\\midrule\endhead
+Höhe rel.\ BFS & Höhe relativ zu einer Best-Fit-Sphäre mit dem angegebenen BFS-Radius; positiv = vor der BFS (Pentacam-Konvention). Die Fläche ist BFS $+$ Karte.\\
+absolute Pfeilhöhe & Die Werte sind die Pfeilhöhe der Fläche selbst (positiv in Lichtrichtung).\\
+Dicke & für Pachymetrie- und Epithelkarten. Die Rückfläche ergibt sich als Vorderfläche $+$ Dicke (in $z$-Richtung genähert); die Stroma-Vorderfläche als Vorderfläche $+$ Epitheldicke.\\
+\bottomrule
+\end{longtable}
+
+\textbf{Dateiformat.} Trennzeichen Semikolon, Komma, Tabulator oder Leerzeichen; Dezimalkomma wird erkannt.
+Bevorzugt mit Kopfzeile ($x$-Koordinaten in mm) und erster Spalte ($y$-Koordinaten in mm):
+\begin{lstlisting}
+;-4.0;-3.9;-3.8; ... ;4.0
+4.0;;;; ... ;
+3.9;;;12.3; ... ;
+...
+\end{lstlisting}
+Ohne Kopfzeile wird ein zentriertes Raster mit der angegebenen Schrittweite angenommen (erste Zeile = oben).
+Leere Zellen gelten als fehlend und werden aus den Nachbarn ergänzt. Einheit µm oder mm wählbar;
+\ui{Vorzeichen umkehren} hilft bei Geräten mit anderer Höhenkonvention. Zwischen den Rasterpunkten wird
+bikubisch interpoliert. Die Fläche wird so verschoben, dass ihre Höhe bei $(0,0)$ dem Scheitel entspricht.
+
+Ist sowohl eine Rückflächen- als auch eine Pachymetriekarte geladen, gilt die Rückflächenkarte.
+Eine importierte Vorderflächenkarte ersetzt den synthetischen Keratokonus an der Vorderfläche.
+
+\begin{hinweis}[Beispielkarte]
+\ui{Beispielkarte (Keratokonus) laden} lädt eine synthetische Höhenkarte (rel.\ BFS \SI{7.60}{mm}) und
+zeigt das erwartete Format. Sie eignet sich zum Ausprobieren der Importfunktion.
+\end{hinweis}
+
+\section{Reiter \enquote{Erkrankungen}}
+Oben führt ein Knopf in den Hornhaut-Editor für umschriebene Befunde (Narben, Infiltrate, Leukome,
+Bandkeratopathie). Darunter \enquote{Trockenes Auge (Sicca)}, \enquote{Keratokonus},
+\enquote{Fuchs-Endotheldystrophie}, \enquote{Map-Dot-Fingerprint-Dystrophie}, \enquote{Descemetfalten} und
+\enquote{Diffuse Stromatrübung}. Sie sind anfangs zugeklappt; ein eingeschaltetes Krankheitsbild trägt im Titel
+den Zusatz \enquote{aktiv}. Unter den Hauptwerten folgen, durch eine feine Linie abgesetzt, die Feinwerte
+(z.\,B.\ Konusform beim Keratokonus, manuelle Guttae bei Fuchs).
 
 \subsection{Krankheitsbilder mit gekoppelten Parametern}\label{sec:krankheitsbilder}
 Für drei Krankheitsbilder genügt ein Stadium; das Programm setzt daraus mehrere physikalisch zusammenhängende
@@ -379,28 +443,6 @@ von $-0{,}10$ bis $-0{,}31$\dpt{} mit wechselnder Achse, Visus 0,52--0,56. Ohne 
 Visus 0,98 / 0,87 / 0,74, mit zentraler Beteiligung 0,73 / 0,56 / 0,47 (Ausprägung 1--3). Werte sind Startwerte
 (nicht kalibriert).
 
-\subsection{Schichtdicken und Brechungsindizes}
-
-\begin{longtable}{L{3.4cm}L{2.2cm}L{1.8cm}L{7.0cm}}
-\toprule
-\textbf{Schicht} & \textbf{Dicke} & \textbf{$n_d$} & \textbf{Anmerkung}\\\midrule\endhead
-Tränenfilm & \SI{3}{\micro m} & 1,337 & eigene Grenzfläche Luft/Tränenfilm\\
-Epithel & \SI{53}{\micro m} & 1,401 & Dicke aus Karte oder Konus-Kompensation\\
-Stroma (inkl. Bowman) & Rest & 1,376 & ergibt sich aus der Pachymetrie\\
-Descemet & \SI{10}{\micro m} & 1,38 & Träger von Falten\\
-Endothel & \SI{4}{\micro m} & 1,373 & Träger der Guttae\\
-\midrule
-Pachymetrie (\cfg{cornea.cctUm}) & \SI{550}{\micro m} & & zentral, ohne Tränenfilm\\
-\bottomrule
-\end{longtable}
-
-Die Abbe-Zahl der Hornhaut (\cfg{cornea.vCornea}, Standard 56) bestimmt die Dispersion aller Hornhautschichten.
-
-\subsection{Vorder- und Rückfläche}
-Beide Flächen sind torische Kegelschnittflächen (Bikonik). Standard: vorne $R=\SI{7.72}{mm}$, $Q=-0{,}26$;
-hinten $R=\SI{6.50}{mm}$, $Q=0$ (Navarro). Für Astigmatismus Radius flach, Radius steil und die Achse des
-flachen Meridians eingeben. Beispiel nach der Regel: flach \SI{7.72}{mm} bei 180°, steil \SI{7.42}{mm}.
-
 \subsection{Synthetischer Keratokonus}
 Eine gaußförmige Vorwölbung an der Position $(x,y)$ mit Breite $\sigma$:
 \begin{itemize}[leftmargin=*]
@@ -410,42 +452,6 @@ Eine gaußförmige Vorwölbung an der Position $(x,y)$ mit Breite $\sigma$:
         die Oberfläche wölbt sich daher weniger vor als das Stroma – ein klinisch wichtiger Effekt.
   \item Standardposition $(0{,}3;\,-0{,}8)$\,mm, also unterhalb der Mitte.
 \end{itemize}
-
-\subsection{Import von Hornhautkarten}\label{sec:karten}
-Im Werkzeug \ui{Messdaten importieren} (Reiter \ui{Hornhaut}) kann im Unterreiter für
-Topographie- und Tomographiekarten für Vorderfläche, Rückfläche, Pachymetrie und Epitheldicke
-je eine Karte als CSV-Datei geladen werden.
-Mit dem Laden wird die Karte aktiviert.
-
-\begin{longtable}{L{3.8cm}L{10.8cm}}
-\toprule
-\textbf{Art der Werte} & \textbf{Interpretation}\\\midrule\endhead
-Höhe rel.\ BFS & Höhe relativ zu einer Best-Fit-Sphäre mit dem angegebenen BFS-Radius; positiv = vor der BFS (Pentacam-Konvention). Die Fläche ist BFS $+$ Karte.\\
-absolute Pfeilhöhe & Die Werte sind die Pfeilhöhe der Fläche selbst (positiv in Lichtrichtung).\\
-Dicke & für Pachymetrie- und Epithelkarten. Die Rückfläche ergibt sich als Vorderfläche $+$ Dicke (in $z$-Richtung genähert); die Stroma-Vorderfläche als Vorderfläche $+$ Epitheldicke.\\
-\bottomrule
-\end{longtable}
-
-\textbf{Dateiformat.} Trennzeichen Semikolon, Komma, Tabulator oder Leerzeichen; Dezimalkomma wird erkannt.
-Bevorzugt mit Kopfzeile ($x$-Koordinaten in mm) und erster Spalte ($y$-Koordinaten in mm):
-\begin{lstlisting}
-;-4.0;-3.9;-3.8; ... ;4.0
-4.0;;;; ... ;
-3.9;;;12.3; ... ;
-...
-\end{lstlisting}
-Ohne Kopfzeile wird ein zentriertes Raster mit der angegebenen Schrittweite angenommen (erste Zeile = oben).
-Leere Zellen gelten als fehlend und werden aus den Nachbarn ergänzt. Einheit µm oder mm wählbar;
-\ui{Vorzeichen umkehren} hilft bei Geräten mit anderer Höhenkonvention. Zwischen den Rasterpunkten wird
-bikubisch interpoliert. Die Fläche wird so verschoben, dass ihre Höhe bei $(0,0)$ dem Scheitel entspricht.
-
-Ist sowohl eine Rückflächen- als auch eine Pachymetriekarte geladen, gilt die Rückflächenkarte.
-Eine importierte Vorderflächenkarte ersetzt den synthetischen Keratokonus an der Vorderfläche.
-
-\begin{hinweis}[Beispielkarte]
-\ui{Beispielkarte (Keratokonus) laden} lädt eine synthetische Höhenkarte (rel.\ BFS \SI{7.60}{mm}) und
-zeigt das erwartete Format. Sie eignet sich zum Ausprobieren der Importfunktion.
-\end{hinweis}
 
 \subsection{Pathologien der Hornhaut}
 

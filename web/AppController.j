@@ -311,7 +311,7 @@ var AZLabelFont = nil;
         bounds = [contentView bounds],
         W = CGRectGetWidth(bounds),
         H = CGRectGetHeight(bounds),
-        leftW = 470.0,
+        leftW = 520.0,
         barH = 48.0;
 
     [contentView setBackgroundColor:[CPColor colorWithHexString:@"f4f4f4"]];
@@ -473,41 +473,49 @@ var AZLabelFont = nil;
     for (var i = 0; i < rows.length; i++)
     {
         var r = rows[i], type = r[0], n0 = [[doc subviews] count], y0 = y;
-        if (type === "sec" || type === "sub")
+        if (type === "sub")
         {
-            var isSec = type === "sec";
-            y += isSec ? 8 : 2;
-            var key = "open." + (isSec ? "" : (tree.items[sec] ? tree.items[sec].title : "") + "/") + r[1];
+            // Unterabschnitt (z. B. Details): nur ein feiner Trenner, immer sichtbar
+            y += 4;
+            var dl = [[CPBox alloc] initWithFrame:CGRectMake(lx + 6, y + 2, 378, 1)];
+            [dl setBoxType:CPBoxSeparator];
+            [dl setAlphaValue:0.5];
+            [doc addSubview:dl];
+            y += 10;
+            var srow = { kind: "row", sec: sec, sub: -1, h: y - y0 };
+            srow.views = [doc subviews].slice(n0);
+            tree.items.push(srow);
+            continue;
+        }
+        if (type === "sec")
+        {
+            y += 8;
+            var key = "open." + r[1];
             var enablePath = null;
-            if (isSec)
-                for (var q = i + 1; q < rows.length && rows[q][0] !== "sec"; q++)
-                    if (rows[q][0] === "chk" && rows[q][1] === "aktiv") { enablePath = rows[q][2]; break; }
-            var open = AZLoad(key, isSec ? !/^Detail/.test(r[1]) && !enablePath : false);
-            var b = [[CPButton alloc] initWithFrame:CGRectMake(isSec ? lx - 4 : lx + 10, y, 390, isSec ? 22 : 20)];
+            for (var q = i + 1; q < rows.length && rows[q][0] !== "sec"; q++)
+                if (rows[q][0] === "chk" && rows[q][1] === "aktiv") { enablePath = rows[q][2]; break; }
+            var open = AZLoad(key, !/^Detail/.test(r[1]) && !enablePath);
+            var b = [[CPButton alloc] initWithFrame:CGRectMake(lx - 4, y, 390, 22)];
             [b setBordered:NO];
             [b setAlignment:CPLeftTextAlignment];
-            [b setFont:isSec ? [CPFont boldSystemFontOfSize:13.0] : [CPFont systemFontOfSize:12.0]];
-            [b setTextColor:[CPColor colorWithHexString:isSec ? @"1b3a5c" : @"4a6785"]];
+            [b setFont:[CPFont boldSystemFontOfSize:13.0]];
+            [b setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
             [b setTarget:self];
             [b setAction:@selector(_toggleTreeItem:)];
             [doc addSubview:b];
-            if (isSec)
-            {
-                var line = [[CPBox alloc] initWithFrame:CGRectMake(lx, y + 23, 390, 1)];
-                [line setBoxType:CPBoxSeparator];
-                [doc addSubview:line];
-            }
-            y += isSec ? 30 : 24;
-            var it = { kind: type, title: r[1], open: open, key: key, button: b, enablePath: enablePath };
+            var line = [[CPBox alloc] initWithFrame:CGRectMake(lx, y + 23, 390, 1)];
+            [line setBoxType:CPBoxSeparator];
+            [doc addSubview:line];
+            y += 30;
+            var it = { kind: "sec", title: r[1], open: open, key: key, button: b, enablePath: enablePath };
             b._azTree = tree;
             b._azItem = it;
-            if (isSec) { sec = tree.items.length; sub = -1; }
-            else sub = tree.items.length;
+            sec = tree.items.length;
             tree.items.push(it);
             it.views = [doc subviews].slice(n0);
             it.h = y - y0;
             it.sec = sec;
-            it.sub = isSec ? -1 : sub;
+            it.sub = -1;
             continue;
         }
         else if (type === "num" || type === "list")
@@ -640,27 +648,93 @@ var AZLabelFont = nil;
 
 - (float)_layoutTree:(JSObject)tree
 {
-    var y = 8, items = tree.items;
+    return [self _layoutTree:tree animate:NO];
+}
+
+- (float)_layoutTree:(JSObject)tree animate:(BOOL)animate
+{
+    var y = 8, items = tree.items, moves = [];
     for (var k = 0; k < items.length; k++)
     {
         var t = items[k], vis = true;
         if (t.kind !== "sec" && t.sec >= 0 && !items[t.sec].open) vis = false;
-        if (t.kind === "row" && t.sub >= 0 && !items[t.sub].open) vis = false;
+        if (t.kind === "sec") t.bottomY = y + t.h;
         if (t.button)
         {
             var on = t.enablePath && config && AZGet(config, t.enablePath);
-            [t.button setTitle:(t.open ? "▾ " : "▸ ") + t.title + (on ? "   ● aktiv" : "")];
+            [t.button setTitle:(t.open ? "▾  " : "▸  ") + t.title + (on ? "   ● aktiv" : "")];
         }
         for (var j = 0; j < t.views.length; j++)
         {
-            var v = t.views[j];
-            [v setHidden:!vis];
-            if (vis) [v setFrameOrigin:CGPointMake(t.origins[j].x, t.origins[j].y - t.y0 + y)];
+            var v = t.views[j], to = { x: t.origins[j].x, y: t.origins[j].y - t.y0 + y };
+            if (!animate)
+            {
+                [v setHidden:!vis];
+                [v setAlphaValue:1];
+                if (vis) [v setFrameOrigin:CGPointMake(to.x, to.y)];
+                continue;
+            }
+            var was = ![v isHidden], from = [v frame].origin;
+            if (vis && !was)
+                moves.push({ v: v, x: to.x, y1: to.y, kind: "in", top: t.sec >= 0 ? items[t.sec].bottomY : 0 });
+            else if (!vis && was)
+                moves.push({ v: v, x: from.x, y0: from.y, kind: "out" });
+            else if (vis)
+                moves.push({ v: v, x: to.x, y0: from.y, y1: to.y, kind: "move" });
         }
         if (vis) y += t.h;
     }
-    var f = [tree.doc frame];
-    [tree.doc setFrameSize:CGSizeMake(CGRectGetWidth(f), y + 20)];
+    var f = [tree.doc frame], H = y + 20;
+    if (!animate || !moves.length)
+    {
+        tree.lastY = y;
+        [tree.doc setFrameSize:CGSizeMake(CGRectGetWidth(f), H)];
+        return y;
+    }
+    // Auf- und Zuklappen wie eine Schublade: neue Zeilen gleiten mit den nachfolgenden Abschnitten mit
+    // und werden erst in der zweiten Hälfte eingeblendet; wegfallende verblassen schnell.
+    var dH = Math.abs(y - (tree.lastY || y));
+    for (var m = 0; m < moves.length; m++)
+    {
+        var mv = moves[m];
+        if (mv.kind === "in")
+        {
+            mv.y0 = Math.max(mv.top - 6, mv.y1 - dH); // nicht über die eigene Abschnittsüberschrift hinaus
+            [mv.v setFrameOrigin:CGPointMake(mv.x, mv.y0)];
+            [mv.v setAlphaValue:0];
+            [mv.v setHidden:NO];
+        }
+        else if (mv.kind === "out")
+            mv.y1 = mv.y0 - dH;
+    }
+    tree.lastY = y;
+    [tree.doc setFrameSize:CGSizeMake(CGRectGetWidth(f), MAX(H, CGRectGetHeight(f)))];
+    var t0 = Date.now(), dur = 260, me = self;
+    tree.anim = (tree.anim || 0) + 1;
+    var id = tree.anim;
+    var step = function()
+    {
+        if (tree.anim !== id) return;
+        var p = Math.min(1, (Date.now() - t0) / dur), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        for (var m = 0; m < moves.length; m++)
+        {
+            var mv = moves[m];
+            [mv.v setFrameOrigin:CGPointMake(mv.x, mv.y0 + (mv.y1 - mv.y0) * e)];
+            if (mv.kind === "in") [mv.v setAlphaValue:Math.max(0, Math.min(1, (e - 0.45) / 0.55))];
+            else if (mv.kind === "out") [mv.v setAlphaValue:Math.max(0, 1 - e / 0.35)];
+        }
+        if (p < 1)
+            window.requestAnimationFrame(step);
+        else
+        {
+            for (var m = 0; m < moves.length; m++)
+                if (moves[m].kind === "out") { [moves[m].v setHidden:YES]; [moves[m].v setAlphaValue:1]; }
+                else [moves[m].v setAlphaValue:1];
+            [tree.doc setFrameSize:CGSizeMake(CGRectGetWidth([tree.doc frame]), H)];
+        }
+        AZFlush();
+    };
+    window.requestAnimationFrame(step);
     return y;
 }
 
@@ -669,7 +743,7 @@ var AZLabelFont = nil;
     var it = sender._azItem;
     it.open = !it.open;
     AZStore(it.key, it.open);
-    [self _layoutTree:sender._azTree];
+    [self _layoutTree:sender._azTree animate:YES];
 }
 
 - (void)_label:(CPString)t at:(CGPoint)p into:(CPView)doc
