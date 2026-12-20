@@ -203,7 +203,7 @@ var AZLabelFont = nil;
         bounds = [contentView bounds],
         W = CGRectGetWidth(bounds),
         H = CGRectGetHeight(bounds),
-        leftW = 440.0,
+        leftW = 470.0,
         barH = 48.0;
 
     [contentView setBackgroundColor:[CPColor colorWithHexString:@"f4f4f4"]];
@@ -248,19 +248,24 @@ var AZLabelFont = nil;
 {
     var bar = [[CPView alloc] initWithFrame:CGRectMake(0, 0, W, barH)];
     [bar setAutoresizingMask:CPViewWidthSizable];
-    [bar setBackgroundColor:[CPColor colorWithHexString:@"1b3a5c"]];
+    // helle Leiste: gut lesbar mit jedem Theme (Aristo2/Aristo3), dunkle Akzentlinie unten
+    [bar setBackgroundColor:[CPColor colorWithHexString:@"e8eef5"]];
     [contentView addSubview:bar];
+    var accent = [[CPView alloc] initWithFrame:CGRectMake(0, barH - 3, W, 3)];
+    [accent setAutoresizingMask:CPViewWidthSizable];
+    [accent setBackgroundColor:[CPColor colorWithHexString:@"1b3a5c"]];
+    [bar addSubview:accent];
 
     var title = [CPTextField labelWithTitle:@"Augenzwilling"];
     [title setFont:[CPFont boldSystemFontOfSize:18.0]];
-    [title setTextColor:[CPColor whiteColor]];
+    [title setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
     [title sizeToFit];
     [title setFrameOrigin:CGPointMake(14, 13)];
     [bar addSubview:title];
 
     var sub = [CPTextField labelWithTitle:@"physikalisches Augenmodell"];
     [sub setFont:[CPFont systemFontOfSize:11.0]];
-    [sub setTextColor:[CPColor colorWithHexString:@"b6d5f8"]];
+    [sub setTextColor:[CPColor colorWithHexString:@"4a6785"]];
     [sub sizeToFit];
     [sub setFrameOrigin:CGPointMake(150, 19)];
     [bar addSubview:sub];
@@ -286,14 +291,14 @@ var AZLabelFont = nil;
     statusField = [CPTextField labelWithTitle:@""];
     [statusField setFrame:CGRectMake(x + 30, 15, W - x - 40, 20)];
     [statusField setAutoresizingMask:CPViewWidthSizable];
-    [statusField setTextColor:[CPColor whiteColor]];
+    [statusField setTextColor:[CPColor colorWithHexString:@"191919"]];
     [statusField setFont:[CPFont systemFontOfSize:12.0]];
     [bar addSubview:statusField];
 }
 
 - (CPButton)_barButton:(CPString)t x:(float)x action:(SEL)a bar:(CPView)bar width:(float)w
 {
-    var b = [[CPButton alloc] initWithFrame:CGRectMake(x, 12, w, 24)];
+    var b = [[CPButton alloc] initWithFrame:CGRectMake(x, 11, w, 24)];
     [b setTitle:t];
     [b setTarget:self];
     [b setAction:a];

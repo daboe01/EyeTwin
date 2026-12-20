@@ -149,7 +149,7 @@ function AZFormTabs()
     ]);
     tabs.push(["Hornhaut", corneaRows]);
 
-    tabs.push(["Keratoplastik", [
+    tabs.push(["KPL", [
         ["sec", "Verfahren"],
         ["pop", "Keratoplastik", "keratoplasty.type", [["none", "keine"], ["pk", "perforierend (PKP)"], ["dsaek", "DSAEK"], ["dmek", "DMEK"]]],
         ["sec", "PKP-Transplantat"],
@@ -214,7 +214,7 @@ function AZFormTabs()
         ["num", "Korrelationslänge (µm)", "pco.corrUm"],
         ["num", "YAG-Kapsulotomie Ø (mm, 0 = keine)", "pco.yagMm"]
     ]);
-    tabs.push(["Linse / IOL", lensRows]);
+    tabs.push(["Linse/IOL", lensRows]);
 
     tabs.push(["Korrektur", [
         ["sec", "Brille"],
@@ -243,7 +243,7 @@ function AZFormTabs()
         ["num", "Durchmesser (mm)", "contact.diamMm"]
     ]]);
 
-    tabs.push(["Bild & Rechnung", [
+    tabs.push(["Bild", [
         ["sec", "Sehzeichen / Bild"],
         ["pop", "Quelle", "image.source", [["landolt", "Landolt-Ringe (Visusreihe)"], ["upload", "eigenes Bild"]]],
         ["file", "Bilddatei", "image.dataUrl", "image/*", "dataurl"],
