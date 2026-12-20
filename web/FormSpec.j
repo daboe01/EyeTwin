@@ -92,8 +92,10 @@ function AZFormTabs()
 
         ["sec", "Trockenes Auge (Sicca)"],
         ["chk", "aktiv", "cornea.sicca.enable"],
-        ["pop", "Färbung (Oxford-Schema)", "cornea.sicca.oxford", [[0, "0 – keine"], [1, "I – minimal"], [2, "II – leicht"], [3, "III – mäßig"], [4, "IV – deutlich"], [5, "V – schwer"]]],
-        ["note", "Setzt Tränenfilm-Unregelmäßigkeit und punktförmige Epitheldefekte. Feineinstellung unten unter „Detailparameter“."],
+        ["pop", "Epitheldefekte (Oxford-Schema)", "cornea.sicca.oxford", [[0, "0 – keine"], [1, "I – minimal"], [2, "II – leicht"], [3, "III – mäßig"], [4, "IV – deutlich"], [5, "V – schwer, Zentrum betroffen"]]],
+        ["num", "Tränenfilm-Aufrisszeit (s, 0 = stabil)", "cornea.sicca.tbutS"],
+        ["num", "Zeit seit Lidschlag (s)", "cornea.sicca.blinkS"],
+        ["note", "Oxford-Grad = Epitheldefekte (Grad I–IV mit Aussparung des Zentrums, V zentral konfluent). Unabhängig davon reißt der Tränenfilm nach der Aufrisszeit auf und wird mit jeder Sekunde unregelmäßiger."],
 
         ["sec", "Keratokonus"],
         ["chk", "aktiv", "cornea.keratoconus.enable"],

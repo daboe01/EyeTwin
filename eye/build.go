@@ -340,14 +340,45 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		m.note("Cornea guttata: %d Guttae (Dichte %.0f/mm², Ø %.0f µm, Höhe %.0f µm)%s", b.Count(), gt.Density, gt.DiamUm, gt.HeightUm,
 			map[bool]string{true: fmt.Sprintf(", im Transplantat (Ø %.1f mm) entfernt", 2*clear), false: ""}[clear > 0])
 	}
+	for _, rz := range cc.roughZones {
+		rz := rz
+		f := cachedField(fmt.Sprintf("rough%d", rz.Seed), 12, rz.CorrUm*um, rz.Seed)
+		patch := cachedField(fmt.Sprintf("roughP%d", rz.Seed), 12, 0.4, rz.Seed+1)
+		thr := -math.Sqrt2 * erfinv(2*rz.Coverage-1) // Anteil der Fläche mit patch > thr ≈ Coverage
+		a := rz.RMSUm * um
+		a2 := rz.RMS2Um * um
+		f2 := f
+		if a2 > 0 {
+			f2 = cachedField(fmt.Sprintf("rough2_%d", rz.Seed), 12, rz.Corr2Um*um, rz.Seed+2)
+		}
+		dn := cc.NTear - 1
+		sTear.Phase = append(sTear.Phase, func(x, y, lam float64) float64 {
+			w := 1 - smooth(rz.RadiusMm-0.3, rz.RadiusMm+0.3, math.Hypot(x, y))
+			if w <= 0 {
+				return 0
+			}
+			p := smooth(thr-0.3, thr+0.3, patch.EvalBilinear(x, y))
+			return dn * w * p * (a*f.EvalBilinear(x, y) + a2*f2.EvalBilinear(x, y))
+		})
+		m.note("%s: Ø %.0f mm, etwa %.0f %% bedeckt, Oberflächen-RMS %.2f µm", rz.Name, 2*rz.RadiusMm, 100*rz.Coverage, rz.RMSUm)
+	}
 	for _, bl := range cc.extraBumps {
-		b := cachedBumps(bl.G)
+		var b *optics.Bumps
+		if bl.Pts != nil {
+			b = optics.NewBumpsFrom(bl.Pts)
+		} else {
+			b = cachedBumps(bl.G)
+		}
 		target, dn := sTear, cc.NTear-1
 		if bl.At == "epi" {
 			target, dn = sEpi, cc.NEpi-cc.NTear
 		}
 		target.Phase = append(target.Phase, func(x, y, lam float64) float64 { return dn * b.Height(x, y) })
-		m.note("%s: %d Stück (Ø %.0f µm, Höhe %+.0f µm)", bl.Name, b.Count(), bl.G.DiamUm, bl.G.HeightUm)
+		if bl.Pts == nil {
+			m.note("%s: %d Stück (Ø %.0f µm, Höhe %+.0f µm)", bl.Name, b.Count(), bl.G.DiamUm, bl.G.HeightUm)
+		} else {
+			m.note("%s: %d Stück (Ø 40–80 µm, Vertiefung 0,5–1,5 µm)", bl.Name, b.Count())
+		}
 	}
 	if cc.Folds.Enable {
 		sStromaPost.Phase = append(sStromaPost.Phase, foldsPhase(cc.Folds, cc.NStroma, c.Eye.NAqueous))
@@ -762,4 +793,25 @@ func enforceOrder(stack []*optics.Surface, tmin float64) {
 		})
 		prev = snap(s)
 	}
+}
+
+// erfinv: Näherung der inversen Fehlerfunktion (Giles), genügt für Flächenanteile.
+func erfinv(x float64) float64 {
+	x = math.Max(-0.999999, math.Min(0.999999, x))
+	w := -math.Log((1 - x) * (1 + x))
+	var p float64
+	if w < 5 {
+		w -= 2.5
+		p = 2.81022636e-08
+		for _, c := range []float64{3.43273939e-07, -3.5233877e-06, -4.39150654e-06, 0.00021858087, -0.00125372503, -0.00417768164, 0.246640727, 1.50140941} {
+			p = c + p*w
+		}
+	} else {
+		w = math.Sqrt(w) - 3
+		p = -0.000200214257
+		for _, c := range []float64{0.000100950558, 0.00134934322, -0.00367342844, 0.00573950773, -0.0076224613, 0.00943887047, 1.00167406, 2.83297682} {
+			p = c + p*w
+		}
+	}
+	return p * x
 }

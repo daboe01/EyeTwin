@@ -3,13 +3,23 @@ package eye
 import (
 	"fmt"
 	"math"
+	"math/rand"
 )
 
 // bumpLayer: aus einem Krankheitsbild abgeleitete Punktbefunde auf einer Grenzfläche.
 type bumpLayer struct {
 	At   string // "tear" (Oberfläche) | "epi" (Epithel unter dem Tränenfilm)
 	G    GuttaeCfg
+	Pts  [][4]float64 // falls gesetzt: Punktliste {x, y, Ø mm, Höhe mm} statt Zufallsverteilung aus G
 	Name string
+}
+
+// roughZone: rauer Oberflächenbereich (konfluente Epitheldefekte), Höhen-RMS in µm, fleckig bedeckt.
+type roughZone struct {
+	RadiusMm, RMSUm, CorrUm, Coverage float64
+	RMS2Um, Corr2Um                   float64 // zweite, gröbere Komponente (Unregelmäßigkeit → HOA)
+	Seed                              int64
+	Name                              string
 }
 
 // Startwerte der Stadien (nicht an Patientendaten kalibriert).
@@ -33,10 +43,10 @@ var fuchsTable = []struct {
 var kcStageK = []float64{0, 48, 52, 54.5, 57}
 var kcThin = [][2]float64{{0, 0}, {48, 60}, {52, 110}, {54.5, 190}, {57, 290}, {62, 380}}
 
-// Oxford-Färbegrad 0–5: punktförmige Epitheldefekte (je Stufe etwa ½ log-Einheit mehr) und
-// Unregelmäßigkeit des Tränenfilms.
-var oxfordPEE = []float64{0, 0.25, 0.8, 2.5, 8, 25} // pro mm²
-var oxfordTearRMS = []float64{0, 0.06, 0.12, 0.2, 0.3, 0.4}
+// Oxford-Färbegrad 0–5: Zahl der punktförmigen Epitheldefekte auf der Hornhaut (je Stufe etwa
+// ½ log-Einheit mehr). Grad I–IV vorwiegend unten/peripher mit Aussparung des Zentrums,
+// Grad V auch zentral, dort teils konfluent (raue Oberfläche).
+var oxfordDots = []int{0, 10, 32, 100, 316, 1000}
 
 func interpK(k float64, base float64) float64 {
 	t := append([][2]float64(nil), kcThin...)
@@ -134,24 +144,39 @@ func deriveDiseases(c *Config) []string {
 		}
 		notes = append(notes, n)
 	}
-	// --- Sicca: Oxford-Grad ---
-	if s := cc.Sicca; s.Enable {
-		g := s.Oxford
+	// --- Sicca: Epitheldefekte (Oxford) und Tränenfilmstabilität getrennt ---
+	if sc := cc.Sicca; sc.Enable {
+		g := sc.Oxford
 		if g < 0 {
 			g = 0
 		}
 		if g > 5 {
 			g = 5
 		}
-		rms := oxfordTearRMS[g]
+		if n := oxfordDots[g]; n > 0 {
+			cc.extraBumps = append(cc.extraBumps, bumpLayer{At: "tear", Name: "punktförmige Epitheldefekte (Oxford)",
+				Pts: peePoints(n, g == 5, sc.Seed)})
+		}
+		if g == 5 {
+			cc.roughZones = append(cc.roughZones, roughZone{RadiusMm: 2.0, RMSUm: 0.3, CorrUm: 40, RMS2Um: 0.3, Corr2Um: 200, Coverage: 0.7, Seed: sc.Seed + 3,
+				Name: "konfluente zentrale Epitheldefekte"})
+		}
+		// Tränenfilm: glatt bis zur Aufrisszeit, danach zunehmend unregelmäßig
+		rms := 0.0
+		if sc.TBUTs > 0 && sc.BlinkS > sc.TBUTs {
+			rms = math.Min(0.5, 0.06*(sc.BlinkS-sc.TBUTs))
+		}
 		if rms > 0 && (!cc.TearBreakup.Enable || cc.TearBreakup.RMSUm < rms) {
-			cc.TearBreakup = ScreenCfg{Enable: true, RMSUm: rms, CorrUm: 400, RadiusMm: 5, Trans: 1, Seed: s.Seed}
+			cc.TearBreakup = ScreenCfg{Enable: true, RMSUm: rms, CorrUm: 400, RadiusMm: 5, Trans: 1, Seed: sc.Seed}
 		}
-		if oxfordPEE[g] > 0 {
-			cc.extraBumps = append(cc.extraBumps, bumpLayer{At: "epi", Name: "punktförmige Epitheldefekte",
-				G: GuttaeCfg{Density: oxfordPEE[g], DiamUm: 60, HeightUm: -3, RadiusMm: 5, Central: 0, Seed: s.Seed + 1}})
+		t := fmt.Sprintf("Sicca: Oxford-Grad %d (%d Epitheldefekte", g, oxfordDots[g])
+		if g == 5 {
+			t += ", zentral konfluent"
+		} else if g > 0 {
+			t += ", Zentrum weitgehend ausgespart"
 		}
-		notes = append(notes, fmt.Sprintf("Sicca Oxford-Grad %d: Tränenfilm-Dicken-RMS %.2f µm, %.2g Epitheldefekte/mm²", g, rms, oxfordPEE[g]))
+		t += fmt.Sprintf("); Tränenfilm: Aufrisszeit %.0f s, %.0f s nach Lidschlag → Dicken-RMS %.2f µm", sc.TBUTs, sc.BlinkS, rms)
+		notes = append(notes, t)
 	}
 	return notes
 }
@@ -161,4 +186,30 @@ func nz(v, d float64) float64 {
 		return d
 	}
 	return v
+}
+
+// peePoints verteilt n punktförmige Epitheldefekte (Ø 40–80 µm, Vertiefung der Oberfläche um
+// 0,5–1,5 µm) auf der Hornhaut (r ≤ 5,5 mm). Ohne Zentrum: Häufung unten und peripher.
+func peePoints(n int, center bool, seed int64) [][4]float64 {
+	rng := rand.New(rand.NewSource(seed + 100))
+	R := 5.5
+	pts := make([][4]float64, 0, n)
+	for len(pts) < n {
+		x, y := (2*rng.Float64()-1)*R, (2*rng.Float64()-1)*R
+		r := math.Hypot(x, y)
+		if r > R {
+			continue
+		}
+		w := 1.0
+		if !center {
+			w = (0.1 + 0.9*smooth(1.5, 3.5, r)) * (0.6 + 0.4*(-y/R+1)/2*2)
+		}
+		if rng.Float64()*1.4 > w {
+			continue
+		}
+		d := (40 + 40*rng.Float64()) * 1e-3
+		h := -(0.5 + rng.Float64()) * 1e-3
+		pts = append(pts, [4]float64{x, y, d, h})
+	}
+	return pts
 }

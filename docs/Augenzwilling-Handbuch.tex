@@ -302,11 +302,20 @@ Für drei Krankheitsbilder genügt ein Stadium; das Programm setzt daraus mehrer
 Größen. Die Zuordnungen sind Startwerte, angelehnt an die genannten Einteilungen, aber nicht an Patientendaten
 kalibriert. Was tatsächlich gesetzt wurde, steht unter \ui{Kennzahlen} $\rightarrow$ \ui{Modell}.
 
-\paragraph{Trockenes Auge, Oxford-Schema 0–V.} Der Färbegrad setzt die Unregelmäßigkeit des Tränenfilms
-(Dicken-RMS 0 / 0,06 / 0,12 / 0,20 / 0,30 / \SI{0.40}{\micro m}, Korrelationslänge \SI{400}{\micro m}) und
-punktförmige Epitheldefekte (0 / 0,25 / 0,8 / 2,5 / 8 / 25 pro mm², Ø \SI{60}{\micro m}, Tiefe \SI{3}{\micro m};
-je Stufe etwa eine halbe log-Einheit mehr, wie im Oxford-Schema). Ein manuell eingestellter, stärkerer
-Tränenfilm-Wert hat Vorrang.
+\paragraph{Trockenes Auge.} Zwei unabhängige Größen:
+\begin{itemize}
+  \item \textbf{Epitheldefekte, Oxford-Schema 0--V:} 0 / 10 / 32 / 100 / 316 / 1000 punktförmige Defekte auf der
+    Hornhaut (je Stufe etwa eine halbe log-Einheit mehr), Ø 40--\SI{80}{\micro m}, als Vertiefung der Oberfläche
+    um 0,5--\SI{1.5}{\micro m} (Grenzfläche Luft/Tränenfilm). Grad I--IV liegen vorwiegend unten und peripher, das
+    Zentrum (bis etwa \SI{1.5}{mm} Radius) bleibt weitgehend ausgespart. Bei Grad V ist das Zentrum mitbetroffen:
+    Zusätzlich ist die zentrale Oberfläche (Ø \SI{4}{mm}) zu etwa 70\,\% rau (fein \SI{0.3}{\micro m} RMS bei
+    \SI{40}{\micro m} Korrelationslänge, grob \SI{0.3}{\micro m} bei \SI{200}{\micro m}).
+  \item \textbf{Tränenfilmstabilität:} Bis zur eingestellten Aufrisszeit bleibt der Tränenfilm glatt, danach
+    nimmt seine Dicken-Unregelmäßigkeit um \SI{0.06}{\micro m} RMS je Sekunde zu (höchstens
+    \SI{0.5}{\micro m}, Korrelationslänge \SI{400}{\micro m}).
+\end{itemize}
+Bei \SI{4}{mm} Pupille: Oxford I--IV mit stabilem Tränenfilm ändern den Visus kaum (1,13), Oxford V ergibt 0,59.
+Aufrisszeit \SI{3}{s}: 2 / 5 / 8 / \SI{12}{s} nach dem Lidschlag ergeben 1,13 / 1,09 / 0,79 / 0,42.
 
 \paragraph{Keratokonus, Kopplung Krümmung~$\leftrightarrow$~Dicke.} Stadium nach Amsler-Krumeich (1--4) oder
 direkt Kmax bestimmt die Vorwölbung: Bei einem Gauß-Konus der Breite $\sigma$ nimmt die Scheitelbrechkraft um

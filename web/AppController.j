@@ -373,8 +373,6 @@ var AZLabelFont = nil;
     simButton = [self _barButton:@"Simulieren" x:x action:@selector(simulate:) bar:bar width:110];
     [simButton setKeyEquivalent:CPCarriageReturnCharacter];
     x += 118;
-    [self _barButton:@"Defokuskurve" x:x action:@selector(throughFocus:) bar:bar width:110];
-    x += 118;
     [self _barButton:@"Zurücksetzen" x:x action:@selector(resetDefaults:) bar:bar width:100];
     x += 108;
     [self _barButton:@"Speichern" x:x action:@selector(saveConfig:) bar:bar width:86];

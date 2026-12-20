@@ -31,7 +31,7 @@ func TestDiseaseStages(t *testing.T) {
 		}
 		note := ""
 		for _, n := range r.Notes {
-			if strings.Contains(n, "gekoppelt") || strings.HasPrefix(n, "Fuchs") || strings.HasPrefix(n, "Sicca") {
+			if strings.Contains(n, "gekoppelt") || strings.HasPrefix(n, "Fuchs") || strings.HasPrefix(n, "Sicca:") {
 				note = n
 			}
 		}
@@ -50,6 +50,18 @@ func TestDiseaseStages(t *testing.T) {
 	}
 	for g := 0; g <= 5; g++ {
 		g := g
-		run("Sicca Oxford "+string(rune('0'+g)), func(c *eye.Config) { c.Cornea.Sicca.Enable = true; c.Cornea.Sicca.Oxford = g })
+		run("Sicca Oxford "+string(rune('0'+g)), func(c *eye.Config) {
+			c.Cornea.Sicca.Enable = true
+			c.Cornea.Sicca.Oxford = g
+			c.Cornea.Sicca.TBUTs, c.Cornea.Sicca.BlinkS = 10, 3
+		})
+	}
+	for _, bl := range []float64{2, 5, 8, 12} {
+		bl := bl
+		run("Sicca TBUT 3 s, Lidschlag "+string(rune('0'+int(bl)%10)), func(c *eye.Config) {
+			c.Cornea.Sicca.Enable = true
+			c.Cornea.Sicca.Oxford = 0
+			c.Cornea.Sicca.TBUTs, c.Cornea.Sicca.BlinkS = 3, bl
+		})
 	}
 }

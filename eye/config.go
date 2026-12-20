@@ -54,6 +54,7 @@ type CorneaCfg struct {
 	Fuchs       FuchsCfg    `json:"fuchs"`
 	Sicca       SiccaCfg    `json:"sicca"`
 	extraBumps  []bumpLayer // aus Krankheitsbildern abgeleitete Punktbefunde (intern)
+	roughZones  []roughZone // aus Krankheitsbildern abgeleitete raue Oberflächenbereiche (intern)
 	Maps        MapsCfg     `json:"maps"`
 	TearBreakup ScreenCfg   `json:"tearBreakup"`
 	Guttae      GuttaeCfg   `json:"guttae"`
@@ -89,11 +90,14 @@ type FuchsCfg struct {
 	Seed          int64   `json:"seed"`
 }
 
-// SiccaCfg: trockenes Auge, Färbegrad nach Oxford (0–5).
+// SiccaCfg: trockenes Auge. Der Oxford-Grad (0–5) beschreibt die Epitheldefekte (Färbung),
+// die Tränenfilmstabilität (Aufrisszeit, Zeit seit Lidschlag) wird getrennt eingestellt.
 type SiccaCfg struct {
-	Enable bool  `json:"enable"`
-	Oxford int   `json:"oxford"`
-	Seed   int64 `json:"seed"`
+	Enable bool    `json:"enable"`
+	Oxford int     `json:"oxford"`
+	TBUTs  float64 `json:"tbutS"`  // Tränenfilm-Aufrisszeit (s), 0 = stabil
+	BlinkS float64 `json:"blinkS"` // Zeit seit dem letzten Lidschlag (s)
+	Seed   int64   `json:"seed"`
 }
 
 type MapCfg struct {
@@ -341,7 +345,7 @@ func Default() Config {
 			PostRFlat: 6.50, PostRSteep: 6.50, PostAxis: 0, PostQ: 0,
 			Keratoconus: KCCfg{AntUm: 60, PostUm: 90, X: 0.3, Y: -0.8, SigmaMm: 1.0, EpiCompPct: 30},
 			Fuchs:       FuchsCfg{Grade: 4, Seed: 13},
-			Sicca:       SiccaCfg{Oxford: 3, Seed: 17},
+			Sicca:       SiccaCfg{Oxford: 3, TBUTs: 10, BlinkS: 3, Seed: 17},
 			Maps: MapsCfg{
 				Anterior:  MapCfg{Kind: "elevation_bfs", Units: "um", BFSR: 7.8, Step: 0.1},
 				Posterior: MapCfg{Kind: "elevation_bfs", Units: "um", BFSR: 6.4, Step: 0.1},
