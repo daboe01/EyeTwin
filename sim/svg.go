@@ -232,10 +232,11 @@ func SchematicSVG(pr *Prepared) string {
 		sc = (420 - 40) / (2 * ymax)
 		H = 420
 	}
+	const T = 34.0 // Kopfzeile für Titel und Beschriftungen
 	X := func(z float64) float64 { return 20 + (z-zmin)*sc }
-	Y := func(y float64) float64 { return H/2 - y*sc }
+	Y := func(y float64) float64 { return T + H/2 - y*sc }
 	var b strings.Builder
-	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%.0f" height="%.0f" viewBox="0 0 %.0f %.0f"><rect width="100%%" height="100%%" fill="#ffffff"/>`, W, H+170, W, H+170)
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%.0f" height="%.0f" viewBox="0 0 %.0f %.0f"><rect width="100%%" height="100%%" fill="#ffffff"/>`, W, H+T+170, W, H+T+170)
 	fmt.Fprintf(&b, `<line x1="10" x2="%.0f" y1="%.1f" y2="%.1f" stroke="%s" stroke-dasharray="4 4"/>`, W-10, Y(0), Y(0), cGrid)
 	colors := map[string]string{"Hornhaut": "#2370cd", "Linse": "#00a888", "IOL": "#00a888", "Add-on-IOL": "#6a4ce2", "ICL": "#6a4ce2",
 		"Brille": "#666666", "Kontaktlinse": "#e24d8b", "Netzhaut": "#d28e05", "Iris": "#191919"}
@@ -278,6 +279,26 @@ func SchematicSVG(pr *Prepared) string {
 		fmt.Fprintf(&b, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#c2551c" stroke-width="0.8"/>`, ax, ay, tx, ty-10)
 		fmt.Fprintf(&b, `<text x="%.1f" y="%.1f" font-size="11" fill="#c2551c" text-anchor="middle" %s>DSAEK-Lentikel</text>`, tx, ty+2, font)
 	}
+	// Brillenglas als hellgrau gefüllter Körper zwischen Vorder- und Rückfläche
+	var glass []*optics.Surface
+	for _, s := range surfs {
+		if s.Group == "Brille" && s.Kind != optics.Dummy {
+			glass = append(glass, s)
+		}
+	}
+	if len(glass) >= 2 {
+		a, c := glass[0], glass[len(glass)-1]
+		var pts []string
+		for k := 0; k <= 60; k++ {
+			y := -8 + 16*float64(k)/60
+			pts = append(pts, fmt.Sprintf("%.1f,%.1f", X(a.Z(0, y)), Y(y)))
+		}
+		for k := 60; k >= 0; k-- {
+			y := -8 + 16*float64(k)/60
+			pts = append(pts, fmt.Sprintf("%.1f,%.1f", X(c.Z(0, y)), Y(y)))
+		}
+		fmt.Fprintf(&b, `<polygon points="%s" fill="#e9e9e9" stroke="none"><title>Brillenglas</title></polygon>`, strings.Join(pts, " "))
+	}
 	for _, s := range surfs {
 		col := colors[s.Group]
 		if col == "" {
@@ -318,7 +339,12 @@ func SchematicSVG(pr *Prepared) string {
 		fmt.Fprintf(&b, `<polyline points="%s" fill="none" stroke="%s" stroke-width="1.8"><title>%s</title></polyline>`, strings.Join(pts, " "), col, s.Name)
 		if !drawn[s.Group] {
 			drawn[s.Group] = true
-			fmt.Fprintf(&b, `<text x="%.1f" y="%.1f" font-size="11" fill="%s" text-anchor="middle" %s>%s</text>`, X(s.Z(0, semi)), Y(semi)-6, cInk, font, s.Group)
+			if s.Group == "Kontaktlinse" {
+				// links neben das Linsenende, damit die Beschriftung nicht die Hornhaut überdeckt
+				fmt.Fprintf(&b, `<text x="%.1f" y="%.1f" font-size="11" fill="%s" text-anchor="end" %s>%s</text>`, X(s.Z(0, semi))-6, Y(semi)+4, cInk, font, s.Group)
+			} else {
+				fmt.Fprintf(&b, `<text x="%.1f" y="%.1f" font-size="11" fill="%s" text-anchor="middle" %s>%s</text>`, X(s.Z(0, semi)), Y(semi)-6, cInk, font, s.Group)
+			}
 		}
 	}
 	// Strahlen (555 nm) in der y-z-Ebene
@@ -343,7 +369,7 @@ func SchematicSVG(pr *Prepared) string {
 	}
 	fmt.Fprintf(&b, `<text x="20" y="16" font-size="13" font-weight="bold" fill="%s" %s>Meridionalschnitt (vertikal) mit Strahlengang 555 nm</text>`, cInk, font)
 	// Inset: Hornhautschichten vergrößert (zentrale ±1 mm, z gedehnt)
-	iy := H + 10
+	iy := H + T + 10
 	ih := 150.0
 	iw := W - 40
 	fmt.Fprintf(&b, `<rect x="20" y="%.1f" width="%.1f" height="%.1f" fill="#f9f9f9" stroke="%s"/>`, iy, iw, ih, cGrid)
