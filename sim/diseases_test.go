@@ -41,6 +41,14 @@ func TestDiseaseStages(t *testing.T) {
 		g := g
 		run("Fuchs "+string(rune('0'+g)), func(c *eye.Config) { c.Cornea.Fuchs.Enable = true; c.Cornea.Fuchs.Grade = g })
 	}
+	for _, cct := range []float64{550, 575, 600, 625, 650, 675, 700, 725, 750} {
+		cct := cct
+		run("Fuchs 4 Pachy "+itoa(int(cct)), func(c *eye.Config) {
+			c.Cornea.Fuchs.Enable = true
+			c.Cornea.Fuchs.Grade = 4
+			c.Cornea.Fuchs.MeasuredCCTUm = cct
+		})
+	}
 	for s := 1; s <= 4; s++ {
 		s := s
 		run("Keratokonus St. "+string(rune('0'+s)), func(c *eye.Config) {
@@ -81,3 +89,4 @@ func TestDiseaseStages(t *testing.T) {
 		})
 	}
 }
+

@@ -88,7 +88,7 @@ func deriveDiseases(c *Config) []string {
 		}
 		thin := interpK(kmax, K0)
 		if kc.MinPachyUm > 0 {
-			thin = math.Max(0, cc.CCTUm+cc.EpiUm-kc.MinPachyUm)
+			thin = math.Max(0, cc.CCTUm-kc.MinPachyUm)
 		}
 		// Die Ausdünnung verteilt sich breiter als die vordere Vorwölbung (Rückfläche σ = 2·σ vorn),
 		// sonst würde die stark gekrümmte Rückfläche die Brechkraft des Konus fast aufheben.
@@ -101,7 +101,7 @@ func deriveDiseases(c *Config) []string {
 			st = fmt.Sprintf("Stadium %d, ", kc.Stage)
 		}
 		notes = append(notes, fmt.Sprintf("Keratokonus gekoppelt: %sKmax %.1f dpt (Basis %.1f dpt), dünnste Stelle ≈ %.0f µm (Ausdünnung %.0f µm) → Vorwölbung Stroma %.0f µm, Rückfläche %.0f µm",
-			st, kmax, K0, cc.CCTUm+cc.EpiUm-thin, thin, kc.AntUm, kc.PostUm))
+			st, kmax, K0, cc.CCTUm-thin, thin, kc.AntUm, kc.PostUm))
 	}
 	// --- Fuchs: Guttae ↔ Dicke ---
 	if f := cc.Fuchs; f.Enable {
@@ -113,36 +113,44 @@ func deriveDiseases(c *Config) []string {
 			g = len(fuchsTable) - 1
 		}
 		t := fuchsTable[g]
-		dCCT, hazeS, bullae := t.dCCT, t.hazeS, t.bullae
+		dCCT := t.dCCT
 		src := "aus dem Stadium"
 		if f.MeasuredCCTUm > 0 {
-			// gemessene Dicke → Ödem; Trübung und Bullae folgen der Dickenzunahme
-			dCCT = f.MeasuredCCTUm - (cc.CCTUm + cc.EpiUm)
-			hazeS = math.Max(0, math.Min(0.4, (dCCT-30)/300))
-			bullae = dCCT > 90
-			src = "gemessen"
+			dCCT = f.MeasuredCCTUm - cc.CCTUm // Pachymetrie inkl. Epithel, wie im Modell
+			src = fmt.Sprintf("gemessen %.0f µm", f.MeasuredCCTUm)
 		}
 		if g > 0 {
 			cc.Guttae = GuttaeCfg{Enable: true, Density: t.density, DiamUm: nz(cc.Guttae.DiamUm, 20), HeightUm: nz(cc.Guttae.HeightUm, 5),
 				RadiusMm: t.radiusMm, Central: t.central, Seed: f.Seed}
 		}
 		cc.CCTUm += dCCT
-		if hazeS > 0 {
+		// Ödemfolgen wachsen stetig mit der Dickenzunahme:
+		//   Stroma: Streuung S = 0,4·(1 − exp(−Δd/150 µm))
+		//   Epithel: Mikrozysten ab ≈ 40 µm, Bullae ab ≈ 100 µm Zunahme (weich einsetzend)
+		dd := math.Max(0, dCCT)
+		hazeS := 0.4 * (1 - math.Exp(-dd/150))
+		cyst := 60 * smooth(40, 160, dd)
+		bul := 20 * smooth(100, 220, dd)
+		if hazeS > 0.005 {
 			rms := 0.555 / (2 * math.Pi) * math.Sqrt(-math.Log(1-hazeS))
 			if !cc.Haze.Enable || cc.Haze.RMSUm < rms {
 				cc.Haze = ScreenCfg{Enable: true, RMSUm: rms, CorrUm: 15, RadiusMm: 4.5, Trans: 1, Seed: f.Seed + 1}
 			}
 		}
-		if bullae {
+		if cyst > 0.5 {
+			cc.extraBumps = append(cc.extraBumps, bumpLayer{At: "cyst", Name: "epitheliale Mikrozysten (Ödem)",
+				G: GuttaeCfg{Density: cyst, DiamUm: 25, HeightUm: 10, RadiusMm: 4, Central: 0.5, Seed: f.Seed + 3}})
+		}
+		if bul > 0.3 {
 			cc.extraBumps = append(cc.extraBumps, bumpLayer{At: "tear", Name: "epitheliale Bullae",
-				G: GuttaeCfg{Density: 20, DiamUm: 100, HeightUm: 8, RadiusMm: 3.5, Central: 0.5, Seed: f.Seed + 2}})
+				G: GuttaeCfg{Density: bul, DiamUm: 100, HeightUm: 8, RadiusMm: 3.5, Central: 0.5, Seed: f.Seed + 2}})
 		}
-		n := fmt.Sprintf("Fuchs Stadium %d (%s): Pachymetrie +%.0f µm (%s)", g, t.text, dCCT, src)
-		if hazeS > 0 {
-			n += fmt.Sprintf(", Stroma-Streuung S=%.2f", hazeS)
+		n := fmt.Sprintf("Fuchs Stadium %d (%s): Pachymetrie %+.0f µm (%s) → Stroma-Streuung S=%.2f", g, t.text, dCCT, src, hazeS)
+		if cyst > 0.5 {
+			n += fmt.Sprintf(", Mikrozysten %.0f/mm²", cyst)
 		}
-		if bullae {
-			n += ", epitheliale Bullae"
+		if bul > 0.3 {
+			n += fmt.Sprintf(", Bullae %.0f/mm²", bul)
 		}
 		notes = append(notes, n)
 	}

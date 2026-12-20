@@ -371,8 +371,11 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 			b = cachedBumps(bl.G)
 		}
 		target, dn := sTear, cc.NTear-1
-		if bl.At == "epi" {
+		switch bl.At {
+		case "epi":
 			target, dn = sEpi, cc.NEpi-cc.NTear
+		case "cyst": // flüssigkeitsgefüllte Hohlräume im Epithel
+			target, dn = sEpi, 1.336-cc.NEpi
 		}
 		target.Phase = append(target.Phase, func(x, y, lam float64) float64 { return dn * b.Height(x, y) })
 		if bl.Pts == nil {
