@@ -53,6 +53,7 @@ type CorneaCfg struct {
 	Keratoconus KCCfg       `json:"keratoconus"`
 	Fuchs       FuchsCfg    `json:"fuchs"`
 	Sicca       SiccaCfg    `json:"sicca"`
+	EBMD        EBMDCfg     `json:"ebmd"`
 	extraBumps  []bumpLayer // aus Krankheitsbildern abgeleitete Punktbefunde (intern)
 	roughZones  []roughZone // aus Krankheitsbildern abgeleitete raue Oberflächenbereiche (intern)
 	Maps        MapsCfg     `json:"maps"`
@@ -88,6 +89,14 @@ type FuchsCfg struct {
 	Grade         int     `json:"grade"`
 	MeasuredCCTUm float64 `json:"measuredCctUm"` // > 0: gemessene Pachymetrie statt der aus dem Stadium abgeleiteten
 	Seed          int64   `json:"seed"`
+}
+
+// EBMDCfg: Map-Dot-Fingerprint-Dystrophie (epitheliale Basalmembrandystrophie), Schweregrad 1–3.
+type EBMDCfg struct {
+	Enable  bool  `json:"enable"`
+	Grade   int   `json:"grade"`
+	Central bool  `json:"central"` // Zentrum (optische Achse) betroffen
+	Seed    int64 `json:"seed"`
 }
 
 // SiccaCfg: trockenes Auge. Der Oxford-Grad (0–5) beschreibt die Epitheldefekte (Färbung),
@@ -346,6 +355,7 @@ func Default() Config {
 			Keratoconus: KCCfg{AntUm: 60, PostUm: 90, X: 0.3, Y: -0.8, SigmaMm: 1.0, EpiCompPct: 30},
 			Fuchs:       FuchsCfg{Grade: 4, Seed: 13},
 			Sicca:       SiccaCfg{Oxford: 3, TBUTs: 10, BlinkS: 3, Seed: 17},
+			EBMD:        EBMDCfg{Grade: 2, Central: true, Seed: 23},
 			Maps: MapsCfg{
 				Anterior:  MapCfg{Kind: "elevation_bfs", Units: "um", BFSR: 7.8, Step: 0.1},
 				Posterior: MapCfg{Kind: "elevation_bfs", Units: "um", BFSR: 6.4, Step: 0.1},

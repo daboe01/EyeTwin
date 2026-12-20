@@ -114,6 +114,13 @@ function AZFormTabs()
         ["num", "gemessene Pachymetrie (µm, 0 = aus Stadium)", "cornea.fuchs.measuredCctUm"],
         ["note", "Kopplung: Das Stadium setzt Guttae und Dickenzunahme; eine gemessene Pachymetrie bestimmt stattdessen Ödem, Stromatrübung und Bullae."],
 
+        ["sec", "Map-Dot-Fingerprint-Dystrophie (EBMD)"],
+        ["chk", "aktiv", "cornea.ebmd.enable"],
+        ["pop", "Ausprägung", "cornea.ebmd.grade", [[1, "1 – leicht"], [2, "2 – mäßig"], [3, "3 – schwer"]]],
+        ["chk", "Zentrum betroffen", "cornea.ebmd.central"],
+        ["num", "Zufallssaat (Lage der Areale)", "cornea.ebmd.seed"],
+        ["note", "Fleckige Areale mit unregelmäßiger Epitheloberfläche (Maps), intraepithelialen Mikrozysten (Dots) und gekrümmten Leisten (Fingerprints)."],
+
         ["sec", "Descemetfalten"],
         ["chk", "aktiv", "cornea.folds.enable"],
         ["num", "Amplitude (µm)", "cornea.folds.ampUm"],

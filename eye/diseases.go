@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+
+	"augenzwilling/optics"
 )
 
 // bumpLayer: aus einem Krankheitsbild abgeleitete Punktbefunde auf einer Grenzfläche.
@@ -212,4 +214,111 @@ func peePoints(n int, center bool, seed int64) [][4]float64 {
 		pts = append(pts, [4]float64{x, y, d, h})
 	}
 	return pts
+}
+
+// --- Map-Dot-Fingerprint-Dystrophie ---------------------------------------------------------
+
+type ebmdPatch struct{ x, y, r float64 }
+
+var ebmdTable = []struct {
+	patches                       int
+	mapRMS, cystDens, fpAmp, fpPd float64
+	text                          string
+}{
+	{0, 0, 0, 0, 0, "keine"},
+	{2, 0.3, 20, 0.5, 120, "leicht"},
+	{3, 0.6, 60, 1.0, 110, "mäßig"},
+	{4, 1.0, 150, 1.5, 100, "schwer"},
+}
+
+// addEBMD legt die drei Komponenten der Map-Dot-Fingerprint-Dystrophie in fleckigen Arealen an:
+//
+//	Maps: unregelmäßige Epitheloberfläche (Höhen-RMS, Korrelationslänge 300 µm) und leichte Trübung,
+//	Dots: intraepitheliale Mikrozysten (Flüssigkeit, n ≈ 1,336 im Epithel n ≈ 1,40),
+//	Fingerprints: gekrümmte, parallele Leisten der Oberfläche (Periode ≈ 100–120 µm).
+func addEBMD(m *Model, cc CorneaCfg, sTear, sEpi *optics.Surface) {
+	e := cc.EBMD
+	if !e.Enable {
+		return
+	}
+	g := e.Grade
+	if g < 1 {
+		return
+	}
+	if g > 3 {
+		g = 3
+	}
+	t := ebmdTable[g]
+	rng := rand.New(rand.NewSource(e.Seed + 500))
+	var ps []ebmdPatch
+	if e.Central {
+		ps = append(ps, ebmdPatch{0.2 * (rng.Float64() - 0.5), 0.2 * (rng.Float64() - 0.5), 1.2})
+	}
+	for len(ps) < t.patches {
+		a, r := 2*math.Pi*rng.Float64(), 1.8+1.5*rng.Float64()
+		ps = append(ps, ebmdPatch{r * math.Cos(a), r * math.Sin(a), 0.8 + 0.7*rng.Float64()})
+	}
+	// fleckige Maske mit unregelmäßigem Rand
+	edge := cachedField(fmt.Sprintf("ebmdE%d", e.Seed), 12, 0.5, e.Seed+501)
+	mask := func(x, y float64) float64 {
+		w := 0.0
+		for _, p := range ps {
+			d := math.Hypot(x-p.x, y-p.y) / p.r
+			d += 0.25 * edge.EvalBilinear(x, y)
+			w = math.Max(w, 1-smooth(0.8, 1.1, d))
+		}
+		return w
+	}
+	um := 1e-3
+	dnS := cc.NTear - 1
+	// Maps
+	mapF := cachedField(fmt.Sprintf("ebmdM%d", e.Seed), 12, 0.3, e.Seed+502)
+	haze := cachedField(fmt.Sprintf("ebmdH%d", e.Seed), 12, 0.015, e.Seed+503)
+	aMap := t.mapRMS * um
+	aHaze := OPDForScatter(0.05 * float64(g))
+	// Fingerprints: konzentrische Leisten um je einen Punkt außerhalb des Areals → gekrümmte Linien
+	type fp struct{ cx, cy float64 }
+	var fps []fp
+	for _, p := range ps {
+		a := 2 * math.Pi * rng.Float64()
+		fps = append(fps, fp{p.x + 2.5*p.r*math.Cos(a), p.y + 2.5*p.r*math.Sin(a)})
+	}
+	aFP := t.fpAmp * um
+	pd := t.fpPd * um
+	sTear.Phase = append(sTear.Phase, func(x, y, lam float64) float64 {
+		w := mask(x, y)
+		if w <= 0 {
+			return 0
+		}
+		// nächstgelegenes Areal bestimmt die Leistenrichtung
+		best, bd := 0, math.Inf(1)
+		for i, p := range ps {
+			if d := math.Hypot(x-p.x, y-p.y) / p.r; d < bd {
+				best, bd = i, d
+			}
+		}
+		rr := math.Hypot(x-fps[best].cx, y-fps[best].cy)
+		h := aMap*mapF.EvalBilinear(x, y) + aFP*math.Cos(2*math.Pi*rr/pd)
+		return w * (dnS*h + aHaze*haze.EvalBilinear(x, y))
+	})
+	// Dots: Mikrozysten im Epithel
+	var pts [][4]float64
+	for _, p := range ps {
+		n := int(t.cystDens * math.Pi * p.r * p.r)
+		for k := 0; k < n; k++ {
+			a, r := 2*math.Pi*rng.Float64(), p.r*math.Sqrt(rng.Float64())
+			pts = append(pts, [4]float64{p.x + r*math.Cos(a), p.y + r*math.Sin(a), (20 + 30*rng.Float64()) * um, (5 + 10*rng.Float64()) * um})
+		}
+	}
+	if len(pts) > 0 {
+		b := optics.NewBumpsFrom(pts)
+		dnC := 1.336 - cc.NEpi
+		sEpi.Phase = append(sEpi.Phase, func(x, y, lam float64) float64 { return dnC * b.Height(x, y) })
+	}
+	cen := "Zentrum frei"
+	if e.Central {
+		cen = "Zentrum betroffen"
+	}
+	m.note("Map-Dot-Fingerprint-Dystrophie %s (%s): %d Areale; Maps %.1f µm RMS, %d Mikrozysten, Fingerprint-Leisten %.1f µm (Periode %.0f µm)",
+		t.text, cen, len(ps), t.mapRMS, len(pts), t.fpAmp, t.fpPd)
 }

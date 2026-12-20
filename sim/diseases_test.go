@@ -31,7 +31,7 @@ func TestDiseaseStages(t *testing.T) {
 		}
 		note := ""
 		for _, n := range r.Notes {
-			if strings.Contains(n, "gekoppelt") || strings.HasPrefix(n, "Fuchs") || strings.HasPrefix(n, "Sicca:") {
+			if strings.Contains(n, "gekoppelt") || strings.HasPrefix(n, "Fuchs") || strings.HasPrefix(n, "Sicca:") || strings.HasPrefix(n, "Map-Dot") {
 				note = n
 			}
 		}
@@ -55,6 +55,16 @@ func TestDiseaseStages(t *testing.T) {
 			c.Cornea.Sicca.Oxford = g
 			c.Cornea.Sicca.TBUTs, c.Cornea.Sicca.BlinkS = 10, 3
 		})
+	}
+	for g := 1; g <= 3; g++ {
+		for _, cen := range []bool{false, true} {
+			g, cen := g, cen
+			name := "MDF " + string(rune('0'+g))
+			if cen {
+				name += " zentral"
+			}
+			run(name, func(c *eye.Config) { c.Cornea.EBMD = eye.EBMDCfg{Enable: true, Grade: g, Central: cen, Seed: 23} })
+		}
 	}
 	for _, bl := range []float64{2, 5, 8, 12} {
 		bl := bl

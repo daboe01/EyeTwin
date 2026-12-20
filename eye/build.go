@@ -340,6 +340,7 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		m.note("Cornea guttata: %d Guttae (Dichte %.0f/mm², Ø %.0f µm, Höhe %.0f µm)%s", b.Count(), gt.Density, gt.DiamUm, gt.HeightUm,
 			map[bool]string{true: fmt.Sprintf(", im Transplantat (Ø %.1f mm) entfernt", 2*clear), false: ""}[clear > 0])
 	}
+	addEBMD(m, cc, sTear, sEpi)
 	for _, rz := range cc.roughZones {
 		rz := rz
 		f := cachedField(fmt.Sprintf("rough%d", rz.Seed), 12, rz.CorrUm*um, rz.Seed)
