@@ -110,6 +110,23 @@ function AZToPNG(dataURL, callback)
     img.src = dataURL;
 }
 
+// Foto über ein <img> laden (der Browser wendet die EXIF-Ausrichtung an) und als JPEG neu kodieren
+function AZPrepPhoto(dataURL, maxPx, callback)
+{
+    var img = new Image();
+    img.onload = function()
+    {
+        var w = img.naturalWidth, h = img.naturalHeight, f = Math.min(1, maxPx / Math.max(w, h));
+        var c = document.createElement("canvas");
+        c.width = Math.round(w * f);
+        c.height = Math.round(h * f);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        callback(c.toDataURL("image/jpeg", 0.92), c.width, c.height);
+    };
+    img.onerror = function() { callback(null, 0, 0); };
+    img.src = dataURL;
+}
+
 function AZDownload(name, text)
 {
     var blob = new Blob([text], { type: "application/json" });
@@ -633,6 +650,24 @@ var AZLabelFont = nil;
     var f = fields[[sender tag]], me = self;
     AZPickFile(f.accept, f.mode, function(data, name, size)
     {
+        if (f.path === "image.dataUrl")
+        {
+            // Fotos: Ausrichtung (EXIF) wie im Browser übernehmen und auf höchstens 2400 px verkleinern
+            AZPrepPhoto(data, 2400, function(d2, w, h)
+            {
+                AZSet(config, f.path, d2 || data);
+                [f.control setStringValue:name + (w ? " (" + w + " × " + h + " px)" : "")];
+                [me _pushFormsIntoConfig];
+                AZSet(config, f.path, d2 || data);
+                AZSet(config, "image.source", "upload");
+                if (config.image.widthArcmin <= 60)
+                    AZSet(config, "image.widthArcmin", 600);
+                [me _pullConfigIntoForms];
+                [me setStatus:@"Bild geladen – Bildbreite " + config.image.widthArcmin + "′ (" + AZFmt(config.image.widthArcmin / 60, 1) + "° Sehwinkel). „Simulieren“ drücken."];
+                AZFlush();
+            });
+            return;
+        }
         AZSet(config, f.path, data);
         [f.control setStringValue:name + " (" + Math.round(size / 1024) + " kB)"];
         if (f.path === "image.dataUrl")

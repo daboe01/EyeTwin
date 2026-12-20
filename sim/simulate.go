@@ -313,9 +313,25 @@ func Simulate(c eye.Config) (*Result, error) {
 
 	// --- Bild ---
 	var img *Img
+	// Große Bilder (Fotos über mehrere Grad): Bildraster vergröbern (2er-Potenzen), PSF entsprechend binnen
+	kBin := 1
+	if c.Image.Source == "upload" && c.Image.DataURL != "" {
+		for c.Image.WidthArcmin/(dth*float64(kBin)) > 1400 && kBin < 16 && N/(2*kBin) >= 64 {
+			kBin *= 2
+		}
+	}
+	idth := dth * float64(kBin)
+	iN := N
+	if kBin > 1 {
+		for ch := 0; ch < 3; ch++ {
+			chPSF[ch] = binPSF(chPSF[ch], N, kBin)
+		}
+		iN = N / kBin
+		res.Notes = append(res.Notes, fmt.Sprintf("Großes Bild: Netzhautbild mit %.2f′/Pixel gerechnet (PSF-Raster %.2f′)", idth, dth))
+	}
 	if c.Image.Source == "upload" && c.Image.DataURL != "" {
 		var note string
-		img, note, err = DecodeImage(c.Image.DataURL, c.Image.WidthArcmin, dth, 1400)
+		img, note, err = DecodeImage(c.Image.DataURL, c.Image.WidthArcmin, idth, 1400)
 		if err != nil {
 			return nil, err
 		}
@@ -326,13 +342,17 @@ func Simulate(c eye.Config) (*Result, error) {
 		img = LandoltChart(c.Image.Rows, dth, c.Image.Contrast, c.Image.Seed)
 	}
 	// PSF-Ausschnitt (Energie ≥ 99.5 % bzw. max. Größe)
-	K := cropSize(lumPSF, N, img.W, img.H)
+	cropRef := lumPSF
+	if kBin > 1 {
+		cropRef = binPSF(lumPSF, N, kBin)
+	}
+	K := cropSize(cropRef, iN, img.W, img.H)
 	out := newImg(img.W, img.H, 0)
-	out.Arcmin = dth
+	out.Arcmin = idth
 	out.Labels = img.Labels
 	trans := 0.0
 	for ch := 0; ch < 3; ch++ {
-		crop, inside, total := cropPSF(chPSF[ch], N, K)
+		crop, inside, total := cropPSF(chPSF[ch], iN, K)
 		veil := total - inside
 		out.C[ch] = Convolve(img.C[ch], img.W, img.H, crop, K, veil)
 		trans += total / 3
@@ -356,7 +376,7 @@ func Simulate(c eye.Config) (*Result, error) {
 	}
 	drawLabels(img, 0.25)
 	drawLabels(out, 0.25)
-	umpp := pr.Geo.RetinaUmPerArcmin * dth
+	umpp := pr.Geo.RetinaUmPerArcmin * idth
 	if c.Sim.ShowFovea {
 		drawFovea(out, umpp)
 	}
@@ -364,7 +384,7 @@ func Simulate(c eye.Config) (*Result, error) {
 	res.InputImage = EncodePNG(img, false, 1)
 	res.RetinaImage = EncodePNG(out, c.Sim.Retinal, 1)
 	res.UmPerPixel = umpp
-	res.ArcminPerPixel = dth
+	res.ArcminPerPixel = idth
 	res.ImageWidth, res.ImageHeight = img.W, img.H
 
 	// --- PSF-Bild (Luminanz, log) ---
@@ -1020,4 +1040,16 @@ func (pr *Prepared) untilt(cd *coarseData) {
 			}
 		}
 	}
+}
+
+// binPSF fasst k×k Pixel der zentrierten PSF zusammen (Energie bleibt erhalten, Zentrum bleibt bei N/2).
+func binPSF(p []float64, N, k int) []float64 {
+	M := N / k
+	o := make([]float64, M*M)
+	for y := 0; y < N; y++ {
+		for x := 0; x < N; x++ {
+			o[(y/k)*M+x/k] += p[y*N+x]
+		}
+	}
+	return o
 }

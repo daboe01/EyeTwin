@@ -583,7 +583,11 @@ Durchmesser $d$ macht den zentralen Bereich klar. Der Vergleich der Beispielfäl
   \item \textbf{Eigenes Bild:} PNG, JPEG oder GIF über \ui{Bilddatei} laden; die \ui{Bildbreite} in
         Bogenminuten legt den Sehwinkel fest. Anhaltspunkte: Buchstabe Visus 1,0 = 5\arcmin{} hoch;
         Zeitungsschrift in \SI{40}{cm} $\approx$ 15–20\arcmin; Gesicht in \SI{2}{m} $\approx$ 4–5°.
-        Das Bild wird auf höchstens 1400 Pixel abgetastet, bei 0,15\arcmin/Pixel also etwa 3,5°.
+        Beim Laden wird die Ausrichtung des Fotos (EXIF, Handyfotos) übernommen, das Bild auf höchstens
+        2400 Pixel verkleinert und eine Bildbreite unter 60\arcmin{} auf 600\arcmin{} (10°) gesetzt. Ein ganzes
+        Foto in 1° Sehwinkel sieht für jedes Auge unscharf aus: Bei Visus 1,0 werden nur etwa 60 Bildpunkte
+        über die Breite aufgelöst. Breite Bilder werden automatisch mit gröberer Abtastung gerechnet
+        (0,3 / 0,6 / 1,2\arcmin{} je Pixel, die PSF wird entsprechend zusammengefasst), höchstens 1400 Pixel breit.
 \end{itemize}
 
 \subsection{Darstellung}
