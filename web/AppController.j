@@ -1034,6 +1034,12 @@ var AZLabelFont = nil;
 - (void)simulate:(id)sender
 {
     if (busy || !config) return;
+    if (sender && toolView && ![toolView isHidden])
+    {
+        // aus einem Werkzeug heraus: Ergebnisse zeigen (Editor-Befunde gemäß Häkchen)
+        [self closeTool:nil];
+        [rightTabs selectTabViewItemAtIndex:0];
+    }
     [self _pushFormsIntoConfig];
     [self setBusy:YES];
     [self setStatus:@"Raytracing und Beugungsrechnung laufen …"];
@@ -1708,7 +1714,7 @@ var AZLabelFont = nil;
     [self _edSelect:edc.kind value:"thickness"];
     [self _edSync];
     [edc.use setState:CPOnState];
-    [edStatus setStringValue:@"OCT-Dickenkarte übernommen (Bowman/Stroma: Dicke, " + AZFmt(r.min, 0) + " … " + AZFmt(r.max, 0) + " µm) – „Übernehmen & simulieren“ rechnet damit."];
+    [edStatus setStringValue:@"OCT-Dickenkarte übernommen (Bowman/Stroma: Dicke, " + AZFmt(r.min, 0) + " … " + AZFmt(r.max, 0) + " µm) – oben „Übernehmen & simulieren“ rechnet damit."];
     [self _showTool:"editor"];
 }
 
@@ -1850,7 +1856,7 @@ var AZLabelFont = nil;
     btn("Foto entfernen", @selector(_edPhotoRemove:), x + 152, 148);
     y += 32;
     fld("Limbus-Ø / WTW (mm)", 11.8, "wtw");
-    lab("Deckkraft", y);
+    lab("Foto-Deckkraft", y);
     var sl = [[CPSlider alloc] initWithFrame:CGRectMake(x + lw, y + 2, cw, 24)];
     [sl setMinValue:0.1];
     [sl setMaxValue:1.0];
@@ -1882,7 +1888,12 @@ var AZLabelFont = nil;
     [doc addSubview:use];
     edc.use = use;
     y += 30;
-    var go = btn("Übernehmen & simulieren", @selector(_edApply:), x, 300);
+    var hint = [CPTextField labelWithTitle:@"Oben „Übernehmen & simulieren“ (oder „Simulieren“) rechnet mit den Befunden und zeigt das Netzhautbild."];
+    [hint setLineBreakMode:CPLineBreakByWordWrapping];
+    [hint setFont:[CPFont systemFontOfSize:11.0]];
+    [hint setTextColor:[CPColor grayColor]];
+    [hint setFrame:CGRectMake(x, y, 300, 32)];
+    [doc addSubview:hint];
     y += 40;
 
     [doc setFrameSize:CGSizeMake(925, MAX(y, 840))];
