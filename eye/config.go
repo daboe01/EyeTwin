@@ -96,7 +96,8 @@ type EBMDCfg struct {
 	Enable  bool  `json:"enable"`
 	Grade   int   `json:"grade"`
 	Central bool  `json:"central"` // Zentrum (optische Achse) betroffen
-	Seed    int64 `json:"seed"`
+	State   int64 `json:"state"`   // Tag/Zustand: wechselt die Form der Epitheloberfläche (Schwankung)
+	Seed    int64 `json:"seed"`    // Lage der Areale
 }
 
 // SiccaCfg: trockenes Auge. Der Oxford-Grad (0–5) beschreibt die Epitheldefekte (Färbung),

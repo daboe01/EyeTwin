@@ -272,7 +272,9 @@ func addEBMD(m *Model, cc CorneaCfg, sTear, sEpi *optics.Surface) {
 	um := 1e-3
 	dnS := cc.NTear - 1
 	// Maps
-	mapF := cachedField(fmt.Sprintf("ebmdM%d", e.Seed), 12, 0.3, e.Seed+502)
+	st := e.State * 7919
+	mapF := cachedField(fmt.Sprintf("ebmdM%d_%d", e.Seed, e.State), 12, 0.3, e.Seed+502+st)
+	broadF := cachedField(fmt.Sprintf("ebmdB%d_%d", e.Seed, e.State), 12, 1.0, e.Seed+504+st)
 	haze := cachedField(fmt.Sprintf("ebmdH%d", e.Seed), 12, 0.015, e.Seed+503)
 	aMap := t.mapRMS * um
 	aHaze := OPDForScatter(0.05 * float64(g))
@@ -298,9 +300,21 @@ func addEBMD(m *Model, cc CorneaCfg, sTear, sEpi *optics.Surface) {
 			}
 		}
 		rr := math.Hypot(x-fps[best].cx, y-fps[best].cy)
-		h := aMap*mapF.EvalBilinear(x, y) + aFP*math.Cos(2*math.Pi*rr/pd)
+		h := aFP * math.Cos(2*math.Pi*rr/pd)
 		return w * (dnS*h + aHaze*haze.EvalBilinear(x, y))
 	})
+	// Maps: unregelmäßige Epitheloberfläche als echte Flächenform (geraytract) → unregelmäßiger
+	// Astigmatismus und schwankende Refraktion; Tränenfilm und Epitheloberfläche folgen gemeinsam.
+	aBroad := 2 * aMap
+	surf := func(x, y float64) float64 {
+		w := mask(x, y)
+		if w <= 0 {
+			return 0
+		}
+		return -w * (aMap*mapF.EvalBilinear(x, y) + aBroad*broadF.EvalBilinear(x, y))
+	}
+	addExtra(sTear, surf)
+	addExtra(sEpi, surf)
 	// Dots: Mikrozysten im Epithel
 	var pts [][4]float64
 	for _, p := range ps {
@@ -319,6 +333,6 @@ func addEBMD(m *Model, cc CorneaCfg, sTear, sEpi *optics.Surface) {
 	if e.Central {
 		cen = "Zentrum betroffen"
 	}
-	m.note("Map-Dot-Fingerprint-Dystrophie %s (%s): %d Areale; Maps %.1f µm RMS, %d Mikrozysten, Fingerprint-Leisten %.1f µm (Periode %.0f µm)",
-		t.text, cen, len(ps), t.mapRMS, len(pts), t.fpAmp, t.fpPd)
+	m.note("Map-Dot-Fingerprint-Dystrophie %s (%s, Zustand %d): %d Areale; Maps %.1f µm RMS fein (0,3 mm) + doppelt grob (1 mm), %d Mikrozysten, Fingerprint-Leisten %.1f µm (Periode %.0f µm)",
+		t.text, cen, e.State, len(ps), t.mapRMS, len(pts), t.fpAmp, t.fpPd)
 }

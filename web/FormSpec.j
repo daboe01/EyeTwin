@@ -118,8 +118,9 @@ function AZFormTabs()
         ["chk", "aktiv", "cornea.ebmd.enable"],
         ["pop", "Ausprägung", "cornea.ebmd.grade", [[1, "1 – leicht"], [2, "2 – mäßig"], [3, "3 – schwer"]]],
         ["chk", "Zentrum betroffen", "cornea.ebmd.central"],
+        ["num", "Zustand / Tag (0, 1, 2 …)", "cornea.ebmd.state"],
         ["num", "Zufallssaat (Lage der Areale)", "cornea.ebmd.seed"],
-        ["note", "Fleckige Areale mit unregelmäßiger Epitheloberfläche (Maps), intraepithelialen Mikrozysten (Dots) und gekrümmten Leisten (Fingerprints)."],
+        ["note", "Fleckige Areale mit unregelmäßiger Epitheloberfläche (Maps), intraepithelialen Mikrozysten (Dots) und gekrümmten Leisten (Fingerprints). „Zustand“ ändert die Form der locker haftenden Epitheloberfläche bei gleicher Lage der Areale – so lassen sich schwankende Refraktion und Sehschärfe zeigen."],
 
         ["sec", "Descemetfalten"],
         ["chk", "aktiv", "cornea.folds.enable"],

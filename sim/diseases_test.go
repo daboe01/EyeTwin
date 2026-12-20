@@ -66,6 +66,12 @@ func TestDiseaseStages(t *testing.T) {
 			run(name, func(c *eye.Config) { c.Cornea.EBMD = eye.EBMDCfg{Enable: true, Grade: g, Central: cen, Seed: 23} })
 		}
 	}
+	for st := int64(0); st < 5; st++ {
+		st := st
+		run("MDF 2 zentral Tag "+string(rune('0'+st)), func(c *eye.Config) {
+			c.Cornea.EBMD = eye.EBMDCfg{Enable: true, Grade: 2, Central: true, Seed: 23, State: st}
+		})
+	}
 	for _, bl := range []float64{2, 5, 8, 12} {
 		bl := bl
 		run("Sicca TBUT 3 s, Lidschlag "+string(rune('0'+int(bl)%10)), func(c *eye.Config) {
