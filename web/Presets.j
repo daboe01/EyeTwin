@@ -15,10 +15,10 @@ function AZPresets()
         ["Keratokonus mit weicher KL", function(c) { c.cornea.keratoconus.enable = true; c.view.pupilMm = 5; c.contact.enable = true; c.contact.type = "soft"; c.contact.sph = -2.75; c.contact.thickUm = 100; c.contact.n = 1.43; }],
         ["Trockenes Auge (Tränenfilmaufriss)", function(c) { c.cornea.tearBreakup.enable = true; c.cornea.tearBreakup.rmsUm = 0.5; c.view.pupilMm = 5; }],
         ["Fuchs-Dystrophie (Guttae + Ödem)", function(c) { c.cornea.guttae.enable = true; c.cornea.guttae.density = 800; c.cornea.haze.enable = true; c.cornea.cctUm = 640; c.view.pupilMm = 4; c.sim.gridN = 1024; }],
-        ["Fuchs nach DMEK", function(c) { c.cornea.guttae.enable = true; c.cornea.guttae.density = 800; c.keratoplasty.type = "dmek"; c.view.pupilMm = 4; c.sim.gridN = 1024; }],
-        ["DMEK mit Transplantatfalten", function(c) { c.keratoplasty.type = "dmek"; c.keratoplasty.dmek.folds.enable = true; c.keratoplasty.dmek.folds.ampUm = 6; c.view.pupilMm = 4; }],
-        ["DSAEK (Hyperopieshift)", function(c) { c.keratoplasty.type = "dsaek"; c.view.pupilMm = 4; }],
-        ["PKP mit hohem Astigmatismus", function(c) { c.keratoplasty.type = "pk"; c.view.pupilMm = 4; }],
+        ["Fuchs nach DMEK", function(c) { c.cornea.guttae.enable = true; c.cornea.guttae.density = 800; c.keratoplasty.dmek.enable = true; c.view.pupilMm = 4; c.sim.gridN = 1024; }],
+        ["DMEK mit Transplantatfalten", function(c) { c.keratoplasty.dmek.enable = true; c.keratoplasty.dmek.folds.enable = true; c.keratoplasty.dmek.folds.ampUm = 6; c.view.pupilMm = 4; }],
+        ["DSAEK (Hyperopieshift)", function(c) { c.keratoplasty.dsaek.enable = true; c.view.pupilMm = 4; }],
+        ["PKP mit hohem Astigmatismus", function(c) { c.keratoplasty.pk.enable = true; c.view.pupilMm = 4; }],
         ["Kernkatarakt (mittel, RGB)", function(c) { c.lens.cataract.enable = true; c.lens.cataract.nuclear = 0.6; c.lens.cataract.brunescence = 0.6; c.sim.spectral = "rgb"; c.sim.gridN = 1024; }],
         ["Hintere Schalentrübung (PSC), Pupille 3 mm", function(c) { c.lens.cataract.enable = true; c.lens.cataract.nuclear = 0.1; c.lens.cataract.brunescence = 0.1; c.lens.cataract.psc = 0.7; c.view.pupilMm = 3; c.sim.gridN = 1024; }],
         ["Rindenkatarakt (Speichen), Pupille 6 mm", function(c) { c.lens.cataract.enable = true; c.lens.cataract.nuclear = 0.1; c.lens.cataract.brunescence = 0.1; c.lens.cataract.cortical = 0.8; c.view.pupilMm = 6; c.sim.gridN = 1024; }],
@@ -33,6 +33,6 @@ function AZPresets()
         ["Nachstar (Fibrose)", function(c) { c.lens.type = "iol"; c.pco.enable = true; c.pco.severity = 0.6; c.sim.gridN = 1024; }],
         ["Nachstar nach YAG-Kapsulotomie", function(c) { c.lens.type = "iol"; c.pco.enable = true; c.pco.severity = 0.6; c.pco.yagMm = 3.5; c.sim.gridN = 1024; }],
         ["Lesen 40 cm, phak, 45 Jahre (1,5 dpt Akk.)", function(c) { c.view.objectDistM = 0.4; c.view.accommodationD = 1.5; }],
-        ["DSAEK mit Interface-Trübung", function(c) { c.keratoplasty.type = "dsaek"; c.view.pupilMm = 4; var d = c.keratoplasty.dsaek; d.scatterFine = 0.15; d.scatterCoarse = 0.15; d.ifIrregUm = 4; d.postIrregUm = 1.5; d.hostHazeS = 0.15; }]
+        ["DSAEK mit Interface-Trübung", function(c) { c.keratoplasty.dsaek.enable = true; c.view.pupilMm = 4; var d = c.keratoplasty.dsaek; d.scatterFine = 0.15; d.scatterCoarse = 0.15; d.ifIrregUm = 4; d.postIrregUm = 1.5; d.hostHazeS = 0.15; }]
     ];
 }

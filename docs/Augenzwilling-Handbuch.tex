@@ -298,8 +298,8 @@ Der Reiter enthält oben \enquote{Messdaten} mit \ui{Messdaten importieren (Topo
 Pachymetrie) sowie Schichtdicken und Brechzahlen. Die Krankheitsbilder stehen im eigenen Reiter
 \ui{Erkrankungen} (Abschnitt~\ref{sec:krankheitsbilder}).
 
-Aufklappbar sind die Krankheitsbilder im Reiter \ui{Erkrankungen} sowie im Reiter \ui{Linse/IOL} die
-Abschnitte Katarakt, IOL im Kapselsack, Add-on-IOL/ICL und Nachstar; ein \enquote{\textbullet\ aktiv} hinter dem Titel
+Aufklappbar sind die Krankheitsbilder im Reiter \ui{Erkrankungen}, die Verfahren im Reiter \ui{KPL} sowie
+im Reiter \ui{Linse/IOL} die Abschnitte Katarakt, IOL im Kapselsack, Add-on-IOL/ICL und Nachstar; ein \enquote{\textbullet\ aktiv} hinter dem Titel
 zeigt, dass der Abschnitt in die Rechnung eingeht. Die übrigen Reiter haben feste Abschnitte.
 Zahlenfelder mit festem Wertebereich (z.\,B.\ Streuanteile $S$ 0–1, DSAEK-Dezentrierung $\pm\SI{3}{mm}$)
 werden beim Simulieren begrenzt; die Statuszeile nennt die geänderten Werte.
@@ -478,6 +478,11 @@ Eine gaußförmige Vorwölbung an der Position $(x,y)$ mit Breite $\sigma$:
 \end{description}
 
 \section{Reiter \enquote{KPL} (Keratoplastik)}
+
+PKP, DSAEK und DMEK haben je einen eigenen aufklappbaren Abschnitt mit Schalter \ui{aktiv} und lassen sich
+kombinieren – etwa DSAEK oder DMEK nach perforierender Keratoplastik. Das hintere Transplantat liegt dann an
+der Rückfläche des PKP-Transplantats; das DSAEK-Interface folgt dieser Fläche. Konfigurationen älterer Versionen
+(ein einziges Verfahren) werden beim Laden übernommen.
 
 \begin{description}[style=nextline,leftmargin=0pt]
 \item[Perforierende Keratoplastik (PKP)]
@@ -734,7 +739,9 @@ EDOF (SA) & verbreiterter Gipfel zur Nähe hin\\
   \caption{Schnittbild nach perforierender Keratoplastik: Meridionalschnitt mit Strahlengang (oben) und vergrößerte Hornhautschichten (unten).}\label{abb:schnitt}
 \end{figure}
 Vertikaler Meridionalschnitt mit Hornhaut, Iris, Linse/IOL, Brille, Kontaktlinse und Netzhaut sowie
-sieben Strahlen (\SI{555}{nm}) durch die Pupille. Ein DSAEK-Lentikel erscheint als orange gefülltes Band
+sieben Strahlen (\SI{555}{nm}) durch die Pupille. Solange der Reiter sichtbar ist, wird das Bild beim
+Wählen des Reiters und kurz nach jeder Eingabe neu gezeichnet (nur Modell und Strahlengang, ohne
+Beugungsrechnung); Netzhautbild und Kennzahlen gelten weiter für die letzte Simulation. Ein DSAEK-Lentikel erscheint als orange gefülltes Band
 zwischen Interface und Transplantat-Rückfläche (mit Dezentrierung). Darunter die Hornhautschichten im Zentrum ($\pm\SI{1.5}{mm}$)
 mit stark überhöhter Tiefe – hier sieht man z.\,B.\ Epitheldicke, Keratokonus-Profil oder DSAEK-Lentikel.
 
@@ -999,7 +1006,7 @@ vorzuziehen.
     Rückfläche verzerrt.
   \item Die Interface-Linie zwischen Wirt und Transplantat wird nicht segmentiert; ihre Streuung wird über die
     DSAEK-Parameter eingestellt (Abschnitt Keratoplastik).
-  \item Ist im Reiter KPL DSAEK gewählt, korrigiert die Karte den dort modellierten Lentikel auf den
+  \item Ist im Reiter KPL DSAEK aktiv, korrigiert die Karte den dort modellierten Lentikel auf den
     gemessenen Verlauf. Nach Änderung der Hornhautgeometrie im Modell die OCT-Karte neu übernehmen.
 \end{itemize}
 

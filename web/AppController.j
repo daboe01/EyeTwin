@@ -19,6 +19,8 @@
 
 var AZTrees = [];
 var AZTreeMode = false;
+var AZQuietPush = false;   // Formular → Konfiguration ohne Rückschreiben in die Felder (Live-Vorschau)
+var AZSchemSeq = 0, AZSchemKey = null, AZSchemTimer = null;
 
 // "pfad" → Wahrheitswert, "pfad=wert" → Vergleich (z. B. "lens.type=iol")
 function AZIsOn(cfg, spec)
@@ -536,7 +538,7 @@ var AZLabelFont = nil;
         [scroll setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
         var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(frame) - 18, 100)];
         // aufklappbare Abschnitte nur bei den Erkrankungen, sonst feste Überschriften
-        AZTreeMode = tabs[t][0] === "Erkrankungen" || tabs[t][0] === "Linse/IOL";
+        AZTreeMode = tabs[t][0] === "Erkrankungen" || tabs[t][0] === "Linse/IOL" || tabs[t][0] === "KPL";
         var y = [self _buildRows:tabs[t][1] into:doc];
         AZTreeMode = false;
         [doc setFrameSize:CGSizeMake(CGRectGetWidth(frame) - 18, y + 20)];
@@ -630,6 +632,7 @@ var AZLabelFont = nil;
             [f setEditable:YES];
             [f setBezeled:YES];
             [f setAlignment:CPRightTextAlignment];
+            [f setDelegate:self];
             [doc addSubview:f];
             var rng = (type === "num" && r[3] && r[3].length === 2) ? r[3] : (/\(S 0–1\)/.test(r[1]) ? [0, 1] : null);
             fields.push({ type: type, path: r[2], control: f, range: rng, label: r[1] });
@@ -747,6 +750,7 @@ var AZLabelFont = nil;
     if (config && sender._azPath)
         AZSet(config, sender._azPath, [sender state] === CPOnState);
     [self _refreshTrees];
+    [self _schematicSoon];
 }
 
 - (void)_popChanged:(id)sender
@@ -754,6 +758,57 @@ var AZLabelFont = nil;
     if (config && sender._azPath)
         AZSet(config, sender._azPath, [[sender selectedItem] representedObject]);
     [self _refreshTrees];
+    [self _schematicSoon];
+}
+
+// --------------------------------------------------------------------------------
+// Schnittbild live: beim Wählen des Reiters und nach Eingaben, solange er sichtbar ist
+// --------------------------------------------------------------------------------
+
+- (void)controlTextDidChange:(CPNotification)n
+{
+    [self _schematicSoon];
+}
+
+- (void)controlTextDidEndEditing:(CPNotification)n
+{
+    [self _schematicSoon];
+}
+
+- (BOOL)_schematicVisible
+{
+    return rightTabs && [[rightTabs selectedTabViewItem] label] === "Schnittbild" && (!toolView || [toolView isHidden]);
+}
+
+- (void)_schematicSoon
+{
+    if (![self _schematicVisible]) return;
+    if (AZSchemTimer) clearTimeout(AZSchemTimer);
+    var me = self;
+    AZSchemTimer = setTimeout(function() { AZSchemTimer = null; [me refreshSchematic]; [[CPRunLoop currentRunLoop] limitDateForMode:CPDefaultRunLoopMode]; }, 450);
+}
+
+- (void)refreshSchematic
+{
+    if (!config) return;
+    AZQuietPush = true;
+    [self _pushFormsIntoConfig];
+    AZQuietPush = false;
+    var payload = AZCopy(config);
+    if (payload.cornea) payload.cornea.editor = null;
+    var key = JSON.stringify(payload);
+    if (key === AZSchemKey) return;
+    var seq = ++AZSchemSeq, me = self;
+    AZPost("api/schematic", payload, function(r)
+    {
+        if (seq !== AZSchemSeq) return;   // veraltete Antwort
+        AZSchemKey = key;
+        [me _showImage:"schematic" url:AZSvgURL(r.schematicSvg) size:AZSvgSize(r.schematicSvg) zoom:1];
+    }, function(e)
+    {
+        if (seq !== AZSchemSeq) return;
+        [me setStatus:@"Schnittbild: " + e];
+    });
 }
 
 - (void)_refreshTrees
@@ -874,6 +929,11 @@ var AZLabelFont = nil;
 
 - (void)_pullConfigIntoForms
 {
+    // Altformat: keratoplasty.type → Schalter je Verfahren (kombinierbar)
+    var kp = config && config.keratoplasty;
+    if (kp && kp.type && kp.type !== "none" && kp[kp.type])
+        kp[kp.type].enable = true;
+    if (kp) delete kp.type;
     for (var i = 0; i < fields.length; i++)
     {
         var f = fields[i];
@@ -922,7 +982,8 @@ var AZLabelFont = nil;
                 if (f.range && (v < f.range[0] || v > f.range[1]))
                 {
                     v = Math.min(f.range[1], Math.max(f.range[0], v));
-                    [f.control setStringValue:String(v).replace(".", ",")];
+                    if (!AZQuietPush)
+                        [f.control setStringValue:String(v).replace(".", ",")];
                     clamped.push((f.label || f.path).replace(/ \(.*$/, "") + " → " + String(v).replace(".", ","));
                 }
                 AZSet(config, f.path, v);
@@ -1342,8 +1403,11 @@ var AZLabelFont = nil;
     [self setStatus:@"Raytracing und Beugungsrechnung laufen …"];
     var me = self, t0 = Date.now(), payload = AZCopy(config);
     if (payload.cornea) payload.cornea.editor = null;
+    var skey = JSON.stringify(payload);
     AZPost("api/simulate", payload, function(r)
     {
+        AZSchemKey = skey;
+        AZSchemSeq++;
         [me setBusy:NO];
         [me _showResult:r];
         [me setStatus:@"Fertig in " + AZFmt((Date.now() - t0) / 1000, 1) + " s (Server " + r.elapsedMs + " ms)." + (r.warnings && r.warnings.length ? "  ⚠ " + r.warnings.length + " Hinweis(e) – siehe Kennzahlen." : "") + (window.AZClamped && window.AZClamped.length ? "  Auf zulässigen Bereich begrenzt: " + window.AZClamped.join(", ") + "." : "")];
@@ -1388,6 +1452,8 @@ var AZLabelFont = nil;
 {
     if (tv === rightTabs && [tv indexOfTabViewItem:item] === 4 && views.tfStale && !busy)
         [self throughFocus:nil];
+    if (tv === rightTabs && [item label] === "Schnittbild")
+        [self refreshSchematic];
 }
 
 - (void)throughFocus:(id)sender

@@ -158,13 +158,14 @@ type FoldsCfg struct {
 }
 
 type KPCfg struct {
-	Type  string   `json:"type"` // "none" | "pk" | "dsaek" | "dmek"
+	Type  string   `json:"type,omitempty"` // veraltet: "pk" | "dsaek" | "dmek" (jetzt Enable je Verfahren)
 	PK    PKCfg    `json:"pk"`
 	DSAEK DSAEKCfg `json:"dsaek"`
 	DMEK  DMEKCfg  `json:"dmek"`
 }
 
 type PKCfg struct {
+	Enable    bool    `json:"enable"`
 	DiamMm    float64 `json:"diamMm"`
 	AntRFlat  float64 `json:"antRFlat"`
 	AntRSteep float64 `json:"antRSteep"`
@@ -179,6 +180,7 @@ type PKCfg struct {
 }
 
 type DSAEKCfg struct {
+	Enable     bool    `json:"enable"`
 	DiamMm     float64 `json:"diamMm"`
 	CenterUm   float64 `json:"centerUm"`
 	EdgeUm     float64 `json:"edgeUm"`
@@ -203,6 +205,7 @@ type DSAEKCfg struct {
 }
 
 type DMEKCfg struct {
+	Enable bool     `json:"enable"`
 	DiamMm float64  `json:"diamMm"`
 	Folds  FoldsCfg `json:"folds"`
 }
@@ -369,7 +372,6 @@ func Default() Config {
 			Haze:        ScreenCfg{RMSUm: 0.04, CorrUm: 15, RadiusMm: 4, Trans: 0.95, Seed: 13},
 		},
 		Keratoplasty: KPCfg{
-			Type:  "none",
 			PK:    PKCfg{DiamMm: 7.5, AntRFlat: 7.9, AntRSteep: 7.2, AntAxis: 20, AntQ: 0, PostR: 6.6, StepUm: 15, ScarMm: 0.3, ScarHaze: 0.3},
 			DSAEK: DSAEKCfg{DiamMm: 8.5, CenterUm: 100, EdgeUm: 180, HazeRMSUm: 0.05, HazeCorrUm: 20, IfIrregCorrMm: 0.4, IfDn: 0.005, PostIrregCorrMm: 0.5, Seed: 7},
 			DMEK:  DMEKCfg{DiamMm: 8.0, Folds: FoldsCfg{Enable: false, AmpUm: 3, PeriodUm: 300, AxisDeg: 100, RadiusMm: 2.0}},

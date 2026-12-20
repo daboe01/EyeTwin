@@ -74,6 +74,21 @@ func main() {
 		log.Printf("simulate: %v", time.Since(t0).Round(time.Millisecond))
 		writeJSON(w, res)
 	})
+	// nur Modell und Strahlengang, ohne Beugungsrechnung: für das Schnittbild beim Editieren
+	mux.HandleFunc("/api/schematic", func(w http.ResponseWriter, r *http.Request) {
+		c := eye.Default()
+		if err := decodeConfig(r, &c); err != nil {
+			fail(w, err)
+			return
+		}
+		t0 := time.Now()
+		pr, err := sim.Prepare(c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, map[string]interface{}{"schematicSvg": sim.SchematicSVG(pr), "elapsedMs": time.Since(t0).Milliseconds()})
+	})
 	mux.HandleFunc("/api/throughfocus", func(w http.ResponseWriter, r *http.Request) {
 		req := struct {
 			Config         eye.Config `json:"config"`

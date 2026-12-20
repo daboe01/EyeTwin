@@ -171,9 +171,18 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 	// --- Keratoplastik ---
 	guttaeClear := 0.0 // Radius ohne Guttae (Transplantat)
 	var dsaekInterface *optics.Surface
-	switch c.Keratoplasty.Type {
+	// Verfahren sind kombinierbar (z. B. DSAEK/DMEK nach PKP); "type" aus älteren Konfigurationen wird übernommen
+	kp := c.Keratoplasty
+	switch kp.Type {
 	case "pk":
-		pk := c.Keratoplasty.PK
+		kp.PK.Enable = true
+	case "dsaek":
+		kp.DSAEK.Enable = true
+	case "dmek":
+		kp.DMEK.Enable = true
+	}
+	if kp.PK.Enable {
+		pk := kp.PK
 		Rg := pk.DiamMm / 2
 		graftAnt := optics.ToricBiconic(pk.AntRFlat, pk.AntRSteep, pk.AntAxis, pk.AntQ)
 		graftAnt.DX, graftAnt.DY = pk.DX, pk.DY
@@ -211,8 +220,9 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 			})
 		}
 		m.note("PKP: Transplantat Ø %.2f mm, K %.2f/%.2f mm @%.0f°, Dezentrierung (%.2f, %.2f) mm, Stufe %.0f µm", pk.DiamMm, pk.AntRFlat, pk.AntRSteep, pk.AntAxis, pk.DX, pk.DY, pk.StepUm)
-	case "dsaek":
-		ds := c.Keratoplasty.DSAEK
+	}
+	if kp.DSAEK.Enable {
+		ds := kp.DSAEK
 		Rg := ds.DiamMm / 2
 		tc := ds.CenterUm * um
 		te := ds.EdgeUm * um
@@ -224,13 +234,22 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 			return te * (1 - smooth(Rg, Rg+0.25, r))
 		}
 		// Host-Rückfläche wird Interface; Transplantat-Schichten dahinter
-		dsaekInterface = &optics.Surface{Name: "DSAEK-Interface", Group: "Hornhaut", Kind: optics.Dummy, Z0: zStromaPost, Base: postBase, Extra: append([]optics.SagFunc{}, postExtra...), Tag: "dsaekif"}
+		// Interface = bisherige Wirts-Rückfläche (bei vorheriger PKP inkl. Transplantat-Rückfläche)
+		ifc := *sStromaPost
+		ifc.Name, ifc.Kind, ifc.Tag, ifc.After, ifc.Phase, ifc.Amp = "DSAEK-Interface", optics.Dummy, "dsaekif", nil, nil, nil
+		ifc.Extra = append([]optics.SagFunc{}, sStromaPost.Extra...)
+		if sStromaPost.Override != nil {
+			o := *sStromaPost.Override
+			o.Extra = append([]optics.SagFunc{}, o.Extra...)
+			ifc.Override = &o
+		}
+		dsaekInterface = &ifc
 		for _, s := range []*optics.Surface{sStromaPost, sDMPost, sEndo} {
 			s.Z0 += tc
-			s.Extra = append(s.Extra, func(x, y float64) float64 { return thick(x, y) - tc })
+			addExtra(s, func(x, y float64) float64 { return thick(x, y) - tc })
 		}
 		zPost += tc
-		guttaeClear = Rg
+		guttaeClear = math.Max(guttaeClear, Rg)
 		if ds.HazeRMSUm > 0 {
 			scr := cachedField(fmt.Sprintf("dsaek%v", ds.HazeCorrUm), 12, math.Max(ds.HazeCorrUm, 5)*um, 202)
 			amp := ds.HazeRMSUm * um
@@ -272,7 +291,7 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 			a := ds.PostIrregUm * um
 			irr := func(x, y float64) float64 { return a * inGraft(x, y) * f.EvalBilinear(x, y) }
 			for _, s := range []*optics.Surface{sStromaPost, sDMPost, sEndo} {
-				s.Extra = append(s.Extra, irr)
+				addExtra(s, irr)
 			}
 			ifParts = append(ifParts, fmt.Sprintf("Rückfläche unregelmäßig %.1f µm RMS (%.2f mm)", ds.PostIrregUm, corr))
 		}
@@ -289,9 +308,10 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 			m.note("DSAEK-Interface/Wirt: %s", strings.Join(ifParts, "; "))
 		}
 		m.note("DSAEK: Lentikel Ø %.1f mm, zentral %.0f µm, Rand %.0f µm (negative Meniskuswirkung), Dezentrierung (%.2f, %.2f) mm", ds.DiamMm, ds.CenterUm, ds.EdgeUm, ds.DX, ds.DY)
-	case "dmek":
-		dk := c.Keratoplasty.DMEK
-		guttaeClear = dk.DiamMm / 2
+	}
+	if kp.DMEK.Enable {
+		dk := kp.DMEK
+		guttaeClear = math.Max(guttaeClear, dk.DiamMm/2)
 		if dk.Folds.Enable {
 			sDMPost.Phase = append(sDMPost.Phase, foldsPhase(dk.Folds, cc.NStroma, c.Eye.NAqueous))
 		}
