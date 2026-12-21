@@ -1,3 +1,6 @@
+// Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
+// Alle Rechte vorbehalten. Nur für Forschung sowie Aus- und Weiterbildung, kein Medizinprodukt.
+
 // Package iolm liest IOLMaster-700-Ausdrucke (Text + Kontrollbilder) und überführt sie physikalisch
 // in das Augenmodell: Biometrie → Geometrie, Vorderabschnitts-OCT → Linsentrübung,
 // Frontalbild → Pupillendurchmesser. Das Makula-OCT wird nur angezeigt.

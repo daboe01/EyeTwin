@@ -1,3 +1,6 @@
+// Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
+// Alle Rechte vorbehalten. Nur für Forschung sowie Aus- und Weiterbildung, kein Medizinprodukt.
+
 // Package fft: einfache, parallele Radix-2-FFT (1D/2D) ohne externe Abhängigkeiten.
 package fft
 

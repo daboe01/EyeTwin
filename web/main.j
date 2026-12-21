@@ -1,4 +1,9 @@
 /*
+ * Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
+ * Alle Rechte vorbehalten. Nur für Forschung sowie Aus- und Weiterbildung, kein Medizinprodukt.
+ */
+
+/*
  * main.j – Augenzwilling
  */
 @import <Foundation/Foundation.j>

@@ -1,4 +1,7 @@
-// Augenzwilling – Server: liefert die Cappuccino-Oberfläche aus und stellt die Simulations-API bereit.
+// Digitaler Augenzwilling – Server: liefert die Cappuccino-Oberfläche aus und stellt die Simulations-API bereit.
+//
+// Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
+// Alle Rechte vorbehalten. Nur für Forschung sowie Aus- und Weiterbildung, kein Medizinprodukt.
 package main
 
 import (
@@ -399,6 +402,8 @@ func main() {
 		log.Printf("WARNUNG: kein web-Verzeichnis gefunden, nur API verfügbar")
 	}
 	url := "http://" + *addr + "/"
+	log.Printf("Digitaler Augenzwilling – © Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg")
+	log.Printf("Nur für Forschung sowie Aus- und Weiterbildung – kein Medizinprodukt, nicht zur Berechnung von Behandlungen")
 	log.Printf("Augenzwilling läuft auf %s (%d CPU-Kerne)", url, runtime.NumCPU())
 	if *open {
 		go func() {

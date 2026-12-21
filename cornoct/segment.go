@@ -1,3 +1,6 @@
+// Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
+// Alle Rechte vorbehalten. Nur für Forschung sowie Aus- und Weiterbildung, kein Medizinprodukt.
+
 // Package cornoct segmentiert Hornhaut-Schnittbilder eines Vorderabschnitts-OCT
 // (z. B. Tomey CASIA) und leitet daraus Dickenprofile und Dickenkarten ab.
 //

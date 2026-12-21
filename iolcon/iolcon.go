@@ -1,3 +1,6 @@
+// Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
+// Alle Rechte vorbehalten. Nur für Forschung sowie Aus- und Weiterbildung, kein Medizinprodukt.
+
 // Package iolcon liest Linsendaten der Datenbank IOLCon (https://iolcon.org) im XML-Format der
 // Schnittstellenbeschreibung „IOL Con – Interface to Optical Biometer“ (Version 2.3) und bildet sie auf das
 // Augenmodell ab: Spezifikationen (Index, Abbe-Zahl, Optik-Ø, Optikkonzept, Asphärik, torisch, Addition) und

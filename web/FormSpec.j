@@ -1,4 +1,9 @@
 /*
+ * Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
+ * Alle Rechte vorbehalten. Nur für Forschung sowie Aus- und Weiterbildung, kein Medizinprodukt.
+ */
+
+/*
  * FormSpec.j – deklarative Beschreibung der Parameterformulare.
  * Typen: sec (aufklappbarer Abschnitt), sub (Trenner vor den Detailwerten), num (Zahl), chk (Checkbox), pop (Auswahl), list (Zahlenliste),
  *        file (Datei → Konfigurationsfeld), btn (Aktion), note (Hinweistext)

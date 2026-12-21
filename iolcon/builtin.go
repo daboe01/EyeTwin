@@ -1,3 +1,6 @@
+// Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
+// Alle Rechte vorbehalten. Nur für Forschung sowie Aus- und Weiterbildung, kein Medizinprodukt.
+
 package iolcon
 
 // Builtin: hinterlegte Linsen aus Herstellerdatenblättern, im IOLCon-Format (v2.3) mit zwei Erweiterungen:

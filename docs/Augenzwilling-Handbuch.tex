@@ -51,10 +51,19 @@
 \newcommand{\arcmin}{\ensuremath{'}}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
+\usepackage[automark]{scrlayer-scrpage}
+\clearpairofpagestyles
+\ihead{\small Digitaler Augenzwilling}
+\ohead{\small Klinik für Augenheilkunde, Universitätsklinikum Freiburg}
+\ifoot{\footnotesize © 2026 Prof.\ Dr.\ Daniel Böhringer -- nur Forschung und Lehre, kein Medizinprodukt}
+\ofoot{\pagemark}
+\pagestyle{scrheadings}
+\renewcommand*{\chapterpagestyle}{scrheadings}
+
 \title{Digitaler Augenzwilling}
 \subtitle{Physikalisches Augenmodell zur Simulation des Netzhautbildes\\[0.5ex]Benutzer- und Methodenhandbuch}
-\author{Version 1.0}
-\date{Dezember 2026}
+\author{Prof.\ Dr.\ Daniel Böhringer\\[0.5ex]\normalsize Klinik für Augenheilkunde, Universitätsklinikum Freiburg\\[1ex]\normalsize Version 1.0}
+\date{Dezember 2026\\[2ex]\small © 2026 Prof.\ Dr.\ Daniel Böhringer. Alle Rechte vorbehalten.}
 
 \begin{document}
 \maketitle

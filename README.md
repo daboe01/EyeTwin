@@ -1,4 +1,7 @@
 # Digitaler Augenzwilling – physikalisches Augenmodell („digitaler Zwilling“)
+
+**Klinik für Augenheilkunde, Universitätsklinikum Freiburg**  
+Autor und Rechteinhaber: **Prof. Dr. Daniel Böhringer** · © 2026 Prof. Dr. Daniel Böhringer. Alle Rechte vorbehalten.
 <img width="1316" height="726" alt="Bildschirmfoto 2026-12-21 um 07 29 48" src="https://github.com/user-attachments/assets/67108092-5a72-4a6d-9737-fb48f1004521" />
 <img width="1389" height="636" alt="Bildschirmfoto 2026-12-21 um 08 23 19" src="https://github.com/user-attachments/assets/3855cbab-c0f1-4ea0-982f-1a89768601bb" />
 <img width="1407" height="638" alt="Bildschirmfoto 2026-12-21 um 10 05 48" src="https://github.com/user-attachments/assets/2ecf7930-ef9a-48aa-8ee4-b80bd3d66d1d" />
@@ -252,3 +255,8 @@ docs/         ausführliches Handbuch (LaTeX + PDF)
 - `POST /api/iolmaster`: `{config, textLeft, textRight, eye, anterior, frontal, fovea, apply, calibrate, refSE, d0, d1}` → angepasste Konfiguration + Befunde
 
 Konfigurationen lassen sich in der Oberfläche speichern und laden (JSON).
+
+---
+
+Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg. Alle Rechte vorbehalten.  
+Kontakt: Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg, Killianstraße 5, 79106 Freiburg.

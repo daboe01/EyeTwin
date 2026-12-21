@@ -1,3 +1,6 @@
+// Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
+// Alle Rechte vorbehalten. Nur für Forschung sowie Aus- und Weiterbildung, kein Medizinprodukt.
+
 // Package eye baut aus einer Konfiguration das optische System des Auges
 // (inkl. Korrekturen, Implantaten und Pathologien).
 // Einheiten der Konfiguration: Dicken in µm, Längen in mm, Brechkräfte in dpt, Winkel in Grad.

@@ -1,4 +1,5 @@
 #!/bin/sh
+# Digitaler Augenzwilling – Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
 # Startet den Augenzwilling. Ist Go installiert, wird das Programm vorher aus dem
 # Quelltext gebaut (inkrementell, nach git pull also immer aktuell).
 cd "$(dirname "$0")"

@@ -1,3 +1,6 @@
+// Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
+// Alle Rechte vorbehalten. Nur für Forschung sowie Aus- und Weiterbildung, kein Medizinprodukt.
+
 // Package optics enthält einen sequentiellen 3D-Vektor-Raytracer für das Augenmodell.
 // Konvention: z-Achse entlang der optischen Achse in Lichtrichtung (in das Auge hinein),
 // alle Längen in mm, Wellenlängen in nm, optische Weglängen (OPL) in mm.

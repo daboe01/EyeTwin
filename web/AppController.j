@@ -1,6 +1,7 @@
 /*
  * AppController.j
- * Augenzwilling – physikalisches Augenmodell ("digitaler Zwilling")
+ * Digitaler Augenzwilling – physikalisches Augenmodell ("digitaler Zwilling")
+ * Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg. Alle Rechte vorbehalten.
  *
  * Oberfläche: links Parameter (Tabs), rechts Ergebnisse (Netzhautbild, PSF, Wellenfront,
  * MTF, Defokuskurve, Schnittbild, Kennzahlen, IOLMaster-Import).
@@ -485,8 +486,24 @@ var AZLabelFont = nil;
     [spinner setDisplayedWhenStopped:NO];
     [bar addSubview:spinner];
 
+    // Herkunft (rechts oben)
+    var org = [CPTextField labelWithTitle:@"Klinik für Augenheilkunde · Universitätsklinikum Freiburg"];
+    [org setFont:[CPFont boldSystemFontOfSize:11.0]];
+    [org setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
+    [org setAlignment:CPRightTextAlignment];
+    [org setFrame:CGRectMake(W - 370, 6, 360, 16)];
+    [org setAutoresizingMask:CPViewMinXMargin];
+    [bar addSubview:org];
+    var cr = [CPTextField labelWithTitle:@"© 2026 Prof. Dr. Daniel Böhringer · nur Forschung und Lehre"];
+    [cr setFont:[CPFont systemFontOfSize:10.0]];
+    [cr setTextColor:[CPColor colorWithHexString:@"4a6785"]];
+    [cr setAlignment:CPRightTextAlignment];
+    [cr setFrame:CGRectMake(W - 370, 22, 360, 16)];
+    [cr setAutoresizingMask:CPViewMinXMargin];
+    [bar addSubview:cr];
+
     statusField = [CPTextField labelWithTitle:@""];
-    [statusField setFrame:CGRectMake(x + 30, 15, W - x - 40, 20)];
+    [statusField setFrame:CGRectMake(x + 30, 15, W - x - 40 - 370, 20)];
     [statusField setAutoresizingMask:CPViewWidthSizable];
     [statusField setTextColor:[CPColor colorWithHexString:@"191919"]];
     [statusField setFont:[CPFont systemFontOfSize:12.0]];

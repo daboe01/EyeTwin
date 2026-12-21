@@ -1,4 +1,5 @@
 @echo off
+rem Digitaler Augenzwilling – Copyright (c) 2026 Prof. Dr. Daniel Boehringer, Klinik fuer Augenheilkunde, Universitaetsklinikum Freiburg.
 cd /d "%~dp0"
 where go >nul 2>nul && (
   if not exist bin mkdir bin
