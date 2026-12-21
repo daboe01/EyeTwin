@@ -47,8 +47,8 @@ function AZFormTabs()
 
     function iolBlock(p, full)
     {
-        var rows = [
-            ["num", "Brechkraft (dpt)", p + "powerD"],
+        var rows = full ? [] : [["num", "Brechkraft (dpt)", p + "powerD"]];
+        rows = rows.concat([
             ["pop", "Design", p + "design", designs],
             ["num", "Addition IOL-Ebene (dpt)", p + "addD"],
             ["num", "Zylinder IOL-Ebene (dpt)", p + "cylD"],
@@ -64,7 +64,7 @@ function AZFormTabs()
             ["num", "Dezentrierung x (mm)", p + "dx"],
             ["num", "Dezentrierung y (mm)", p + "dy"],
             ["num", "Stufenhöhe / Modulation (λ)", p + "stepFrac"]
-        ];
+        ]);
         if (full)
             rows = rows.concat([
                 ["num", "Formfaktor (Anteil Vorderfläche)", p + "shapeFront"],
@@ -276,8 +276,8 @@ function AZFormTabs()
         ["chk", "Stärke für Zielrefraktion berechnen", "lens.iol.autoPower"],
         ["num", "Zielrefraktion (dpt)", "lens.iol.targetD"],
         ["pop", "Bezug der Stärkenberechnung", "lens.iol.solveMode", [["", "paraxial (achsnahe Strahlen)"], ["zernike", "Wellenfront bei Pupille (unten)"]]],
-        ["num", "Pupille für die Stärkenberechnung (mm)", "lens.iol.solvePupilMm", [1, 8]],
-        ["btn", "IOL-Stärke jetzt berechnen", "solveIOL:"]
+        ["num", "Pupille für die Berechnung (mm)", "lens.iol.solvePupilMm", [1, 8]],
+        ["btn", "IOL-Stärke berechnen →", "solveIOL:", "lens.iol.powerD"]
     ];
     lensRows = lensRows.concat(iolBlock("lens.iol.", true));
     lensRows = lensRows.concat([

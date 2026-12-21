@@ -710,11 +710,29 @@ var AZLabelFont = nil;
         }
         else if (type === "btn")
         {
-            var bb = [[CPButton alloc] initWithFrame:CGRectMake(lx, y, 388, 26)];
+            // optional: Zahlenfeld rechts neben dem Knopf (z. B. berechnete IOL-Stärke)
+            var bw = r[3] ? (cx - lx - 8) : 388;
+            var bb = [[CPButton alloc] initWithFrame:CGRectMake(lx, y + 1, bw, 24)];
             [bb setTitle:r[1]];
             [bb setTarget:self];
             [bb setAction:CPSelectorFromString(r[2])];
             [doc addSubview:bb];
+            if (r[3])
+            {
+                var bf = [[CPTextField alloc] initWithFrame:CGRectMake(cx, y, cw, 26)];
+                [bf setEditable:YES];
+                [bf setBezeled:YES];
+                [bf setAlignment:CPRightTextAlignment];
+                [bf setDelegate:self];
+                [doc addSubview:bf];
+                fields.push({ type: "num", path: r[3], control: bf, range: null, label: "Brechkraft (dpt)" });
+                var unit = [CPTextField labelWithTitle:@"dpt"];
+                [unit setFont:[CPFont systemFontOfSize:11.0]];
+                [unit setTextColor:[CPColor grayColor]];
+                [unit setFrameOrigin:CGPointMake(cx + cw + 4, y + 6)];
+                [unit sizeToFit];
+                [doc addSubview:unit];
+            }
             y += 32;
         }
         else if (type === "note")
