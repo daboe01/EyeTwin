@@ -423,6 +423,32 @@ epitheliale Mikrozysten (bis 60/mm², weich einsetzend ab etwa \SI{40}{\micro m}
 Stadium 4 mit gemessener Pachymetrie 550 / 600 / 650 / 700 / \SI{750}{\micro m} ergibt bei \SI{4}{mm} Pupille
 Visus 0,99 / 1,0 / 0,96 / 0,72 / 0,39; Stadium 0--6 aus der Tabelle 1,13 / 1,13 / 1,12 / 1,08 / 1,0 / 0,94 / 0,81.
 
+\paragraph{Ödemrückbildung nach DMEK (Zander et al.\ 2021).} Unter \ui{Details} im Abschnitt Fuchs lässt
+sich das in Freiburg entwickelte und extern validierte Vorhersagemodell von Zander et al.\ (JAMA Ophthalmol
+2021, siehe Literatur) aktivieren. Es sagt die Abnahme der zentralen Dicke nach DMEK aus der präoperativen
+Pentacam-Untersuchung voraus:
+\[
+\Delta d_\text{DMEK} = -202{,}45 - 5{,}70\,x_1 + 0{,}81\,\frac{D}{10} + 3{,}54\,\frac{\text{CCT}}{10}
+ + 2{,}58\,\frac{\text{BS}_\text{vorn}}{100} + 1{,}88\,\frac{\text{BS}_\text{hinten}}{100}\ \si{\micro m}
+\]
+mit $x_1 = 1$ bei \emph{parallelen} Isopachen, der maximalen fokalen hinteren Depression $D$ (µm, Rückflächen-Elevation),
+der zentralen Dicke CCT (µm; Feld \ui{gemessene Pachymetrie}, sonst aus dem Stadium) und der standardisierten
+Rückstreuung der vorderen \SI{120}{\micro m} und hinteren \SI{60}{\micro m} über \SI{2}{mm} Durchmesser am
+Apex (Scatter Units). Die Kodierung von $x_1$ folgt den beiden Rechenbeispielen der Arbeit (\SI{44}{\micro m}
+bzw.\ \SI{122}{\micro m}), die das Modell exakt reproduziert; die Beschreibung in Tabelle 2 der Arbeit ist an
+dieser Stelle missverständlich. Das 90-\%-Vorhersageintervall wird aus dem mittleren quadratischen Fehler (473)
+genähert ($\pm\SI{36}{\micro m}$); ohne die Varianz-Kovarianz-Matrix aus dem Supplement ist es etwas zu schmal.
+Den erwarteten Visusgewinn gibt das Modell mit 0,66 ETDRS-Buchstaben je \SI{10}{\micro m} an.
+
+Ist im Reiter \ui{KPL} DMEK aktiv, simuliert der Zwilling den Zustand nach DMEK: Pachymetrie = präoperativ
+minus Vorhersage, die Ödemfolgen (Stroma-Streuung, Mikrozysten, Bullae) folgen der verbleibenden Dickenzunahme,
+Guttae entfallen im Transplantatbereich. Ohne Zander-Eingaben wird das Ödem nach DMEK als vollständig
+zurückgebildet angenommen. Beispiel 2 der Arbeit (CCT \SI{723}{\micro m}, Depression \SI{48}{\micro m},
+1700/1100 SU, nicht parallele Isopachen) mit Stadium 5 und \SI{4}{mm} Pupille: Vorhersage \SI{122}{\micro m},
+Visus vor DMEK 0,52, danach 1,13. Persistierende vordere Stromaveränderungen (Fibrose), auf die eine hohe
+vordere Rückstreuung hinweist, sind im Modell nicht abgebildet; gültig ist es für fortgeschrittene
+Fuchs-Dystrophie mit DMEK, Zeithorizont etwa ein Jahr.
+
 \paragraph{Map-Dot-Fingerprint-Dystrophie (epitheliale Basalmembrandystrophie).} Ausprägung 1--3 und
 \enquote{Zentrum betroffen}. Es entstehen 2 / 3 / 4 fleckige Areale (Radius 0,8--\SI{1.5}{mm}, unregelmäßiger
 Rand; bei zentraler Beteiligung eines mit \SI{1.2}{mm} Radius auf der Achse), jeweils mit drei Komponenten:
@@ -1486,6 +1512,9 @@ Zeile in \texttt{web/Presets.j}.
       \emph{J Refract Surg} 2002;18:S652--S660. \href{https://doi.org/10.3928/1081-597X-20020901-30}{doi:10.3928/1081-597X-20020901-30}
 \item Thibos LN, Hong X, Bradley A, Applegate RA. Accuracy and precision of objective refraction from wavefront
       aberrations. \emph{J Vis} 2004;4(4):329--351. \href{https://doi.org/10.1167/4.4.9}{doi:10.1167/4.4.9}
+\item Zander D, Grewing V, Glatz A, Lapp T, Maier PC, Reinhard T, Wacker K. Predicting edema resolution after
+      Descemet membrane endothelial keratoplasty for Fuchs dystrophy using Scheimpflug tomography.
+      \emph{JAMA Ophthalmol} 2021;139(4):423--430. \href{https://doi.org/10.1001/jamaophthalmol.2020.6994}{doi:10.1001/jamaophthalmol.2020.6994}
 \end{enumerate}
 
 \end{document}

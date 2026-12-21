@@ -85,10 +85,11 @@ type KCCfg struct {
 // FuchsCfg: Fuchs-Endotheldystrophie nach modifiziertem Krachmer-Stadium (0–6).
 // Das Stadium bestimmt Guttae (Fläche, Dichte) und – gekoppelt – Hornhautdicke, Stromatrübung und Bullae.
 type FuchsCfg struct {
-	Enable        bool    `json:"enable"`
-	Grade         int     `json:"grade"`
-	MeasuredCCTUm float64 `json:"measuredCctUm"` // > 0: gemessene Pachymetrie statt der aus dem Stadium abgeleiteten
-	Seed          int64   `json:"seed"`
+	Enable        bool      `json:"enable"`
+	Grade         int       `json:"grade"`
+	MeasuredCCTUm float64   `json:"measuredCctUm"` // > 0: gemessene Pachymetrie statt der aus dem Stadium abgeleiteten
+	Seed          int64     `json:"seed"`
+	Zander        ZanderCfg `json:"zander"` // Prognose der Ödemrückbildung nach DMEK (Zander 2021)
 }
 
 // EBMDCfg: Map-Dot-Fingerprint-Dystrophie (epitheliale Basalmembrandystrophie), Schweregrad 1–3.
@@ -357,7 +358,7 @@ func Default() Config {
 			AntRFlat: 7.72, AntRSteep: 7.72, AntAxis: 0, AntQ: -0.26,
 			PostRFlat: 6.50, PostRSteep: 6.50, PostAxis: 0, PostQ: 0,
 			Keratoconus: KCCfg{AntUm: 60, PostUm: 90, X: 0.3, Y: -0.8, SigmaMm: 1.0, EpiCompPct: 30},
-			Fuchs:       FuchsCfg{Grade: 4, Seed: 13},
+			Fuchs:       FuchsCfg{Grade: 4, Seed: 13, Zander: ZanderCfg{PostDepressionUm: 18, AntBackscatterSU: 1800, PostBackscatterSU: 1050}}, // Zander: Mediane der Ableitungskohorte
 			Sicca:       SiccaCfg{Oxford: 3, TBUTs: 10, BlinkS: 3, Seed: 17},
 			EBMD:        EBMDCfg{Grade: 2, Central: true, Seed: 23},
 			Maps: MapsCfg{

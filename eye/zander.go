@@ -1,0 +1,44 @@
+package eye
+
+import "math"
+
+// ZanderCfg: Eingaben des Vorhersagemodells für die Ödemrückbildung nach DMEK bei Fuchs-Dystrophie
+// (Zander D, Grewing V, Glatz A, et al. JAMA Ophthalmol. 2021;139(4):423-430, doi:10.1001/jamaophthalmol.2020.6994).
+// Alle Werte aus der präoperativen Scheimpflug-Tomographie (Pentacam HR); Rückstreuung standardisiert (SU)
+// über 2 mm Durchmesser am Apex, vorne 120 µm, hinten 60 µm.
+type ZanderCfg struct {
+	Enable            bool    `json:"enable"`
+	ParallelIsopachs  bool    `json:"parallelIsopachs"`
+	PostDepressionUm  float64 `json:"postDepressionUm"`  // maximale fokale hintere Depression (Rückflächen-Elevation)
+	AntBackscatterSU  float64 `json:"antBackscatterSu"`  // vorne 120 µm
+	PostBackscatterSU float64 `json:"postBackscatterSu"` // hinten 60 µm
+}
+
+// Koeffizienten aus Table 2. x1 = 1 bei PARALLELEN Isopachen: so ergeben sich die beiden Rechenbeispiele
+// der Arbeit (44 µm bzw. 122 µm); die Spalte „Data element“ der Tabelle ist an dieser Stelle missverständlich.
+const (
+	zanderB0    = -202.45
+	zanderPar   = -5.70 // x1: parallele Isopachen (ja = 1)
+	zanderDep   = 0.81  // x2: hintere Depression je 10 µm
+	zanderCCT   = 3.54  // x3: zentrale Hornhautdicke je 10 µm
+	zanderAnt   = 2.58  // x4: Rückstreuung vorn je 100 SU
+	zanderPost  = 1.88  // x5: Rückstreuung hinten je 100 SU
+	zanderMSE   = 473.0 // mittlerer quadratischer Fehler (Kreuzvalidierung, Ableitungskohorte)
+	zanderZ90   = 1.645
+	zanderLetPU = 0.066 // ETDRS-Buchstaben Visusgewinn je µm Ödemrückbildung (0,66 je 10 µm)
+)
+
+// ZanderPrediction: vorhergesagte Ödemrückbildung (Abnahme der zentralen Dicke, µm) nach DMEK und ein
+// genähertes 90-%-Vorhersageintervall. Die Arbeit rechnet das Intervall zusätzlich mit der
+// Varianz-Kovarianz-Matrix (eTable 1, Supplement); ohne sie ist es hier etwas zu schmal (±36 µm statt ±37–41 µm
+// in den Beispielen der Arbeit).
+func ZanderPrediction(z ZanderCfg, cctUm float64) (pred, lo, hi float64) {
+	x1 := 0.0
+	if z.ParallelIsopachs {
+		x1 = 1
+	}
+	pred = zanderB0 + zanderPar*x1 + zanderDep*z.PostDepressionUm/10 + zanderCCT*cctUm/10 +
+		zanderAnt*z.AntBackscatterSU/100 + zanderPost*z.PostBackscatterSU/100
+	d := zanderZ90 * math.Sqrt(zanderMSE)
+	return pred, pred - d, pred + d
+}

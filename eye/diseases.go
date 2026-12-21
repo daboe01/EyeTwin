@@ -123,6 +123,32 @@ func deriveDiseases(c *Config) []string {
 			cc.Guttae = GuttaeCfg{Enable: true, Density: t.density, DiamUm: nz(cc.Guttae.DiamUm, 20), HeightUm: nz(cc.Guttae.HeightUm, 5),
 				RadiusMm: t.radiusMm, Central: t.central, Seed: f.Seed}
 		}
+		// Nach DMEK (Reiter KPL): Ödemrückbildung nach Zander et al. 2021 oder, ohne deren Eingaben, vollständig
+		preCCT := cc.CCTUm + dCCT
+		dmek := c.Keratoplasty.DMEK.Enable || c.Keratoplasty.Type == "dmek"
+		var zNote string
+		if f.Zander.Enable {
+			pred, lo, hi := ZanderPrediction(f.Zander, preCCT)
+			zNote = fmt.Sprintf("Ödemrückbildung nach DMEK (Zander 2021): vorhergesagt %.0f µm (90-%%-Vorhersageintervall ≈ %.0f–%.0f µm) bei präop. %.0f µm, Isopachen %s, hintere Depression %.0f µm, Rückstreuung %.0f/%.0f SU; erwarteter Visusgewinn ≈ %.0f ETDRS-Buchstaben",
+				pred, lo, hi, preCCT, map[bool]string{true: "parallel", false: "nicht parallel"}[f.Zander.ParallelIsopachs],
+				f.Zander.PostDepressionUm, f.Zander.AntBackscatterSU, f.Zander.PostBackscatterSU, zanderLetPU*math.Max(0, pred))
+			if dmek {
+				dCCT -= math.Max(0, pred)
+				zNote += fmt.Sprintf(" → simuliert nach DMEK: Pachymetrie %.0f µm", cc.CCTUm+dCCT)
+			} else {
+				zNote += " (wirkt, sobald im Reiter KPL DMEK aktiv ist)"
+			}
+			if dmek {
+				src = "präop. " + src + ", nach DMEK"
+			}
+		} else if dmek && dCCT > 0 {
+			dCCT = 0
+			src = "nach DMEK"
+			zNote = "Nach DMEK: Hornhautödem als vollständig zurückgebildet angenommen (für eine Vorhersage die Zander-Prognose im Abschnitt Fuchs ausfüllen)"
+		}
+		if zNote != "" {
+			notes = append(notes, zNote)
+		}
 		cc.CCTUm += dCCT
 		// Ödemfolgen wachsen stetig mit der Dickenzunahme:
 		//   Stroma: Streuung S = 0,4·(1 − exp(−Δd/150 µm))
