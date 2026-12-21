@@ -11,8 +11,11 @@ function AZPresets()
 {
     return [
         ["Gesundes Auge (Standard)", function(c) { }],
-        ["Myopie −3 dpt, unkorrigiert", function(c) { c.eye.axialLength = 25.05; }],
-        ["Myopie −3 dpt mit Brille", function(c) { c.eye.axialLength = 25.05; c.spectacles.enable = true; c.spectacles.sph = -3.0; }],
+        ["Myopie −3 dpt, unkorrigiert", function(c) { c.eye.axialLength = 25.05; c.sim.retinaSize = true; }],
+        ["Myopie −3 dpt mit Brille", function(c) { c.eye.axialLength = 25.05; c.sim.retinaSize = true; c.spectacles.enable = true; c.spectacles.sph = -3.0; }],
+        ["Myopie −3 dpt mit weicher KL", function(c) { c.eye.axialLength = 25.05; c.sim.retinaSize = true; c.contact.enable = true; c.contact.type = "soft"; c.contact.sph = -2.9; }],
+        ["Hohe Myopie −10 dpt mit Brille", function(c) { c.eye.axialLength = 27.55; c.sim.retinaSize = true; c.spectacles.enable = true; c.spectacles.sph = -10.0; }],
+        ["Hohe Myopie −10 dpt mit weicher KL", function(c) { c.eye.axialLength = 27.55; c.sim.retinaSize = true; c.contact.enable = true; c.contact.type = "soft"; c.contact.sph = -9.0; }],
         ["Astigmatismus nach der Regel 2 dpt", function(c) { c.cornea.antRSteep = 7.42; c.cornea.antAxis = 180; }],
         ["Keratokonus, unkorrigiert", function(c) { c.cornea.keratoconus.enable = true; c.view.pupilMm = 5; }],
         ["Keratokonus mit Brille", function(c) { c.cornea.keratoconus.enable = true; c.view.pupilMm = 5; c.spectacles.enable = true; c.spectacles.sph = -2.25; c.spectacles.cyl = -1.25; c.spectacles.axis = 160; }],

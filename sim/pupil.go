@@ -23,6 +23,7 @@ type Geometry struct {
 	IrisR             float64
 	REP               float64 // EP-Radius (mm)
 	RetinaUmPerArcmin float64
+	BareUmPerArcmin   float64 // ohne Brille/Kontaktlinse (Vergrößerung durch die Korrektur)
 }
 
 // Launch erzeugt einen Strahl auf den EP-Punkt (x,y) für Feldwinkel / Objektabstand.

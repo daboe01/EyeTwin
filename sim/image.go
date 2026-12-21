@@ -414,3 +414,51 @@ func diverging(t float64) color.RGBA {
 	}
 	return color.RGBA{uint8(255 - 50*t), uint8(255 - 180*t), uint8(255 - 190*t), 255}
 }
+
+// StdRetinaUmPerArcmin: Netzhautmaßstab des emmetropen Standardauges (Default, 555 nm).
+const StdRetinaUmPerArcmin = 4.80
+
+// rescaleImg vergrößert (f > 1) bzw. verkleinert das Bild um seine Mitte (bilinear, Ränder fortgesetzt).
+func rescaleImg(im *Img, f float64) *Img {
+	if f <= 0 || math.Abs(f-1) < 1e-4 {
+		return im
+	}
+	out := newImg(im.W, im.H, 0)
+	out.LabelW, out.Arcmin = im.LabelW, im.Arcmin
+	cx, cy := float64(im.W-1)/2, float64(im.H-1)/2
+	// Beschriftungen (Visusstufen) mit ihren Zeilen mitführen
+	for _, l := range im.Labels {
+		h := 7 * l.Size
+		yc := cy + (float64(l.Y)+float64(h)/2-cy)*f
+		l.Y = int(math.Round(yc - float64(h)/2))
+		if l.Y >= 0 && l.Y+h <= im.H {
+			out.Labels = append(out.Labels, l)
+		}
+	}
+	for y := 0; y < im.H; y++ {
+		sy := cy + (float64(y)-cy)/f
+		sy = math.Max(0, math.Min(float64(im.H-1), sy))
+		y0 := int(sy)
+		y1 := y0 + 1
+		if y1 >= im.H {
+			y1 = im.H - 1
+		}
+		fy := sy - float64(y0)
+		for x := 0; x < im.W; x++ {
+			sx := cx + (float64(x)-cx)/f
+			sx = math.Max(0, math.Min(float64(im.W-1), sx))
+			x0 := int(sx)
+			x1 := x0 + 1
+			if x1 >= im.W {
+				x1 = im.W - 1
+			}
+			fx := sx - float64(x0)
+			for ch := 0; ch < 3; ch++ {
+				c := im.C[ch]
+				v := (c[y0*im.W+x0]*(1-fx)+c[y0*im.W+x1]*fx)*(1-fy) + (c[y1*im.W+x0]*(1-fx)+c[y1*im.W+x1]*fx)*fy
+				out.C[ch][y*im.W+x] = v
+			}
+		}
+	}
+	return out
+}

@@ -905,6 +905,14 @@ Streulicht nicht ab, er beruht auf der MTF der gerechneten PSF.
 \subsection{Darstellung}
 \begin{itemize}[leftmargin=*]
   \item \ui{wie auf der Netzhaut}: um 180° gedreht (reelles Netzhautbild); sonst Wahrnehmungsorientierung.
+  \item \ui{Bildgröße wie auf der Netzhaut}: Das Netzhautbild wird im Maßstab des emmetropen Standardauges
+    (\SI{4.80}{\micro m}/\arcmin) gezeigt statt im Sehwinkel. So wird der Größenunterschied zwischen Brille und
+    Kontaktlinse sichtbar: Bei axialer Myopie $-3$\dpt{} ist das Bild mit Brille 3,6\,\% kleiner als mit
+    weicher Kontaktlinse, bei $-10$\dpt{} 11,6\,\% (Scheitelabstand \SI{12}{mm}; Test
+    \texttt{TestSpectacleMagnification}). Mit Brille liegt das achsenmyope Auge nahe an der Bildgröße des
+    emmetropen (+1,2 bzw.\ +1,7\,\%, Knappsche Regel), mit Kontaktlinse darüber (+5 bzw.\ +15\,\%). Die
+    Visusbeschriftung wandert mit ihren Zeilen. Voreinstellungen \enquote{Myopie $-3$\dpt{} mit Brille / mit
+    weicher KL} und \enquote{Hohe Myopie $-10$\dpt{} mit Brille / mit weicher KL} schalten diese Ansicht ein.
   \item \ui{Foveola/Fovea einzeichnen}: Kreise mit \SI{350}{\micro m} und \SI{1.5}{mm} Durchmesser.
   \item \ui{Helligkeit normieren}: gleicht Lichtverluste (Trübungen) aus, wie es die Adaptation tut.
 \end{itemize}
@@ -1021,6 +1029,7 @@ RMS gesamt / HOA & Wellenfront-RMS ab Ordnung 2 bzw.\ 3 (µm)\\
 SA, Koma & Z(4,0), Z(3,$\pm$1) in µm\\
 Eintrittspupille / Irisöffnung & Durchmesser und Lage der EP im Modell, Durchmesser der physischen Irisöffnung\\
 Netzhautmaßstab & µm Netzhaut pro Bogenminute (Standardauge \SI{4.8}{\micro m}/\arcmin{} $\approx$ \SI{288}{\micro m}/°)\\
+Netzhautbildgröße & Änderung durch Brille bzw.\ Kontaktlinse (Vergleich ohne Korrektur) und gegenüber dem emmetropen Standardauge\\
 Transmission & Anteil des Lichts, der die Netzhaut erreicht (Trübungen, Absorption)\\
 PSF-Raster & tatsächliches $N$, Abtastung und Pupillenabtastpunkte (das Raster wird automatisch vergrößert, wenn die Pupille sonst nicht hineinpasst)\\
 \bottomrule

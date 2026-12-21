@@ -151,6 +151,14 @@ func Prepare(c eye.Config) (*Prepared, error) {
 	}
 	// Netzhautmaßstab: Hauptstrahlen ±0.5°
 	pr.Geo.RetinaUmPerArcmin = pr.retinaScale(ref)
+	pr.Geo.BareUmPerArcmin = pr.Geo.RetinaUmPerArcmin
+	if (c.Spectacles.Enable || c.Contact.Enable) && bare != nil {
+		pb := *pr
+		pb.Model = bare
+		if s := pb.retinaScale(ref); s > 0 {
+			pr.Geo.BareUmPerArcmin = s
+		}
+	}
 	pr.Notes = append(pr.Notes, m.Notes...)
 	pr.Warnings = append(pr.Warnings, m.Warnings...)
 	// Prisma: Kippung der Wellenfront bei der Bezugswellenlänge bestimmen. Das Auge fixiert –
@@ -446,6 +454,10 @@ func Simulate(c eye.Config) (*Result, error) {
 			out.C[ch][i] *= scale
 		}
 	}
+	// Bildgröße wie auf der Netzhaut: gegenüber dem emmetropen Standardauge skalieren
+	if c.Sim.RetinaSize && pr.Geo.RetinaUmPerArcmin > 0 {
+		out = rescaleImg(out, pr.Geo.RetinaUmPerArcmin/StdRetinaUmPerArcmin)
+	}
 	// Beschriftungsstreifen scharf übernehmen
 	for y := 0; y < img.H; y++ {
 		for x := 0; x < img.LabelW && x < img.W; x++ {
@@ -457,6 +469,12 @@ func Simulate(c eye.Config) (*Result, error) {
 	drawLabels(img, 0.25)
 	drawLabels(out, 0.25)
 	umpp := pr.Geo.RetinaUmPerArcmin * idth
+	apx := idth
+	if c.Sim.RetinaSize && pr.Geo.RetinaUmPerArcmin > 0 {
+		// Bild steht im Netzhautmaßstab des Standardauges: ein Pixel = feste Netzhautstrecke
+		umpp = StdRetinaUmPerArcmin * idth
+		apx = idth * StdRetinaUmPerArcmin / pr.Geo.RetinaUmPerArcmin
+	}
 	if c.Sim.ShowFovea {
 		drawFovea(out, umpp)
 	}
@@ -464,7 +482,7 @@ func Simulate(c eye.Config) (*Result, error) {
 	res.InputImage = EncodePNG(img, false, 1)
 	res.RetinaImage = EncodePNG(out, c.Sim.Retinal, 1)
 	res.UmPerPixel = umpp
-	res.ArcminPerPixel = idth
+	res.ArcminPerPixel = apx
 	res.ImageWidth, res.ImageHeight = img.W, img.H
 
 	// --- PSF-Bild (Luminanz, log) ---
@@ -522,6 +540,19 @@ func Simulate(c eye.Config) (*Result, error) {
 	kv("Eintrittspupille Ø / Lage", "%.2f mm / %.2f mm hinter HH-Scheitel", 2*z.REP, z.ZEP)
 	kv("Irisöffnung Ø (physisch)", "%.2f mm", 2*z.IrisR)
 	kv("Netzhautmaßstab", "%.2f µm/′ (%.0f µm/°)", z.RetinaUmPerArcmin, z.RetinaUmPerArcmin*60)
+	{
+		g := fmt.Sprintf("%+.1f %% gegenüber emmetropem Standardauge", (z.RetinaUmPerArcmin/StdRetinaUmPerArcmin-1)*100)
+		if c.Spectacles.Enable || c.Contact.Enable {
+			what := "Brille"
+			if c.Contact.Enable && !c.Spectacles.Enable {
+				what = "Kontaktlinse"
+			} else if c.Contact.Enable {
+				what = "Brille + Kontaktlinse"
+			}
+			g = fmt.Sprintf("%+.1f %% durch %s (Vergleich ohne Korrektur), %s", (z.RetinaUmPerArcmin/z.BareUmPerArcmin-1)*100, what, g)
+		}
+		kv("Netzhautbildgröße", "%s", g)
+	}
 	kv("Transmission (inkl. Trübungen)", "%.1f %%", trans*100)
 	kv("Bildausschnitt", "%.0f′ × %.0f′ (%.0f × %.0f µm Netzhaut)", float64(img.W)*idth, float64(img.H)*idth, float64(img.W)*umpp, float64(img.H)*umpp)
 	if pr.Model.IOLPower != 0 {

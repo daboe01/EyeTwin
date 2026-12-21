@@ -46,6 +46,9 @@ Streuung und Absorption.
     Reststromabett/PTA mit Ektasiewarnung. Zubuchbar: Mikro- und Makrostriae, Interface-Trübung/DLK,
     Haze nach PRK, Dezentrierung, kleine optische Zone. Die IOL-Formeln sehen danach das abgeflachte K
     (hypermetrope Überraschung im Vergleich zum Raytracing).
+- **Brille oder Kontaktlinse – Bildgröße auf der Netzhaut:** Optional zeigt das Netzhautbild die echte
+  Größe (Maßstab des emmetropen Standardauges). Bei −10 dpt ist das Bild mit Brille 11,6 % kleiner als mit
+  Kontaktlinse; unter Kennzahlen steht die Vergrößerung durch die Korrektur.
 - **Keratoplastik kombinierbar:** PKP, DSAEK (Lentikel, Interface-Streuung und -Welligkeit) und DMEK lassen
   sich verbinden, z. B. DSAEK nach PKP.
 - **Messdaten importieren:** Topographie-, Pachymetrie- und Epithelkarten (CSV) sowie **Hornhaut-OCT-Schnitte**

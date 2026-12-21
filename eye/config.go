@@ -344,7 +344,8 @@ type SimCfg struct {
 	MonoNm         float64  `json:"monoNm"`
 	StilesCrawford bool     `json:"stilesCrawford"`
 	Normalize      bool     `json:"normalize"`
-	Retinal        bool     `json:"retinal"` // Bild wie auf der Netzhaut (um 180° gedreht)
+	Retinal        bool     `json:"retinal"`    // Bild wie auf der Netzhaut (um 180° gedreht)
+	RetinaSize     bool     `json:"retinaSize"` // Bildgröße wie auf der Netzhaut (Maßstab des emmetropen Standardauges)
 	ShowFovea      bool     `json:"showFovea"`
 	KeepTilt       bool     `json:"keepTilt"` // Prisma (Bildverschiebung) zeigen statt durch Fixation auszugleichen
 	Glare          GlareCfg `json:"glare"`

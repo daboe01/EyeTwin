@@ -374,6 +374,7 @@ function AZFormTabs()
         ["note", "Physiologisches Streulicht nach der allgemeinen CIE-Blendungsgleichung (Alter, Pigmentierung) ab 1°, dazu das Streulicht der Befunde (Katarakt, Nachstar, Ödem, Guttae …). Kennzahl log(s) bei 7° wie beim C-Quant. Am deutlichsten mit der Nachtszene (Standard 20° breit, Bildbreite ≥ 300′ übernimmt die eingegebene) und weiter Pupille, z. B. 6 mm."],
         ["sec", "Darstellung"],
         ["chk", "wie auf der Netzhaut (um 180° gedreht)", "sim.retinal"],
+        ["chk", "Bildgröße wie auf der Netzhaut (Maßstab emmetropes Standardauge)", "sim.retinaSize"],
         ["chk", "Foveola/Fovea einzeichnen", "sim.showFovea"],
         ["chk", "Helligkeit normieren", "sim.normalize"],
         ["sec", "Numerik"],
