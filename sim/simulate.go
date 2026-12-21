@@ -84,7 +84,22 @@ func Prepare(c eye.Config) (*Prepared, error) {
 	if c.Sim.Spectral == "mono" && c.Sim.MonoNm > 0 {
 		ref = c.Sim.MonoNm
 	}
-	pr := &Prepared{Cfg: c, RefNm: ref}
+	var preNotes, preWarn []string
+	if rc := c.Cornea.Refractive; rc.Enable {
+		target := rc.SphD + rc.CylD/2
+		if rc.AutoAL {
+			al, err := solveAxialLength(c, target)
+			if err != nil {
+				preWarn = append(preWarn, "Achsenlänge für LASIK/PRK/SMILE: "+err.Error())
+			} else {
+				preNotes = append(preNotes, fmt.Sprintf("%s: Achsenlänge %.2f → %.2f mm gesetzt, damit das Auge vor dem Eingriff %+.2f dpt (sphärisches Äquivalent der Korrektur) hatte", strings.ToUpper(rc.Type), c.Eye.AxialLength, al, target))
+				c.Eye.AxialLength = al
+			}
+		} else if pre, err := preopRefraction(c); err == nil && math.Abs(pre-target) > 0.75 {
+			preWarn = append(preWarn, fmt.Sprintf("Das Auge hatte ohne Eingriff %+.2f dpt, korrigiert wurden %+.2f dpt: erwartete Restrefraktion etwa %+.2f dpt (Achsenlänge anpassen oder \"Achsenlänge an Korrektur anpassen\" einschalten)", pre, target, pre-target))
+		}
+	}
+	pr := &Prepared{Cfg: c, RefNm: ref, Notes: preNotes, Warnings: preWarn}
 	opts := eye.BuildOpts{}
 	if c.Lens.Type == "iol" && c.Lens.IOL.AutoPower {
 		p, err := SolveIOL(c)
@@ -245,6 +260,7 @@ func Simulate(c eye.Config) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	c = pr.Cfg // z. B. Achsenlänge nach LASIK-Anpassung
 	res := &Result{Notes: pr.Notes, Warnings: pr.Warnings, IOLPower: pr.Model.IOLPower}
 	N := c.Sim.GridN
 	if N <= 0 || !fft.IsPow2(N) {
@@ -939,8 +955,56 @@ func ThroughFocus(c eye.Config, from, to, step float64) (*TFResult, error) {
 }
 
 // SolveIOL berechnet die IOL-Stärke für die Zielrefraktion (paraxial, 3-mm-Pupille, 555 nm).
+// preopRefraction: paraxiale Refraktion (sphärisches Äquivalent, Brillenebene) des Auges ohne den refraktiven
+// Eingriff, mit natürlicher Linse.
+func preopRefraction(c eye.Config) (float64, error) {
+	cc := c
+	cc.Cornea.Refractive.Enable = false
+	cc.Spectacles.Enable, cc.Contact.Enable = false, false
+	cc.AddOn.Enable = false
+	if cc.Lens.Type != "navarro" && cc.Lens.Type != "grin" {
+		cc.Lens.Type = "navarro"
+	}
+	cc.View.AccommodationD = 0
+	m, err := eye.Build(cc, eye.BuildOpts{IrisR: 100})
+	if err != nil {
+		return 0, err
+	}
+	return paraxialRefraction(m, 555)
+}
+
+// solveAxialLength: Achsenlänge, bei der das Auge vor dem Eingriff die Refraktion target hatte.
+func solveAxialLength(c eye.Config, target float64) (float64, error) {
+	f := func(al float64) (float64, error) {
+		cc := c
+		cc.Eye.AxialLength = al
+		r, err := preopRefraction(cc)
+		return r - target, err
+	}
+	a0, a1 := c.Eye.AxialLength, c.Eye.AxialLength+1
+	f0, err := f(a0)
+	if err != nil {
+		return 0, err
+	}
+	for i := 0; i < 12 && math.Abs(f0) > 0.002; i++ {
+		f1, err := f(a1)
+		if err != nil {
+			return 0, err
+		}
+		if f1 == f0 {
+			break
+		}
+		a0, a1, f0 = a1, a1-f1*(a1-a0)/(f1-f0), f1
+		if a1 < 15 || a1 > 40 {
+			return 0, fmt.Errorf("keine plausible Achsenlänge gefunden")
+		}
+	}
+	return a0, nil
+}
+
 func SolveIOL(c eye.Config) (float64, error) {
 	cc := c
+	cc.Cornea.Refractive.AutoAL = false
 	cc.Lens.IOL.AutoPower = false
 	// Stärke für die geplante Lage (Fehllagen sollen sich in der Refraktion zeigen, nicht wegkorrigiert werden)
 	cc.Lens.IOL.Reversed, cc.Lens.IOL.RotationDeg = false, 0

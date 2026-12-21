@@ -396,7 +396,7 @@ func Default() Config {
 			Fuchs:       FuchsCfg{Grade: 4, Seed: 13},
 			Sicca:       SiccaCfg{Oxford: 3, TBUTs: 10, BlinkS: 3, Seed: 17},
 			EBMD:        EBMDCfg{Grade: 2, Central: true, Seed: 23},
-			Refractive: RefractiveCfg{Type: "lasik", SphD: -4, OZMm: 6.5, TZMm: 1.0, FlapUm: 110, EpiCompPct: 5,
+			Refractive: RefractiveCfg{Type: "lasik", SphD: -4, AutoAL: true, OZMm: 6.5, TZMm: 1.0, FlapUm: 110, EpiCompPct: 5,
 				Striae: "", InterfaceHaze: 0, HazeGrade: 0, Seed: 31},
 			Maps: MapsCfg{
 				Anterior:  MapCfg{Kind: "elevation_bfs", Units: "um", BFSR: 7.8, Step: 0.1},

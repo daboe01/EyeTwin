@@ -23,6 +23,7 @@ type RefractiveCfg struct {
 	OZMm       float64 `json:"ozMm"`    // optische Zone Ø
 	TZMm       float64 `json:"tzMm"`    // Übergangszone (Breite des Rings)
 	Profile    string  `json:"profile"` // "" = konventionell (Munnerlyn), "wfo" = wellenfrontoptimiert, "q" = Q-/asphärisch optimiert
+	AutoAL     bool    `json:"autoAL"`  // Achsenlänge so, dass das Auge vorher genau so fehlsichtig war, wie korrigiert wurde
 	Dx         float64 `json:"dx"`      // Dezentrierung der Ablation (mm)
 	Dy         float64 `json:"dy"`
 	FlapUm     float64 `json:"flapUm"`     // LASIK: Flapdicke inkl. Epithel; SMILE: Kappendicke

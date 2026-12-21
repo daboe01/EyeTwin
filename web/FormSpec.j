@@ -190,6 +190,7 @@ function AZFormTabs()
         ["num", "Korrigierte Sphäre (dpt, Brillenebene)", "cornea.refractive.sphD", [-15, 8]],
         ["num", "Korrigierter Zylinder (dpt, Minus)", "cornea.refractive.cylD", [-6, 0]],
         ["num", "Achse (°)", "cornea.refractive.axisDeg", [0, 180]],
+        ["chk", "Achsenlänge an Korrektur anpassen (Auge war vorher so fehlsichtig)", "cornea.refractive.autoAL"],
         ["num", "Optische Zone Ø (mm)", "cornea.refractive.ozMm", [3, 8]],
         ["pop", "Ablationsprofil", "cornea.refractive.profile", [["", "konventionell (Munnerlyn)"], ["wfo", "wellenfrontoptimiert"], ["q", "Q-/asphärisch optimiert"]]],
         ["note", "Die Hornhaut-Grundgeometrie (Reiter Hornhaut) ist der Zustand vor der Operation. Der Abtrag wird aus der korrigierten Refraktion berechnet; IOL-Formeln sehen danach nur noch das gemessene, abgeflachte K."],
