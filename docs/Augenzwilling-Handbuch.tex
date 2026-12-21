@@ -321,6 +321,14 @@ Pachymetrie (\cfg{cornea.cctUm}) & \SI{550}{\micro m} & & zentral, ohne Tränenf
 
 Die Abbe-Zahl der Hornhaut (\cfg{cornea.vCornea}, Standard 56) bestimmt die Dispersion aller Hornhautschichten.
 
+\emph{Tränenfilmdicke:} Ein gleichmäßig dicker Tränenfilm hat optisch kaum Wirkung, weil er der glatten
+Epitheloberfläche folgt. Seine Aufgabe ist das Glätten: Die nackte Epitheloberfläche ist auf der Skala der Zellen
+und Mikrovilli rau. Unter \SI{2}{\micro m} Dicke legt das Modell sie deshalb zunehmend frei (Startwerte, nicht
+kalibriert: fein \SI{0.5}{\micro m} RMS auf \SI{30}{\micro m}, grob \SI{0.3}{\micro m} auf \SI{0.3}{mm}; volle Wirkung bei
+\SI{0}{\micro m}). Bestkorrigierter Visus bei \SI{4}{mm} Pupille mit 3 / 1 / 0,5 / \SI{0}{\micro m} Tränenfilm:
+1,15 / 0,84 / 0,54 / 0,25; mit formstabiler Kontaktlinse unverändert 1,07, weil die Tränenlinse die Unebenheiten
+ausfüllt.
+
 \subsection{Vorder- und Rückfläche}
 Beide Flächen sind torische Kegelschnittflächen (Bikonik). Standard: vorne $R=\SI{7.72}{mm}$, $Q=-0{,}26$;
 hinten $R=\SI{6.50}{mm}$, $Q=0$ (Navarro). Für Astigmatismus Radius flach, Radius steil und die Achse des

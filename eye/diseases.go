@@ -220,6 +220,16 @@ func deriveDiseases(c *Config) []string {
 		}
 		notes = append(notes, n)
 	}
+	// --- Fehlender Tränenfilm: der Tränenfilm glättet die raue Epitheloberfläche (Zellgrenzen, Mikrovilli).
+	// Unter ~2 µm Dicke liegt sie zunehmend frei. Startwerte (Annahme, nicht kalibriert): fein 0,5 µm RMS auf
+	// Zellgröße (30 µm), grob 0,3 µm auf 0,3 mm. Unter einer formstabilen Linse füllt die Tränenlinse die
+	// Unebenheiten aus (Brechzahlsprung 0).
+	if f := 1 - cc.TearUm/2; f > 0.01 {
+		f = math.Min(1, f)
+		cc.roughZones = append(cc.roughZones, roughZone{RadiusMm: 6, RMSUm: 0.5 * f, CorrUm: 30, RMS2Um: 0.3 * f, Corr2Um: 300,
+			Coverage: 0.99, Seed: 811, Name: fmt.Sprintf("freiliegendes Epithel (Tränenfilm %.1f µm)", cc.TearUm)})
+		notes = append(notes, fmt.Sprintf("Tränenfilm %.1f µm: die raue Epitheloberfläche liegt zu %.0f %% frei (Startwerte: fein 0,5 µm RMS auf 30 µm, grob 0,3 µm auf 0,3 mm)", cc.TearUm, 100*f))
+	}
 	// --- Sicca: Epitheldefekte (Oxford) und Tränenfilmstabilität getrennt ---
 	if sc := cc.Sicca; sc.Enable {
 		g := sc.Oxford
