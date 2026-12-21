@@ -1,6 +1,6 @@
 # Digitaler Augenzwilling – physikalisches Augenmodell („digitaler Zwilling“)
 <img width="1316" height="726" alt="Bildschirmfoto 2026-12-21 um 07 29 48" src="https://github.com/user-attachments/assets/67108092-5a72-4a6d-9737-fb48f1004521" />
-<img width="1385" height="655" alt="Bildschirmfoto 2026-12-21 um 08 21 07" src="https://github.com/user-attachments/assets/6d9764c0-f529-4e09-9877-79fbefbe1ba0" />
+<img width="1389" height="636" alt="Bildschirmfoto 2026-12-21 um 08 23 19" src="https://github.com/user-attachments/assets/3855cbab-c0f1-4ea0-982f-1a89768601bb" />
 
 Ein Vorlagebild (Standard: Landolt-Ringe in Dezimalvisus-Stufen) wird durch ein
 schichtweise aufgebautes, "raygetracetes" Augenmodell abgebildet. Das Ergebnis ist das
