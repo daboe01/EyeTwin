@@ -10,6 +10,44 @@ Streuung und Absorption.
 - **Hornhaut-OCT-Import:** Schnittbilder (z. B. Tomey CASIA) segmentieren → Dickenkarte (Lentikelform nach DSAEK)
 - **Frontend:** Cappuccino-SPA (Objective-J, Frameworks 1.3.1 liegen bei), pdf.js für den PDF-Import
 
+## Highlights
+
+- **Krankheitsbilder mit gekoppelten Befunden** (Reiter „Erkrankungen“, aufklappbar):
+  - **Fuchs-Dystrophie:** Das Krachmer-Stadium oder die gemessene Pachymetrie steuert Guttae, Stromatrübung,
+    Mikrozysten und Bullae. Das Ödem quillt nach hinten: Die Rückfläche wölbt sich zentral in die Vorderkammer
+    (fokale hintere Depression wie in der Pentacam), mit Myopisierung.
+  - **DMEK bei Fuchs:** Die Ödemrückbildung folgt dem Freiburger Vorhersagemodell von
+    [Zander et al., JAMA Ophthalmol 2021](https://doi.org/10.1001/jamaophthalmol.2020.6994). Eingaben sind der
+    präoperative Scheimpflug-Befund (Isopachen, hintere Depression, Rückstreuung), die ohne Messung aus dem
+    Stadium plausibel belegt werden. Simuliert wird der Zustand nach DMEK, samt der bekannten hyperopen
+    Verschiebung.
+  - **Keratokonus:** Amsler-Krumeich-Stadium; Kmax und Ausdünnung sind gekoppelt, mit Vorwölbung von
+    Vorder- und Rückfläche.
+  - **Trockenes Auge:** Oxford-Grad (Epitheldefekte, bei Grad V zentral) unabhängig von der
+    Tränenfilmstabilität. Nach der Aufrisszeit wachsen trockene Areale mit freiliegendem rauem Epithel.
+    Jeder Lidschlag würfelt ein neues Muster; mehrmals „Simulieren“ zeigt die Schwankung.
+  - **Map-Dot-Fingerprint:** Maps, Mikrozysten und Fingerprint-Leisten; der Tränenfilm ebnet feine
+    Unebenheiten ein. Das Feld „Zustand/Tag“ erzeugt die typisch schwankende Refraktion. Eine formstabile
+    Linse stellt die Schärfe wieder her, ein Kontrastverlust bleibt.
+- **Keratoplastik kombinierbar:** PKP, DSAEK (Lentikel, Interface-Streuung und -Welligkeit) und DMEK lassen
+  sich verbinden, z. B. DSAEK nach PKP.
+- **Messdaten importieren:** Topographie-, Pachymetrie- und Epithelkarten (CSV) sowie **Hornhaut-OCT-Schnitte**
+  (z. B. Tomey CASIA). Diese werden automatisch segmentiert und als Dickenkarte in den Hornhaut-Editor
+  übernommen, etwa die Lentikelform nach DSAEK.
+- **Hornhaut-Editor:** Narben, Infiltrate, Leukome, Falten, Ektasien und andere Befunde lassen sich je Schicht
+  einzeichnen. Vorlagen kombinieren Streuung, Absorption und Dicke; ein Foto der Hornhaut kann als
+  Hintergrund dienen.
+- **Kontaktlinsen physikalisch:** Eine formstabile Linse ersetzt die Vorderfläche durch die Tränenlinse und
+  gleicht damit Irregularitäten aus, eine weiche Linse nicht. Die Überrefraktion lässt sich per Knopfdruck in
+  die Linse übernehmen.
+- **Schnittbild live:** Der Meridionalschnitt mit Strahlengang wird beim Editieren sofort neu gezeichnet.
+  Dazu kommen ein Schichtausschnitt und Pentacam-ähnliche Profile (Pachymetrie, Rückflächen-Elevation gegen
+  die Bestfit-Sphäre über 8 mm).
+- **Eigene Fotos** als Vorlage, mit EXIF-Ausrichtung und einstellbarer Bildbreite in Grad. So sieht man den
+  eigenen Alltag „durch“ das simulierte Auge.
+- **Fixation:** Prismatische Ablenkung durch dezentrierte Befunde wird wie beim echten Auge durch die
+  Fixation ausgeglichen.
+
 ---
 
 ## Starten
@@ -51,12 +89,13 @@ Standard-AppKit-Klassen.
 |---|---|
 | Brille | dicke sphärozylindrische Meniskuslinse (Rückfläche −6 dpt), HSA, Index/Abbe, Dezentrierung (Prisma) |
 | Kontaktlinse | **weich**: schmiegt sich der Hornhaut an (Irregularität bleibt). **Formstabil/Sklerallinse**: sphärische Rückfläche + Tränenlinse (maskiert Irregularität) |
-| Tränenfilm | eigene Schicht (n 1,337); optional korrelierter Dicken-Phasenschirm (Aufriss/Sicca) |
+| Tränenfilm | eigene Schicht (n 1,337); glättet das raue Epithel (unter 2 µm liegt es frei); Aufriss mit wachsenden trockenen Arealen, Muster je Lidschlag |
 | Epithel | eigene Schicht (n 1,401); Dicke aus Karte oder Remodelling-Kompensation beim Keratokonus |
 | Stroma | n 1,376; Trübung/Haze als Streuschirm |
 | Descemet + Endothel | eigene Schichten; **Guttae** (zufällige Erhebungen, Dichte/Größe/Höhe), **Falten** |
+| Erkrankungen | Fuchs (Stadium ↔ Guttae, Ödem, Rückflächen-Vorwölbung), Keratokonus (Stadium ↔ Kmax, Ausdünnung), Sicca (Oxford, Tränenfilmaufriss), Map-Dot-Fingerprint, Descemetfalten, Stromatrübung |
 | Hornhautform | Bikonik (torisch, Q-Wert), synthetischer Keratokonus, **Import von Höhen-/Pachymetrie-/Epithelkarten** (CSV, z. B. Pentacam-Export) |
-| Keratoplastik | **PKP** (Transplantatform, Dezentrierung, Stufe, Narbe), **DSAEK** (Lentikel zentral/Rand → negative Meniskuswirkung), **DMEK** (Guttae im Transplantat entfernt, Transplantatfalten) |
+| Keratoplastik | kombinierbar: **PKP** (Transplantatform, Dezentrierung, Stufe, Narbe), **DSAEK** (Lentikel zentral/Rand → negative Meniskuswirkung, Interface-Streuung/-Welligkeit, Wirtstrübung), **DMEK** (Guttae im Transplantat entfernt, Transplantatfalten, Ödemrückbildung nach Zander et al. 2021) |
 | Vorderkammer | n 1,3374 |
 | Iris | physische Aperturblende; Pupille wird als Eintrittspupille (klinisch gemessen) vorgegeben |
 | Linse | **Navarro** (akkommodationsabhängig), **GRIN** nach Liou-Brennan (RK4-Strahlintegration), **Katarakt** (Kern + Brunescence, Rinde, PSC) |
@@ -97,6 +136,8 @@ chromatische Aberration des Standardauges zwischen 450 und 650 nm beträgt 1,3 d
 - Hornhaut mit der Regel 7,72/7,50 mm → Minuszylinder Achse 180°
 - LCA 450–650 nm: 1,31 dpt
 - DSAEK 100/180 µm → +0,43 dpt Hyperopieshift; PKP-Beispiel −5 dpt Zylinder
+- Zander-Modell reproduziert beide Rechenbeispiele der Arbeit (44 µm und 122 µm Ödemrückbildung)
+- Map-Dot-Fingerprint: Visus fällt mit der Pupille; formstabile Linse verbessert MDF und Sicca deutlich
 - Keratokonus (5 mm): HOA 1,5 µm, vertikale Koma −1,3 µm; mit formstabiler KL 0,4 µm; mit weicher KL unverändert
 - Defokuskurven: monofokal (1 Gipfel), bifokal (0 und −2,5 dpt), trifokal (0 / −1,25 / −2,5 dpt), EDOF verbreitert
 
@@ -168,9 +209,10 @@ den gewünschten Bereich zu. Einzelne JPEG/PNG-Exporte lassen sich direkt laden.
 ```
 cmd/server/   HTTP-Server (API + statische Oberfläche)
 optics/       Raytracer: Flächen (Bikonik, Karten, Override), Medien (Cauchy, GRIN), Zufallsfelder, Guttae
-eye/          Konfiguration, Modellaufbau, IOL-Designs, Katarakt, Kartenimport
+eye/          Konfiguration, Modellaufbau, IOL-Designs, Katarakt, Kartenimport, Krankheitsbilder, Zander-Modell
 sim/          Pupillen, Wellenfront, PSF/FFT, Faltung, Zernike, Refraktion, MTF, Defokuskurve, SVG-Grafiken
 iolm/         IOLMaster: Textparser, OCT-Linsendichte, Pupillen-/Limbuserkennung, Übernahme
+cornoct/      Hornhaut-OCT: Segmentierung von Vorder-/Rückfläche, Dickenprofil, Stufenerkennung
 fft/          Radix-2-FFT (parallel)
 web/          Cappuccino-Oberfläche (AppController.j, FormSpec.j, Presets.j, lib/IOLMasterPDF.js, lib/CorneaEditor.js, pdf.js)
 testdata/     synthetischer Testausdruck + Generator
@@ -181,9 +223,11 @@ docs/         ausführliches Handbuch (LaTeX + PDF)
 
 - `GET  /api/defaults`: Standardkonfiguration + Beispielkarte
 - `POST /api/simulate`: Konfiguration (JSON, fehlende Felder = Standard) → Bilder, Kennzahlen, Zernike
+- `POST /api/schematic`: Konfiguration → nur Schnittbild (Modell + Strahlengang, ohne Beugungsrechnung, schnell)
 - `POST /api/throughfocus`: `{config, from, to, step}` → Defokuskurve
 - `POST /api/solveiol`: Konfiguration → IOL-Stärke für `lens.iol.targetD`
 - `POST /api/maptogrid`: CSV-Karte → Editorraster (base64, float32)
+- `POST /api/corneaoct`: Hornhaut-OCT-Schnitt (Bild) → Segmentierung, Dickenprofil, Karte für den Editor
 - `POST /api/iolmaster`: `{config, textLeft, textRight, eye, anterior, frontal, fovea, apply, calibrate, refSE, d0, d1}` → angepasste Konfiguration + Befunde
 
 Konfigurationen lassen sich in der Oberfläche speichern und laden (JSON).
