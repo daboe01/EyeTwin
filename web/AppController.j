@@ -934,6 +934,13 @@ var AZLabelFont = nil;
     if (kp && kp.type && kp.type !== "none" && kp[kp.type])
         kp[kp.type].enable = true;
     if (kp) delete kp.type;
+    // Ödemprognose (Zander) lag kurzzeitig im Abschnitt Fuchs → jetzt bei DMEK
+    var fz = config && config.cornea && config.cornea.fuchs && config.cornea.fuchs.zander;
+    if (fz && fz.enable && kp && kp.dmek)
+    {
+        kp.dmek.zander = fz;
+        delete config.cornea.fuchs.zander;
+    }
     for (var i = 0; i < fields.length; i++)
     {
         var f = fields[i];

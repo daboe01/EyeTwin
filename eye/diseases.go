@@ -126,12 +126,25 @@ func deriveDiseases(c *Config) []string {
 		// Nach DMEK (Reiter KPL): Ödemrückbildung nach Zander et al. 2021 oder, ohne deren Eingaben, vollständig
 		preCCT := cc.CCTUm + dCCT
 		dmek := c.Keratoplasty.DMEK.Enable || c.Keratoplasty.Type == "dmek"
+		// Prognose steht im DMEK-Abschnitt (früher unter Fuchs; ältere Konfigurationen werden übernommen).
+		// Sie ändert den präoperativen Zustand nicht, sondern nur den simulierten Zustand nach DMEK.
+		z := c.Keratoplasty.DMEK.Zander
+		if !z.Enable && f.Zander.Enable {
+			z = f.Zander
+		}
 		var zNote string
-		if f.Zander.Enable {
-			pred, lo, hi := ZanderPrediction(f.Zander, preCCT)
-			zNote = fmt.Sprintf("Ödemrückbildung nach DMEK (Zander 2021): vorhergesagt %.0f µm (90-%%-Vorhersageintervall ≈ %.0f–%.0f µm) bei präop. %.0f µm, Isopachen %s, hintere Depression %.0f µm, Rückstreuung %.0f/%.0f SU; erwarteter Visusgewinn ≈ %.0f ETDRS-Buchstaben",
-				pred, lo, hi, preCCT, map[bool]string{true: "parallel", false: "nicht parallel"}[f.Zander.ParallelIsopachs],
-				f.Zander.PostDepressionUm, f.Zander.AntBackscatterSU, f.Zander.PostBackscatterSU, zanderLetPU*math.Max(0, pred))
+		if z.Enable {
+			srcT := "gemessen"
+			if !z.Measured {
+				// Tomographie-Merkmale aus dem Modell: Depression aus der Rückflächenform des Ödems
+				z.PostDepressionUm = modelDepressionUm(dCCT)
+				z.ParallelIsopachs = z.PostDepressionUm < edemaNonParallelUm
+				srcT = "aus dem Modell"
+			}
+			pred, lo, hi := ZanderPrediction(z, preCCT)
+			zNote = fmt.Sprintf("Ödemrückbildung nach DMEK (Zander 2021): vorhergesagt %.0f µm (90-%%-Vorhersageintervall ≈ %.0f–%.0f µm) bei präop. %.0f µm, Isopachen %s, hintere Depression %.0f µm (%s), Rückstreuung %.0f/%.0f SU; erwarteter Visusgewinn ≈ %.0f ETDRS-Buchstaben",
+				pred, lo, hi, preCCT, map[bool]string{true: "parallel", false: "nicht parallel"}[z.ParallelIsopachs],
+				z.PostDepressionUm, srcT, z.AntBackscatterSU, z.PostBackscatterSU, zanderLetPU*math.Max(0, pred))
 			if dmek {
 				dCCT -= math.Max(0, pred)
 				zNote += fmt.Sprintf(" → simuliert nach DMEK: Pachymetrie %.0f µm", cc.CCTUm+dCCT)
@@ -144,22 +157,18 @@ func deriveDiseases(c *Config) []string {
 		} else if dmek && dCCT > 0 {
 			dCCT = 0
 			src = "nach DMEK"
-			zNote = "Nach DMEK: Hornhautödem als vollständig zurückgebildet angenommen (für eine Vorhersage die Zander-Prognose im Abschnitt Fuchs ausfüllen)"
+			zNote = "Nach DMEK: Hornhautödem als vollständig zurückgebildet angenommen (für eine Vorhersage die Ödemprognose im Abschnitt DMEK ausfüllen)"
 		}
 		if zNote != "" {
 			notes = append(notes, zNote)
 		}
 		cc.CCTUm += dCCT
-		// Rückflächenform: zentrale Vorwölbung nach hinten (σ 1,5 mm). Ohne Messung 65 % der Ödemdicke fokal;
-		// mit Zander-Eingabe (präop.) so, dass die Depression relativ zur Bestfit-Sphäre (8 mm) dem Messwert entspricht.
+		// Rückflächenform: zentrale Vorwölbung nach hinten (σ 1,5 mm), 65 % der Ödemdicke fokal.
 		if dCCT > 0 {
-			const sig = 1.5 // kalibriert: 65 % fokal × Anteil 0,32 ≈ Median-Depression 18 µm bei ≈ 77 µm Ödem (Zander 2021)
-			focal := 0.65 * dCCT
+			// kalibriert: 65 % fokal × Anteil 0,32 ≈ Median-Depression 18 µm bei ≈ 77 µm Ödem (Zander 2021)
+			sig := edemaSigmaMm
+			focal := edemaFocalFrac * dCCT
 			how := "65 % der Mehrdicke zentral gebündelt"
-			if f.Zander.Enable && f.Zander.PostDepressionUm > 0 && !dmek {
-				focal = math.Min(dCCT, f.Zander.PostDepressionUm/depressionFraction(sig))
-				how = fmt.Sprintf("aus fokaler hinterer Depression %.0f µm", f.Zander.PostDepressionUm)
-			}
 			cc.postEdema = postEdema{FocalUm: focal, SigmaMm: sig}
 			notes = append(notes, fmt.Sprintf("Fuchs-Ödem Rückfläche: zentrale Vorwölbung in die Vorderkammer %.0f µm (σ %.1f mm, %s), peripher +%.0f µm; Depression gegen Bestfit-Sphäre 8 mm ≈ %.0f µm",
 				focal, sig, how, dCCT-focal, focal*depressionFraction(sig)))
@@ -193,6 +202,9 @@ func deriveDiseases(c *Config) []string {
 			n += fmt.Sprintf(", Bullae %.0f/mm²", bul)
 		}
 		notes = append(notes, n)
+	}
+	if c.Keratoplasty.DMEK.Zander.Enable && !cc.Fuchs.Enable {
+		notes = append(notes, "Ödemprognose nach DMEK (Zander 2021) gilt für Fuchs-Dystrophie: im Reiter Erkrankungen Fuchs aktivieren (präoperative Pachymetrie)")
 	}
 	// --- Sicca: Epitheldefekte (Oxford) und Tränenfilmstabilität getrennt ---
 	if sc := cc.Sicca; sc.Enable {

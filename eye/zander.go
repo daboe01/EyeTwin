@@ -8,6 +8,7 @@ import "math"
 // über 2 mm Durchmesser am Apex, vorne 120 µm, hinten 60 µm.
 type ZanderCfg struct {
 	Enable            bool    `json:"enable"`
+	Measured          bool    `json:"measured"` // Isopachen und Depression gemessen eingeben; sonst aus dem Modell (Fuchs-Ödem)
 	ParallelIsopachs  bool    `json:"parallelIsopachs"`
 	PostDepressionUm  float64 `json:"postDepressionUm"`  // maximale fokale hintere Depression (Rückflächen-Elevation)
 	AntBackscatterSU  float64 `json:"antBackscatterSu"`  // vorne 120 µm
@@ -49,6 +50,24 @@ func ZanderPrediction(z ZanderCfg, cctUm float64) (pred, lo, hi float64) {
 type postEdema struct {
 	FocalUm float64 // zentrale Mehrdicke gegenüber der Peripherie
 	SigmaMm float64
+}
+
+// Kalibrierung der Rückflächenform beim Fuchs-Ödem (siehe diseases.go)
+const (
+	edemaFocalFrac = 0.65 // Anteil der Mehrdicke, der zentral gebündelt ist
+	edemaSigmaMm   = 1.5
+	// Ab dieser Depression gelten die Isopachen im Modell als nicht parallel (Annahme; in der Arbeit war die
+	// Depression bei Augen ohne tomographische Ödemzeichen 0 µm, bei Ödem im Median 18–25 µm)
+	edemaNonParallelUm = 5.0
+)
+
+// modelDepressionUm: fokale hintere Depression gegen die Bestfit-Sphäre (8 mm), die das Modell für eine
+// Ödem-Mehrdicke dCCT erzeugt.
+func modelDepressionUm(dCCT float64) float64 {
+	if dCCT <= 0 {
+		return 0
+	}
+	return edemaFocalFrac * dCCT * depressionFraction(edemaSigmaMm)
 }
 
 // Anteil einer zentralen Gauß-Vorwölbung (σ), der nach Anpassung einer Bestfit-Sphäre über 8 mm Ø (Pentacam)
