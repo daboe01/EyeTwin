@@ -1139,6 +1139,16 @@ var AZLabelFont = nil;
     });
 }
 
+- (void)useIOL:(id)sender
+{
+    [self _pushFormsIntoConfig];
+    AZSet(config, "lens.type", "iol");
+    [self _pullConfigIntoForms];
+    [self _refreshTrees];
+    [self setStatus:@"Linsenstatus: pseudophak – IOL im Kapselsack"];
+    [self _schematicSoon];
+}
+
 - (void)solveIOL:(id)sender
 {
     [self _pushFormsIntoConfig];

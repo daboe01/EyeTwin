@@ -262,6 +262,8 @@ function AZFormTabs()
         ["num", "hintere subkapsulär (0–1)", "lens.cataract.psc"],
         ["num", "Zufallssaat", "lens.cataract.seed"],
         ["sec", "IOL im Kapselsack", "lens.type=iol"],
+        ["note", "Wirkt nur bei Linsenstatus „pseudophak – IOL im Kapselsack“ (Abschnitt Linse oben); dann steht „● aktiv“ hinter diesem Titel."],
+        ["btn", "IOL einsetzen (Linsenstatus pseudophak)", "useIOL:"],
         ["chk", "Stärke für Zielrefraktion berechnen", "lens.iol.autoPower"],
         ["num", "Zielrefraktion (dpt)", "lens.iol.targetD"],
         ["btn", "IOL-Stärke jetzt berechnen", "solveIOL:"]

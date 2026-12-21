@@ -280,25 +280,50 @@ func SchematicSVG(pr *Prepared) string {
 		fmt.Fprintf(&b, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#c2551c" stroke-width="0.8"/>`, ax, ay, tx, ty-10)
 		fmt.Fprintf(&b, `<text x="%.1f" y="%.1f" font-size="11" fill="#c2551c" text-anchor="middle" %s>DSAEK-Lentikel</text>`, tx, ty+2, font)
 	}
-	// Brillenglas als hellgrau gefüllter Körper zwischen Vorder- und Rückfläche
-	var glass []*optics.Surface
+	// Linsenkörper (Brillenglas, Kontaktlinse, IOL, Add-on, ICL, natürliche Linse) gefüllt und mit Rand:
+	// zwischen erster und letzter brechender Fläche der Gruppe, bis zum kleineren Halbdurchmesser
+	bodyFill := map[string]string{"Brille": "#e9e9e9", "Kontaktlinse": "#f8d9e6", "IOL": "#d3f0e8", "Add-on-IOL": "#e3dcfa", "ICL": "#e3dcfa", "Linse": "#d3f0e8"}
+	groupSurf := map[string][]*optics.Surface{}
+	var groupOrder []string
 	for _, s := range surfs {
-		if s.Group == "Brille" && s.Kind != optics.Dummy {
-			glass = append(glass, s)
+		if _, ok := bodyFill[s.Group]; !ok || s.Kind == optics.Dummy {
+			continue
 		}
+		if groupSurf[s.Group] == nil {
+			groupOrder = append(groupOrder, s.Group)
+		}
+		groupSurf[s.Group] = append(groupSurf[s.Group], s)
 	}
-	if len(glass) >= 2 {
-		a, c := glass[0], glass[len(glass)-1]
+	for _, gname := range groupOrder {
+		gs := groupSurf[gname]
+		if len(gs) < 2 {
+			continue
+		}
+		a, c := gs[0], gs[len(gs)-1]
+		semi := 8.0
+		if gname != "Brille" {
+			semi = math.Min(a.Semi, c.Semi)
+			if semi <= 0 {
+				semi = math.Max(a.Semi, c.Semi)
+			}
+			if semi <= 0 {
+				semi = 4.5
+			}
+		}
 		var pts []string
-		for k := 0; k <= 60; k++ {
-			y := -8 + 16*float64(k)/60
+		for k := 0; k <= 80; k++ {
+			y := -semi + 2*semi*float64(k)/80
 			pts = append(pts, fmt.Sprintf("%.1f,%.1f", X(a.Z(0, y)), Y(y)))
 		}
-		for k := 60; k >= 0; k-- {
-			y := -8 + 16*float64(k)/60
+		for k := 80; k >= 0; k-- {
+			y := -semi + 2*semi*float64(k)/80
 			pts = append(pts, fmt.Sprintf("%.1f,%.1f", X(c.Z(0, y)), Y(y)))
 		}
-		fmt.Fprintf(&b, `<polygon points="%s" fill="#e9e9e9" stroke="none"><title>Brillenglas</title></polygon>`, strings.Join(pts, " "))
+		stroke := "none"
+		if gname != "Brille" {
+			stroke = colors[gname]
+		}
+		fmt.Fprintf(&b, `<polygon points="%s" fill="%s" stroke="%s" stroke-width="1"><title>%s</title></polygon>`, strings.Join(pts, " "), bodyFill[gname], stroke, gname)
 	}
 	for _, s := range surfs {
 		col := colors[s.Group]
