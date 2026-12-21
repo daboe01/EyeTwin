@@ -272,6 +272,10 @@ type IOLCfg struct {
 	SACorrUm  float64      `json:"saCorrUm"`  // SA-Korrektur der Linse (µm, Hornhautebene 6 mm), bei "correcting"
 	Const     IOLConstants `json:"const"`     // Formelkonstanten
 	HaigisPos bool         `json:"haigisPos"` // Position aus Haigis-ELP (a0 + a1·ACD + a2·AL)
+	// Abweichungen von der Planung (die Stärke wird weiter für die geplante Lage berechnet)
+	RotationDeg  float64 `json:"rotationDeg"`  // Verdrehung gegenüber der geplanten Achse (°, gegen den Uhrzeigersinn positiv)
+	Reversed     bool    `json:"reversed"`     // verkehrt herum implantiert (Vorder- und Rückfläche vertauscht)
+	ReverseShift float64 `json:"reverseShift"` // dabei Vorverlagerung der Optik durch umgekehrte Haptikangulation (mm)
 }
 
 type AddOnCfg struct {
@@ -359,7 +363,8 @@ type ImageCfg struct {
 // Default liefert ein emmetropes, phakes Standardauge (Navarro 1985, geschichtete Hornhaut).
 func Default() Config {
 	iol := IOLCfg{
-		PowerD: 21, AutoPower: true, TargetD: 0, N: 1.554, V: 37, PositionMm: 4.6, OpticMm: 6.0,
+		ReverseShift: 0.3,
+		PowerD:       21, AutoPower: true, TargetD: 0, N: 1.554, V: 37, PositionMm: 4.6, OpticMm: 6.0,
 		ShapeFront: 0.5, Z40Um: 0, Design: "monofocal", AddD: 3.25, StepFrac: 0.5, Apodize: false,
 		ApodMm: 3.6, DesignNm: 550, ZoneMm: 2.1, SectorDeg: 160, EdofZ40Um: 0.2, EdofZ60Um: -0.12,
 	}

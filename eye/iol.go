@@ -98,7 +98,7 @@ func iolSurfaces(ic IOLCfg, z float64, before, after optics.Medium, label string
 			R1b = (n - naq) / P1b
 		}
 	}
-	ba := optics.ToricBiconic(R1, R1b, ic.CylAxis, 0)
+	ba := optics.ToricBiconic(R1, R1b, ic.CylAxis+ic.RotationDeg, 0)
 	ba.DX, ba.DY = ic.DX, ic.DY
 	bp := optics.SphereBiconic(R2, 0)
 	bp.DX, bp.DY = ic.DX, ic.DY
@@ -133,6 +133,24 @@ func iolSurfaces(ic IOLCfg, z float64, before, after optics.Medium, label string
 		After: after, Semi: ro, SemiCX: ic.DX, SemiCY: ic.DY, PassOutside: true, Tag: "iolpost"}
 	if ph := designPhase(ic, mat, before); ph != nil {
 		ant.Phase = append(ant.Phase, ph)
+	}
+	if ic.Reversed {
+		// verkehrt herum: die Linse ist um eine Achse in der Irisebene gewendet. Jede Fläche liegt gespiegelt auf
+		// der anderen Seite (Krümmungen mit umgekehrtem Vorzeichen); Asphärik, Torus (Markierungen weiter auf der
+		// geplanten Achse) und diffraktives Profil sitzen jetzt hinten.
+		mir := func(b optics.Biconic) optics.Biconic { b.C1, b.C2 = -b.C1, -b.C2; return b }
+		negs := func(fs []optics.SagFunc) []optics.SagFunc {
+			var out []optics.SagFunc
+			for _, f := range fs {
+				f := f
+				out = append(out, func(x, y float64) float64 { return -f(x, y) })
+			}
+			return out
+		}
+		antBase, postBase := mir(bp), mir(ba)
+		ant.Base, post.Base = antBase, postBase
+		post.Extra, ant.Extra = negs(ant.Extra), nil
+		post.Phase, ant.Phase = ant.Phase, nil
 	}
 	return ant, post, t
 }

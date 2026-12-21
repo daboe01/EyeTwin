@@ -935,6 +935,8 @@ func ThroughFocus(c eye.Config, from, to, step float64) (*TFResult, error) {
 func SolveIOL(c eye.Config) (float64, error) {
 	cc := c
 	cc.Lens.IOL.AutoPower = false
+	// Stärke für die geplante Lage (Fehllagen sollen sich in der Refraktion zeigen, nicht wegkorrigiert werden)
+	cc.Lens.IOL.Reversed, cc.Lens.IOL.RotationDeg = false, 0
 	cc.Spectacles.Enable = false
 	cc.Contact.Enable = false
 	cc.View.PupilMm = 3

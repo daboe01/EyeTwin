@@ -684,6 +684,15 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 				m.note("IOL-Position aus Haigis-Konstanten (%s): d = %.2f mm bei VKT %.2f mm, AL %.2f mm → Vorderscheitel %.2f mm",
 					ic.Const.Source, d, acdB, c.Eye.AxialLength, pos)
 			}
+			if ic.Reversed && ic.ReverseShift != 0 {
+				ic.PositionMm -= ic.ReverseShift
+				m.note("IOL verkehrt herum implantiert: Flächen vertauscht, Optik %.2f mm nach vorn verlagert (umgekehrte Haptikangulation, Annahme)", ic.ReverseShift)
+			} else if ic.Reversed {
+				m.note("IOL verkehrt herum implantiert: Vorder- und Rückfläche vertauscht")
+			}
+			if ic.RotationDeg != 0 && ic.CylD != 0 {
+				m.note("Torische IOL um %+.0f° verdreht: wirksame Achse %.0f° statt %.0f°", ic.RotationDeg, math.Mod(ic.CylAxis+ic.RotationDeg+360, 180), ic.CylAxis)
+			}
 			if ic.PositionMm < zi+0.2 {
 				ic.PositionMm = zi + 0.2
 			}
