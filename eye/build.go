@@ -677,6 +677,13 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 			if o.UseIOLOverride {
 				ic.PowerD = o.IOLPower
 			}
+			if ic.HaigisPos && (ic.Const.A0 != 0 || ic.Const.A1 != 0) {
+				// physikalische Lage aus der Haigis-ELP der gewählten Linse (präoperative Biometrie des Modells)
+				pos, d, acdB := HaigisPosition(c, ic.Const)
+				ic.PositionMm = pos
+				m.note("IOL-Position aus Haigis-Konstanten (%s): d = %.2f mm bei VKT %.2f mm, AL %.2f mm → Vorderscheitel %.2f mm",
+					ic.Const.Source, d, acdB, c.Eye.AxialLength, pos)
+			}
 			if ic.PositionMm < zi+0.2 {
 				ic.PositionMm = zi + 0.2
 			}
@@ -870,4 +877,32 @@ func erfinv(x float64) float64 {
 		}
 	}
 	return p * x
+}
+
+// HaigisOffsetMm: Abstand Vorderscheitel der IOL – Haigis-ELP d. So kalibriert, dass im Standardauge die
+// raygetracte Stärke der Haigis-Stärke entspricht (siehe Test).
+const HaigisOffsetMm = -0.23
+
+// PreopBiometry: präoperative Biometrie des Modells: AL, VKT (Epithel bis phake Linse, mm) und mittleres K (dpt, 1,3375).
+func PreopBiometry(c Config) (al, acd, k float64) {
+	cc := c.Cornea
+	aq := c.Eye.ACD
+	if aq <= 0 {
+		aq = 3.05
+	}
+	acd = aq + (cc.TearUm+cc.CCTUm)/1000
+	r := (cc.AntRFlat + cc.AntRSteep) / 2
+	k = 337.5 / r
+	return c.Eye.AxialLength, acd, k
+}
+
+// HaigisPosition: Vorderscheitel der IOL aus der Haigis-ELP.
+func HaigisPosition(c Config, k IOLConstants) (pos, d, acd float64) {
+	a1, a2 := k.A1, k.A2
+	if a1 == 0 && a2 == 0 {
+		a1, a2 = 0.4, 0.1
+	}
+	al, acd, _ := PreopBiometry(c)
+	d = HaigisELP(k.A0, a1, a2, acd, al)
+	return d + HaigisOffsetMm, d, acd
 }

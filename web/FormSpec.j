@@ -264,12 +264,24 @@ function AZFormTabs()
         ["sec", "IOL im Kapselsack", "lens.type=iol"],
         ["note", "Wirkt nur bei Linsenstatus „pseudophak – IOL im Kapselsack“ (Abschnitt Linse oben); dann steht „● aktiv“ hinter diesem Titel."],
         ["btn", "IOL einsetzen (Linsenstatus pseudophak)", "useIOL:"],
+        ["btn", "IOL aus IOLCon-Datenbank wählen …", "openIOLCon:"],
         ["chk", "Stärke für Zielrefraktion berechnen", "lens.iol.autoPower"],
         ["num", "Zielrefraktion (dpt)", "lens.iol.targetD"],
         ["btn", "IOL-Stärke jetzt berechnen", "solveIOL:"]
     ];
     lensRows = lensRows.concat(iolBlock("lens.iol.", true));
     lensRows = lensRows.concat([
+        ["sub", "Details: Asphärik und Formelkonstanten (z. B. aus IOLCon)"],
+        ["pop", "Asphärik", "lens.iol.saMode", [["", "Z(4,0) von Hand (Feld oben)"], ["sphere", "sphärisch"], ["neutral", "aberrationsneutral"], ["correcting", "SA-korrigierend"]]],
+        ["num", "SA-Korrektur (µm, Hornhautebene 6 mm)", "lens.iol.saCorrUm", [0, 1]],
+        ["chk", "Position aus Haigis-ELP (a0 + a1·VKT + a2·AL)", "lens.iol.haigisPos"],
+        ["num", "SRK/T A-Konstante", "lens.iol.const.srkt"],
+        ["num", "Haigis a0", "lens.iol.const.a0"],
+        ["num", "Haigis a1", "lens.iol.const.a1"],
+        ["num", "Haigis a2", "lens.iol.const.a2"],
+        ["num", "Hoffer Q pACD", "lens.iol.const.hofferQ"],
+        ["num", "Holladay 1 Surgeon Factor", "lens.iol.const.holladay1"],
+        ["note", "Mit Konstanten stehen unter Kennzahlen die Stärken nach SRK/T, Haigis, Hoffer Q und Holladay 1 neben der raygetracten Stärke (präoperative Biometrie des Modells: AL, VKT der phaken Linse, K aus der Hornhautvorderfläche mit 1,3375)."],
         ["sec", "Add-on-IOL (Sulcus) / ICL"],
         ["chk", "Add-on-Linse einsetzen", "addon.enable"],
         ["pop", "Art", "addon.kind", [["sulcus", "Sulcus-Add-on (pseudophak)"], ["icl", "phake Hinterkammerlinse (ICL)"]]]

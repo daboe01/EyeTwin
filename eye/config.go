@@ -266,6 +266,12 @@ type IOLCfg struct {
 	SectorDeg  float64 `json:"sectorDeg"`
 	EdofZ40Um  float64 `json:"edofZ40Um"`
 	EdofZ60Um  float64 `json:"edofZ60Um"`
+	// aus IOLCon übernommen
+	Model     string       `json:"model"`     // Hersteller und Name
+	SAMode    string       `json:"saMode"`    // "" = Z40Um von Hand | "sphere" | "neutral" | "correcting"
+	SACorrUm  float64      `json:"saCorrUm"`  // SA-Korrektur der Linse (µm, Hornhautebene 6 mm), bei "correcting"
+	Const     IOLConstants `json:"const"`     // Formelkonstanten
+	HaigisPos bool         `json:"haigisPos"` // Position aus Haigis-ELP (a0 + a1·ACD + a2·AL)
 }
 
 type AddOnCfg struct {

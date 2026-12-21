@@ -641,7 +641,7 @@ Design & siehe Tabelle~\ref{tab:designs}\\
 Addition IOL-Ebene & Nahaddition in der IOL-Ebene (etwa 0,75–0,8 davon wirken in der Brillenebene).\\
 Zylinder, Achse & torische IOL; Achse = Markierung (siehe Konventionen).\\
 n, Abbe-Zahl & Standard hydrophobes Acrylat 1,554 / 37; hydrophil ca.\ 1,46 / 58, Silikon ca.\ 1,41–1,46.\\
-Vorderscheitel ab HH-Scheitel & Lage der IOL-Vorderfläche (Standard \SI{4.6}{mm}).\\
+Vorderscheitel ab HH-Scheitel & Lage der IOL-Vorderfläche (Standard \SI{4.6}{mm}); mit \ui{Position aus Haigis-ELP} aus den Konstanten der Linse.\\
 Mittendicke & 0 = automatisch aus Brechkraft und Optikdurchmesser.\\
 Optik-Ø & Strahlen außerhalb der Optik laufen ungebrochen weiter (Halos, Dysphotopsien bei weiter Pupille).\\
 Dezentrierung & Verschiebung der Optik.\\
@@ -653,8 +653,28 @@ Designwellenlänge & Wellenlänge, bei der die Stufen ihre Sollhöhe haben.\\
 Zonenbreite, Zentrum = Nahzone & nur refraktiv-zonal.\\
 Sektorwinkel & nur refraktiv-segmental (Nahsegment unten).\\
 EDOF Z(4,0), Z(6,0) & nur EDOF-SA: Profil ohne paraxialen Anteil (Fernfokus bleibt).\\
+Asphärik (Details) & \emph{Z(4,0) von Hand} (Feld oben), \emph{sphärisch}, \emph{aberrationsneutral} (die Eigen-SA der Linse wird aufgehoben) oder \emph{SA-korrigierend} mit Betrag (z.\,B.\ 0,27\,µm in der Hornhautebene, \SI{6}{mm}). Im Modell gemessen: Eine sphärische IOL bringt etwa $+0{,}011$\,µm je dpt mit, das Feld Z(4,0) wirkt in der IOL-Ebene zu etwa 60\,\% in der Hornhautebene.\\
+Position aus Haigis-ELP & Vorderscheitel $= a_0 + a_1\cdot\text{VKT} + a_2\cdot\text{AL} - \SI{0.23}{mm}$ mit der präoperativen Biometrie des Modells (VKT der phaken Linse inkl.\ Hornhaut). Der Versatz ist so kalibriert, dass im Standardauge die raygetracte Stärke der Haigis-Stärke entspricht.\\
+Formelkonstanten & SRK/T-A, Haigis $a_0/a_1/a_2$, Hoffer-Q-pACD, Holladay-1-SF. Unter Kennzahlen stehen dann die Stärken der vier Formeln für die Zielrefraktion neben der raygetracten Stärke.\\
 \bottomrule
 \end{longtable}
+
+\paragraph{IOL aus IOLCon.} Der Knopf \ui{IOL aus IOLCon-Datenbank wählen} öffnet ein Werkzeug für die offene
+Datenbank IOLCon (iolcon.org, Schnittstelle Version 2.3). \ui{Katalog von iolcon.org laden} ruft die Linsen über
+den lokalen Server ab (optimierte oder nominale Konstanten; der letzte Abruf wird zwischengespeichert und
+offline weiterverwendet); ohne Internet lädt man eine von iolcon.org heruntergeladene XML-Datei. Nach Suche
+(Hersteller, Name, Konzept) und Auswahl werden übernommen: Brechungsindex, Abbe-Zahl, Optik-Ø, Design aus dem
+Optikkonzept (monofokal, bi-/multifokal, trifokal, EDoF; refraktiv bzw.\ segmental nach der Designangabe),
+Nahaddition, Asphärik (sphärisch, neutral, korrigierend mit Betrag) und die Konstanten; bevorzugt werden die
+optimierten bzw.\ personalisierten, je Formel ersatzweise die nominalen bzw.\ ULIB-Werte. Der Linsenstatus
+wird auf pseudophak gesetzt, die Position folgt der Haigis-ELP. Torische Linsen: Zylinder und Achse von Hand.
+
+\paragraph{Formelvergleich.} Die Formeln (SRK/T nach Retzlaff et al., Haigis, Hoffer Q, Holladay 1) rechnen
+mit der präoperativen Biometrie des Modells: Achsenlänge, Vorderkammertiefe der phaken Linse (Epithel bis Linse)
+und K aus dem mittleren Vorderflächenradius mit dem Keratometerindex 1,3375. Damit zeigt der Zwilling, wo die
+klassischen Formeln von der raygetracten Stärke abweichen: nach Keratoplastik, bei Keratokonus, nach
+refraktiver Chirurgie oder bei ungewöhnlicher Rückfläche, weil die Formeln die Rückfläche nicht kennen.
+Im Standardauge mit typischen Konstanten liegen die vier Formeln innerhalb von 0,25\dpt.
 
 \begin{table}[htbp]
 \centering

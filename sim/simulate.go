@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"augenzwilling/eye"
@@ -502,6 +503,25 @@ func Simulate(c eye.Config) (*Result, error) {
 	kv("Bildausschnitt", "%.0f′ × %.0f′ (%.0f × %.0f µm Netzhaut)", float64(img.W)*idth, float64(img.H)*idth, float64(img.W)*umpp, float64(img.H)*umpp)
 	if pr.Model.IOLPower != 0 {
 		kv("IOL-Stärke", "%.2f dpt", pr.Model.IOLPower)
+	}
+	if ic := c.Lens.IOL; c.Lens.Type == "iol" {
+		if fp := eye.FormulaPowers(ic.Const, 0, 0, 0, 0); len(fp) > 0 || ic.Const.SRKt > 0 {
+			al, acd, kk := eye.PreopBiometry(c)
+			var parts []string
+			for _, f := range eye.FormulaPowers(ic.Const, al, acd, kk, ic.TargetD) {
+				parts = append(parts, fmt.Sprintf("%s %.2f", f[0], f[1]))
+			}
+			rt := "Raytracing"
+			if !ic.AutoPower {
+				rt = "eingesetzt"
+			}
+			name := ic.Model
+			if name == "" {
+				name = "eigene Konstanten"
+			}
+			kv(fmt.Sprintf("IOL-Formeln für Ziel %+.2f dpt (%s)", ic.TargetD, name), "%s · %s %.2f dpt (AL %.2f mm, VKT %.2f mm, K %.2f dpt)",
+				strings.Join(parts, " · "), rt, pr.Model.IOLPower, al, acd, kk)
+		}
 	}
 	kv("Wellenlängen", "%v nm", lams)
 	kv("PSF-Raster", "N=%d, %.3f′/px, Pupille %.0f Abtastpunkte", N, dth, 2*z.REP/refPupil.DP)

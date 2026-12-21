@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +18,7 @@ import (
 
 	"augenzwilling/cornoct"
 	"augenzwilling/eye"
+	"augenzwilling/iolcon"
 	"augenzwilling/iolm"
 	"augenzwilling/optics"
 	"augenzwilling/sim"
@@ -271,6 +274,69 @@ func main() {
 			}
 		}
 		writeJSON(w, map[string]interface{}{"data": eye.EncodeGrid(out), "note": note, "min": mn, "max": mx})
+	})
+	// IOLCon: Linsendaten aus einer XML-Datei (Export von iolcon.org) …
+	mux.HandleFunc("/api/iolcon/parse", func(w http.ResponseWriter, r *http.Request) {
+		data, err := io.ReadAll(io.LimitReader(r.Body, 64<<20))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		ls, dl, err := iolcon.Parse(data)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, map[string]interface{}{"lenses": ls, "downloaded": dl, "source": "Datei"})
+	})
+	// … oder direkt von iolcon.org (Schnittstelle v2.3, downloadLenses.php); zwischengespeichert im Cache-Ordner
+	mux.HandleFunc("/api/iolcon/online", func(w http.ResponseWriter, r *http.Request) {
+		consts := r.URL.Query().Get("constants")
+		if consts != "nominal" {
+			consts = "optimized"
+		}
+		url := "https://iolcon.org/downloadLenses.php?action=download&constants=" + consts +
+			"&ethnicity=all&biometer=all&institution=all&surgeon=all"
+		if ids := r.URL.Query().Get("lenses"); ids != "" {
+			url += "&lenses=" + neturl.QueryEscape(ids)
+		}
+		cache := ""
+		if dir, err := os.UserCacheDir(); err == nil {
+			_ = os.MkdirAll(filepath.Join(dir, "augenzwilling"), 0o755)
+			cache = filepath.Join(dir, "augenzwilling", "iolcon-"+consts+".xml")
+		}
+		var data []byte
+		src := "iolcon.org"
+		cl := &http.Client{Timeout: 45 * time.Second}
+		resp, err := cl.Get(url)
+		if err == nil {
+			data, err = io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+			resp.Body.Close()
+			if err == nil && resp.StatusCode != 200 {
+				err = fmt.Errorf("iolcon.org antwortet mit Status %d", resp.StatusCode)
+			}
+		}
+		if err == nil && r.URL.Query().Get("lenses") == "" && cache != "" {
+			_ = os.WriteFile(cache, data, 0o644)
+		}
+		if err != nil {
+			// offline: letzter Abruf aus dem Zwischenspeicher
+			if cache != "" {
+				if b, e2 := os.ReadFile(cache); e2 == nil {
+					data, err, src = b, nil, "Zwischenspeicher (iolcon.org nicht erreichbar)"
+				}
+			}
+			if err != nil {
+				fail(w, fmt.Errorf("IOLCon nicht erreichbar (%v) – alternativ die XML-Datei von iolcon.org herunterladen und hier laden", err))
+				return
+			}
+		}
+		ls, dl, err := iolcon.Parse(data)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, map[string]interface{}{"lenses": ls, "downloaded": dl, "source": src})
 	})
 	mux.HandleFunc("/api/corneaoct", func(w http.ResponseWriter, r *http.Request) {
 		// Hornhaut-OCT-Schnitte segmentieren und als Dickenkarte (Stroma) relativ zum Modell liefern

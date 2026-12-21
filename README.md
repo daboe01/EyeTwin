@@ -45,6 +45,10 @@ Streuung und Absorption.
 - **Schnittbild live:** Der Meridionalschnitt mit Strahlengang wird beim Editieren sofort neu gezeichnet.
   Dazu kommen ein Schichtausschnitt und Pentacam-ähnliche Profile (Pachymetrie, Rückflächen-Elevation gegen
   die Bestfit-Sphäre über 8 mm).
+- **IOL aus der Datenbank IOLCon:** Katalog online von iolcon.org laden (Schnittstelle v2.3) oder als XML-Datei;
+  Linse suchen und übernehmen: Index, Abbe-Zahl, Optik-Ø, Design, Addition, Asphärik und die Formelkonstanten.
+  Die IOL-Position folgt der Haigis-ELP. Unter Kennzahlen stehen SRK/T, Haigis, Hoffer Q und Holladay 1 neben der
+  raygetracten Stärke – lehrreich nach Keratoplastik, bei Keratokonus oder nach refraktiver Chirurgie.
 - **Halos und Blendung:** Vorlage „Nachtszene“ (Scheinwerfer, Laternen, Fußgänger im Blendbereich) und
   Weitwinkel-Streulicht nach der allgemeinen CIE-Blendungsgleichung (Alter, Irispigmentierung), dazu das
   Streulicht der Befunde (Katarakt, Nachstar, Fuchs …). Multifokale IOL zeigen ihre Halo-Scheiben; als Kennzahl
@@ -218,6 +222,7 @@ optics/       Raytracer: Flächen (Bikonik, Karten, Override), Medien (Cauchy, G
 eye/          Konfiguration, Modellaufbau, IOL-Designs, Katarakt, Kartenimport, Krankheitsbilder, Zander-Modell
 sim/          Pupillen, Wellenfront, PSF/FFT, Faltung, Zernike, Refraktion, MTF, Defokuskurve, SVG-Grafiken
 iolm/         IOLMaster: Textparser, OCT-Linsendichte, Pupillen-/Limbuserkennung, Übernahme
+iolcon/       IOLCon-Schnittstelle: XML-Parser, Abbildung auf das IOL-Modell
 cornoct/      Hornhaut-OCT: Segmentierung von Vorder-/Rückfläche, Dickenprofil, Stufenerkennung
 fft/          Radix-2-FFT (parallel)
 web/          Cappuccino-Oberfläche (AppController.j, FormSpec.j, Presets.j, lib/IOLMasterPDF.js, lib/CorneaEditor.js, pdf.js)
@@ -233,6 +238,8 @@ docs/         ausführliches Handbuch (LaTeX + PDF)
 - `POST /api/throughfocus`: `{config, from, to, step}` → Defokuskurve
 - `POST /api/solveiol`: Konfiguration → IOL-Stärke für `lens.iol.targetD`
 - `POST /api/maptogrid`: CSV-Karte → Editorraster (base64, float32)
+- `POST /api/iolcon/parse`: IOLCon-XML → Linsenliste mit Übernahmewerten
+- `GET  /api/iolcon/online?constants=optimized|nominal[&lenses=ID]`: Abruf von iolcon.org (zwischengespeichert)
 - `POST /api/corneaoct`: Hornhaut-OCT-Schnitt (Bild) → Segmentierung, Dickenprofil, Karte für den Editor
 - `POST /api/iolmaster`: `{config, textLeft, textRight, eye, anterior, frontal, fovea, apply, calibrate, refSE, d0, d1}` → angepasste Konfiguration + Befunde
 

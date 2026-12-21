@@ -19,7 +19,8 @@
 
 var AZTrees = [];
 var AZTreeMode = false;
-var AZQuietPush = false;   // Formular → Konfiguration ohne Rückschreiben in die Felder (Live-Vorschau)
+var AZQuietPush = false;
+var iolconConst, iolconInfo, iolconSearch, iolconScroll, iolconDetail, iolconApply, iolconLenses = [], iolconSel = null;   // Formular → Konfiguration ohne Rückschreiben in die Felder (Live-Vorschau)
 var AZSchemSeq = 0, AZSchemKey = null, AZSchemTimer = null;
 
 // "pfad" → Wahrheitswert, "pfad=wert" → Vergleich (z. B. "lens.type=iol")
@@ -764,11 +765,6 @@ var AZLabelFont = nil;
 // --------------------------------------------------------------------------------
 // Schnittbild live: beim Wählen des Reiters und nach Eingaben, solange er sichtbar ist
 // --------------------------------------------------------------------------------
-
-- (void)controlTextDidChange:(CPNotification)n
-{
-    [self _schematicSoon];
-}
 
 - (void)controlTextDidEndEditing:(CPNotification)n
 {
@@ -2477,7 +2473,8 @@ var AZLabelFont = nil;
     tools = {
         editor: { title: "Hornhaut-Editor – Befunde je Schicht zeichnen", view: [self _buildEditorTab:CGRectMake(0, 0, W, H - hh)] },
         oct: { title: "Hornhaut-Messdaten importieren", view: [self _buildMeasureTool:CGRectMake(0, 0, W, H - hh)] },
-        iolm: { title: "IOLMaster – Ausdruck importieren", view: [self _buildIOLMasterTab:CGRectMake(0, 0, W, H - hh)] }
+        iolm: { title: "IOLMaster – Ausdruck importieren", view: [self _buildIOLMasterTab:CGRectMake(0, 0, W, H - hh)] },
+        iolcon: { title: "IOL aus der Datenbank IOLCon wählen", view: [self _buildIOLConTool:CGRectMake(0, 0, W, H - hh)] }
     };
     for (var k in tools)
     {
@@ -2548,5 +2545,176 @@ var AZLabelFont = nil;
 - (void)openCorneaEditor:(id)sender { [self _showTool:"editor"]; }
 - (void)openCorneaOCT:(id)sender { [self _showTool:"oct"]; }
 - (void)openIOLMaster:(id)sender { [self _showTool:"iolm"]; }
+- (void)openIOLCon:(id)sender { [self _showTool:"iolcon"]; }
+
+// --------------------------------------------------------------------------------
+// IOLCon (https://iolcon.org): Katalog laden, Linse suchen, Spezifikationen und Konstanten übernehmen
+// --------------------------------------------------------------------------------
+
+- (CPView)_buildIOLConTool:(CGRect)f
+{
+    var v = [[CPView alloc] initWithFrame:f], W = CGRectGetWidth(f), H = CGRectGetHeight(f), me = self;
+    var y = 14;
+    var online = [[CPButton alloc] initWithFrame:CGRectMake(16, y, 250, 28)];
+    [online setTitle:@"Katalog von iolcon.org laden"];
+    [online setTarget:self];
+    [online setAction:@selector(_iolconOnline:)];
+    [v addSubview:online];
+    iolconConst = [[CPPopUpButton alloc] initWithFrame:CGRectMake(274, y, 220, 28) pullsDown:NO];
+    [iolconConst addItemWithTitle:@"optimierte Konstanten"];
+    [iolconConst addItemWithTitle:@"nominale Konstanten"];
+    [v addSubview:iolconConst];
+    var file = [[CPButton alloc] initWithFrame:CGRectMake(504, y, 230, 28)];
+    [file setTitle:@"IOLCon-XML-Datei laden …"];
+    [file setTarget:self];
+    [file setAction:@selector(_iolconFile:)];
+    [v addSubview:file];
+    y += 38;
+    iolconInfo = [CPTextField labelWithTitle:@"Noch kein Katalog geladen. Online-Abruf über den lokalen Server; ohne Internet: XML-Datei von iolcon.org (Lens download) laden."];
+    [iolconInfo setFrame:CGRectMake(16, y, W - 32, 18)];
+    [iolconInfo setTextColor:[CPColor grayColor]];
+    [v addSubview:iolconInfo];
+    y += 26;
+    var sl = [CPTextField labelWithTitle:@"Suche:"];
+    [sl setFrame:CGRectMake(16, y + 4, 60, 20)];
+    [v addSubview:sl];
+    iolconSearch = [[CPTextField alloc] initWithFrame:CGRectMake(76, y, 420, 28)];
+    [iolconSearch setEditable:YES];
+    [iolconSearch setBezeled:YES];
+    [iolconSearch setPlaceholderString:@"Hersteller, Name oder Konzept (z. B. trifocal, toric)"];
+    [iolconSearch setDelegate:self];
+    [v addSubview:iolconSearch];
+    y += 38;
+    var listH = H - y - 16;
+    iolconScroll = [[CPScrollView alloc] initWithFrame:CGRectMake(16, y, 560, listH)];
+    [iolconScroll setAutohidesScrollers:YES];
+    [iolconScroll setAutoresizingMask:CPViewHeightSizable];
+    [iolconScroll setBorderType:CPLineBorder];
+    [iolconScroll setDocumentView:[[CPView alloc] initWithFrame:CGRectMake(0, 0, 540, 10)]];
+    [v addSubview:iolconScroll];
+    iolconDetail = [CPTextField labelWithTitle:@""];
+    [iolconDetail setLineBreakMode:CPLineBreakByWordWrapping];
+    [iolconDetail setFrame:CGRectMake(596, y, Math.max(300, W - 612), 260)];
+    [iolconDetail setAutoresizingMask:CPViewWidthSizable];
+    [v addSubview:iolconDetail];
+    iolconApply = [[CPButton alloc] initWithFrame:CGRectMake(596, y + 270, 300, 30)];
+    [iolconApply setTitle:@"In das Modell übernehmen"];
+    [iolconApply setTarget:self];
+    [iolconApply setAction:@selector(_iolconApply:)];
+    [iolconApply setEnabled:NO];
+    [v addSubview:iolconApply];
+    iolconLenses = [];
+    return v;
+}
+
+- (void)_iolconLoaded:(id)r
+{
+    iolconLenses = r.lenses || [];
+    iolconSel = null;
+    [iolconInfo setStringValue:iolconLenses.length + " Linsen aus " + r.source + (r.downloaded ? " (Stand " + r.downloaded + ")" : "") + ". Linse anklicken, Angaben prüfen, übernehmen."];
+    [iolconInfo setTextColor:[CPColor colorWithHexString:@"1b3a5c"]];
+    [self _iolconFilter];
+}
+
+- (void)_iolconOnline:(id)sender
+{
+    var me = self, c = [iolconConst indexOfSelectedItem] === 1 ? "nominal" : "optimized";
+    [iolconInfo setStringValue:@"Lade Katalog von iolcon.org …"];
+    fetch("api/iolcon/online?constants=" + c).then(function(r) { return r.json(); }).then(function(j) {
+        if (j.error) { [iolconInfo setStringValue:j.error]; [iolconInfo setTextColor:[CPColor redColor]]; }
+        else [me _iolconLoaded:j];
+        AZFlush();
+    }, function(e) { [iolconInfo setStringValue:String(e)]; AZFlush(); });
+}
+
+- (void)_iolconFile:(id)sender
+{
+    var me = self;
+    AZPickFile(".xml,text/xml,application/xml", "text", function(text, name)
+    {
+        fetch("api/iolcon/parse", { method: "POST", body: text }).then(function(r) { return r.json(); }).then(function(j) {
+            if (j.error) { [iolconInfo setStringValue:j.error]; [iolconInfo setTextColor:[CPColor redColor]]; }
+            else { j.source = name; [me _iolconLoaded:j]; }
+            AZFlush();
+        });
+    });
+}
+
+- (void)_iolconFilter
+{
+    var q = ([iolconSearch stringValue] || "").toLowerCase().split(/\s+/).filter(function(t) { return t; });
+    var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 540, 10)], y = 0, n = 0;
+    for (var i = 0; i < iolconLenses.length && n < 400; i++)
+    {
+        var l = iolconLenses[i], hay = (l.label + " " + l.summary).toLowerCase();
+        if (!q.every(function(t) { return hay.indexOf(t) >= 0; })) continue;
+        var b = [[CPButton alloc] initWithFrame:CGRectMake(4, y, 532, 22)];
+        [b setBordered:NO];
+        [b setAlignment:CPLeftTextAlignment];
+        [b setTitle:l.label + (l.concept ? "  ·  " + l.concept : "")];
+        [b setTag:i];
+        [b setTarget:self];
+        [b setAction:@selector(_iolconSelect:)];
+        if (iolconSel === i) [b setFont:[CPFont boldSystemFontOfSize:12.0]];
+        [doc addSubview:b];
+        y += 23; n++;
+    }
+    [doc setFrameSize:CGSizeMake(540, Math.max(y, 10))];
+    [iolconScroll setDocumentView:doc];
+}
+
+- (void)controlTextDidChange:(CPNotification)n
+{
+    if ([n object] === iolconSearch) { [self _iolconFilter]; return; }
+    [self _schematicSoon];
+}
+
+- (void)_iolconSelect:(id)sender
+{
+    iolconSel = [sender tag];
+    var l = iolconLenses[iolconSel], k = l.constants || {}, me = self;
+    var show = function(l)
+    {
+        var k = l.constants || {};
+        var t = l.label + "\n\n" + (l.summary || "–") + "\n\nKonstanten: " +
+            (k.srkt ? "SRK/T A " + AZFmt(k.srkt, 1) : "") +
+            (k.a0 || k.a1 ? " · Haigis " + AZFmt(k.a0, 2) + " / " + AZFmt(k.a1, 3) + " / " + AZFmt(k.a2, 3) : "") +
+            (k.hofferQ ? " · Hoffer Q pACD " + AZFmt(k.hofferQ, 2) : "") +
+            (k.holladay1 ? " · Holladay 1 SF " + AZFmt(k.holladay1, 2) : "") +
+            "\n" + (k.source || "") +
+            ((l.notes || []).length ? "\n\nHinweise: " + l.notes.join("; ") : "") +
+            "\n\nÜbernommen werden Index, Abbe-Zahl, Optik-Ø, Design (Konzept), Addition, Asphärik und die Konstanten; die Position folgt der Haigis-ELP.";
+        [iolconDetail setStringValue:t];
+        [iolconApply setEnabled:YES];
+    };
+    [self _iolconFilter];
+    if (!l.summary && !k.srkt && l.id)
+    {
+        // Online-Liste ohne Details: Linse einzeln nachladen
+        [iolconDetail setStringValue:@"Lade Details …"];
+        var c = [iolconConst indexOfSelectedItem] === 1 ? "nominal" : "optimized";
+        fetch("api/iolcon/online?constants=" + c + "&lenses=" + encodeURIComponent(l.id)).then(function(r) { return r.json(); }).then(function(j) {
+            if (j.lenses && j.lenses.length) { iolconLenses[iolconSel] = j.lenses[0]; show(j.lenses[0]); }
+            else [iolconDetail setStringValue:j.error || "keine Details"];
+            AZFlush();
+        });
+        return;
+    }
+    show(l);
+}
+
+- (void)_iolconApply:(id)sender
+{
+    if (iolconSel === null || !iolconLenses[iolconSel]) return;
+    var l = iolconLenses[iolconSel];
+    [self _pushFormsIntoConfig];
+    for (var key in l.patch)
+        AZSet(config, "lens.iol." + key, l.patch[key]);
+    AZSet(config, "lens.type", "iol");
+    [self _pullConfigIntoForms];
+    [self _refreshTrees];
+    [self closeTool:nil];
+    [self setStatus:@"IOL übernommen: " + l.label + " – Simulieren zeigt Formelvergleich und Netzhautbild"];
+}
 
 @end
