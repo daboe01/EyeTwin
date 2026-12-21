@@ -26,7 +26,11 @@ func TestGlare(t *testing.T) {
 	}
 	young := ls(func(c *eye.Config) { c.Sim.Glare.AgeY = 25 })
 	old := ls(func(c *eye.Config) { c.Sim.Glare.AgeY = 75 })
-	cat := ls(func(c *eye.Config) { c.Sim.Glare.AgeY = 75; c.Lens.Cataract.Enable = true; c.Lens.Cataract.Nuclear = 0.6 })
+	cat := ls(func(c *eye.Config) {
+		c.Sim.Glare.AgeY = 75
+		c.Lens.Cataract.Enable = true
+		c.Lens.Cataract.Nuclear = 0.6
+	})
 	night := ls(func(c *eye.Config) { c.Image.Source = "night" })
 	t.Logf("log(s): 25 J. %.2f, 75 J. %.2f, 75 J. mit Kernkatarakt 0,6 %.2f; Nachtszene (40 J.) %.2f", young, old, cat, night)
 	if !(young > 0.7 && young < 1.0 && old > young+0.2 && cat > old+0.15) {
