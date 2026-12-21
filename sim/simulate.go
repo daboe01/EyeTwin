@@ -243,6 +243,8 @@ type Result struct {
 	UmPerPixel     float64            `json:"umPerPixel"`
 	ArcminPerPixel float64            `json:"arcminPerPixel"`
 	ImageWidth     int                `json:"imageWidth"`
+	RetinaWidth    int                `json:"retinaWidth"`
+	RetinaHeight   int                `json:"retinaHeight"`
 	ImageHeight    int                `json:"imageHeight"`
 	ElapsedMs      int64              `json:"elapsedMs"`
 	IOLPower       float64            `json:"iolPower"`
@@ -459,10 +461,10 @@ func Simulate(c eye.Config) (*Result, error) {
 		out = rescaleImg(out, pr.Geo.RetinaUmPerArcmin/StdRetinaUmPerArcmin)
 	}
 	// Beschriftungsstreifen scharf übernehmen
-	for y := 0; y < img.H; y++ {
-		for x := 0; x < img.LabelW && x < img.W; x++ {
+	for y := 0; y < out.H; y++ {
+		for x := 0; x < out.LabelW && x < out.W; x++ {
 			for ch := 0; ch < 3; ch++ {
-				out.C[ch][y*img.W+x] = 1
+				out.C[ch][y*out.W+x] = 1
 			}
 		}
 	}
@@ -484,6 +486,7 @@ func Simulate(c eye.Config) (*Result, error) {
 	res.UmPerPixel = umpp
 	res.ArcminPerPixel = apx
 	res.ImageWidth, res.ImageHeight = img.W, img.H
+	res.RetinaWidth, res.RetinaHeight = out.W, out.H
 
 	// --- PSF-Bild (Luminanz, log) ---
 	res.PSFImage = psfImage(lumPSF, N, dth, pr.Geo.RetinaUmPerArcmin)

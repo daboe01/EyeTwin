@@ -1499,7 +1499,7 @@ var AZLabelFont = nil;
 {
     zoom = [0.5, 0.75, 1, 1.5, 2, 3][[sender indexOfSelectedItem]];
     if (lastResult)
-        [self _showImage:"retina" url:lastResult.retinaImage size:CGSizeMake(lastResult.imageWidth, lastResult.imageHeight) zoom:zoom];
+        [self _showImage:"retina" url:lastResult.retinaImage size:CGSizeMake(lastResult.retinaWidth || lastResult.imageWidth, lastResult.retinaHeight || lastResult.imageHeight) zoom:zoom];
 }
 
 - (void)_showImage:(CPString)name url:(CPString)url size:(CGSize)size zoom:(float)z
@@ -1565,7 +1565,7 @@ var AZLabelFont = nil;
     lastResult = r;
     if (r.iolPower && config.lens.iol.autoPower)
         ; // Stärke wird im Hinweis angezeigt
-    [self _showImage:"retina" url:r.retinaImage size:CGSizeMake(r.imageWidth, r.imageHeight) zoom:zoom];
+    [self _showImage:"retina" url:r.retinaImage size:CGSizeMake(r.retinaWidth || r.imageWidth, r.retinaHeight || r.imageHeight) zoom:zoom];
     [self _showImage:"input" url:r.inputImage size:CGSizeMake(r.imageWidth, r.imageHeight) zoom:1];
     [views.psf setImage:[[CPImage alloc] initWithContentsOfFile:r.psfImage size:CGSizeMake(440, 440)]];
     [views.wavefront setImage:[[CPImage alloc] initWithContentsOfFile:r.wavefrontImage size:CGSizeMake(256, 256)]];
