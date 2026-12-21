@@ -84,6 +84,32 @@ function AZSvgSize(svg)
     return CGSizeMake(w ? parseFloat(w[1]) : 600, h ? parseFloat(h[1]) : 400);
 }
 
+// Schrittweite für die Stepper-Knöpfe aus Einheit/Bezeichnung und Größenordnung des Werts
+var AZSimTimer = null;
+
+function AZNice(x)
+{
+    if (!(x > 0)) return 0.1;
+    var e = Math.pow(10, Math.floor(Math.log(x) / Math.LN10)), m = x / e;
+    return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e;
+}
+function AZStepFor(label, range, v)
+{
+    var L = label || "", a = Math.abs(v || 0);
+    if (/Brechungsindex|Brechzahl|^n /.test(L)) return 0.001;
+    if (/Grad 0–4|Fantes/.test(L)) return 0.5;
+    if (/Zufallssaat|Nr\.|Stadium|Anzahl/.test(L)) return 1;
+    if (/Brechkraft \(dpt\)/.test(L)) return 0.5;
+    if (/dpt/.test(L)) return 0.25;
+    if (/°/.test(L)) return 5;
+    if (/%/.test(L)) return 5;
+    if (/\(mm|mm\)|mm,/.test(L) && a < 40) return 0.1;
+    if (a === 0) return range ? AZNice((range[1] - range[0]) / 40) : 0.1;
+    var st = AZNice(a / 15);
+    if (/µm/.test(L)) st = Math.max(1, st);
+    return st;
+}
+
 function AZFmt(v, d)
 {
     return (v === undefined || v === null || isNaN(v)) ? "–" : Number(v).toFixed(d).replace(".", ",");
@@ -646,14 +672,17 @@ var AZLabelFont = nil;
         else if (type === "num" || type === "list")
         {
             [self _label:r[1] at:CGPointMake(lx, y + 4) into:doc];
-            var f = [[CPTextField alloc] initWithFrame:CGRectMake(cx, y, cw, 26)];
+            var f = [[CPTextField alloc] initWithFrame:CGRectMake(cx, y, type === "num" ? cw - 20 : cw, 26)];
             [f setEditable:YES];
             [f setBezeled:YES];
             [f setAlignment:CPRightTextAlignment];
             [f setDelegate:self];
             [doc addSubview:f];
             var rng = (type === "num" && r[3] && r[3].length === 2) ? r[3] : (/\(S 0–1\)/.test(r[1]) ? [0, 1] : null);
-            fields.push({ type: type, path: r[2], control: f, range: rng, label: r[1] });
+            var entry = { type: type, path: r[2], control: f, range: rng, label: r[1] };
+            fields.push(entry);
+            if (type === "num")
+                [self _addStepperFor:entry at:CGPointMake(cx + cw - 19, y + 1) into:doc];
             y += 30;
         }
         else if (type === "chk")
@@ -719,17 +748,19 @@ var AZLabelFont = nil;
             [doc addSubview:bb];
             if (r[3])
             {
-                var bf = [[CPTextField alloc] initWithFrame:CGRectMake(cx, y, cw, 26)];
+                var bf = [[CPTextField alloc] initWithFrame:CGRectMake(cx, y, cw - 20, 26)];
                 [bf setEditable:YES];
                 [bf setBezeled:YES];
                 [bf setAlignment:CPRightTextAlignment];
                 [bf setDelegate:self];
                 [doc addSubview:bf];
-                fields.push({ type: "num", path: r[3], control: bf, range: null, label: "Brechkraft (dpt)" });
+                var be = { type: "num", path: r[3], control: bf, range: null, label: "Brechkraft (dpt)" };
+                fields.push(be);
+                [self _addStepperFor:be at:CGPointMake(cx + cw - 19, y + 1) into:doc];
                 var unit = [CPTextField labelWithTitle:@"dpt"];
                 [unit setFont:[CPFont systemFontOfSize:11.0]];
                 [unit setTextColor:[CPColor grayColor]];
-                [unit setFrameOrigin:CGPointMake(cx + cw + 4, y + 6)];
+                [unit setFrameOrigin:CGPointMake(cx + cw + 3, y + 6)];
                 [unit sizeToFit];
                 [doc addSubview:unit];
             }
@@ -779,6 +810,57 @@ var AZLabelFont = nil;
     }
     AZTrees.push(tree);
     return [self _layoutTree:tree];
+}
+
+// Stepper hinter Zahlenfeldern: ein Klick ändert den Wert um eine sinnvolle Schrittweite und
+// rechnet kurz danach neu (Bild und Schnittbild); gedrückt halten wiederholt.
+- (void)_addStepperFor:(Object)entry at:(CGPoint)p into:(CPView)doc
+{
+    var st = [[CPStepper alloc] initWithFrame:CGRectMake(p.x, p.y, 19, 25)];
+    [st setMinValue:-1e9];
+    [st setMaxValue:1e9];
+    [st setIncrement:1];
+    [st setValueWraps:NO];
+    [st setAutorepeat:YES];
+    [st setDoubleValue:0];
+    st._azEntry = entry;
+    [st setTarget:self];
+    [st setAction:@selector(_stepped:)];
+    [doc addSubview:st];
+    entry.stepper = st;
+}
+
+- (void)_stepped:(id)sender
+{
+    var dir = [sender doubleValue] > 0 ? 1 : -1, f = sender._azEntry;
+    [sender setDoubleValue:0];
+    if (!f) return;
+    var v = parseFloat([f.control stringValue].replace(",", ".").trim());
+    if (isNaN(v)) v = 0;
+    var step = AZStepFor(f.label, f.range, v);
+    // auf das Raster der Schrittweite legen (aus 0,33 wird mit 0,1 → 0,4 bzw. 0,3)
+    var n = dir > 0 ? Math.floor(v / step + 1e-9) + 1 : Math.ceil(v / step - 1e-9) - 1;
+    var nv = n * step;
+    if (f.range)
+        nv = Math.min(f.range[1], Math.max(f.range[0], nv));
+    var dec = Math.max(0, Math.ceil(-Math.log(step) / Math.LN10 - 1e-9));
+    [f.control setStringValue:String(parseFloat(nv.toFixed(dec))).replace(".", ",")];
+    [self _schematicSoon];
+    [self _simulateSoon];
+}
+
+- (void)_simulateSoon
+{
+    if (AZSimTimer) clearTimeout(AZSimTimer);
+    var me = self;
+    var go = function()
+    {
+        AZSimTimer = null;
+        if (busy) { AZSimTimer = setTimeout(go, 300); return; }
+        [me simulate:nil];
+        [[CPRunLoop currentRunLoop] limitDateForMode:CPDefaultRunLoopMode];
+    };
+    AZSimTimer = setTimeout(go, 600);
 }
 
 - (void)_chkChanged:(id)sender
