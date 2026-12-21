@@ -90,7 +90,11 @@ func Prepare(c eye.Config) (*Prepared, error) {
 		} else {
 			opts.UseIOLOverride = true
 			opts.IOLPower = p
-			pr.Notes = append(pr.Notes, fmt.Sprintf("IOL-Stärke automatisch berechnet für Zielrefraktion %+.2f dpt: %.2f dpt (exakt), in 0,5er-Stufe: %.1f dpt", c.Lens.IOL.TargetD, p, math.Round(p*2)/2))
+			bez := "paraxial"
+			if c.Lens.IOL.SolveMode == "zernike" {
+				bez = fmt.Sprintf("Wellenfront bei %.1f mm Pupille", math.Max(c.Lens.IOL.SolvePupilMm, 0))
+			}
+			pr.Notes = append(pr.Notes, fmt.Sprintf("IOL-Stärke automatisch berechnet für Zielrefraktion %+.2f dpt (%s): %.2f dpt (exakt), in 0,5er-Stufe: %.1f dpt", c.Lens.IOL.TargetD, bez, p, math.Round(p*2)/2))
 			opts.IOLPower = math.Round(p*2) / 2
 		}
 	}
@@ -952,6 +956,37 @@ func SolveIOL(c eye.Config) (float64, error) {
 		return paraxialRefraction(m, 555)
 	}
 	p0, p1 := 15.0, 25.0
+	if c.Lens.IOL.SolveMode == "zernike" {
+		// erst paraxial lösen, dann auf die Wellenfront-Refraktion (sphärisches Äquivalent, minimale RMS) bei der
+		// gewählten Pupille nachführen: enthält die sphärische Aberration (z. B. nach LASIK)
+		pp := c
+		pp.Lens.IOL.SolveMode = ""
+		px, err := SolveIOL(pp)
+		if err != nil {
+			return 0, err
+		}
+		pup := c.Lens.IOL.SolvePupilMm
+		if pup <= 0 {
+			pup = 3.5
+		}
+		zc := cc
+		zc.View.PupilMm = pup
+		f = func(P float64) (float64, error) {
+			zc.Lens.IOL.PowerD = P
+			pr, err := Prepare(zc)
+			if err != nil {
+				return 0, err
+			}
+			pu, _, err := pr.PupilAt(555, PupilOpts{N: 128, DTheta: 0.3 * arcminRad})
+			if err != nil {
+				return 0, err
+			}
+			k := FitZernike(pu.BaseOPD, pu.N, pu.DP, pr.Geo.REP, 6)
+			rf := RefractionFromZernike(k, pr.Geo.REP)
+			return Vertex(rf.M, (pr.Geo.ZEP+12)/1000), nil
+		}
+		p0, p1 = px, px+0.5
+	}
 	f0, err := f(p0)
 	if err != nil {
 		return 0, err

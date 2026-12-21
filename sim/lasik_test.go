@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"fmt"
 	"testing"
 
 	"augenzwilling/eye"
@@ -46,5 +47,33 @@ func TestPostLASIKFormulaError(t *testing.T) {
 	}
 	if !(post["SRK/T"] < post["Haigis"]) {
 		t.Errorf("SRK/T sollte stärker unterschätzen als Haigis")
+	}
+}
+
+// TestSolveZernike: Wellenfront-Bezug trifft die Zielrefraktion bei der gewählten Pupille; nach myoper LASIK
+// (positive SA) braucht er weniger Stärke als der paraxiale Bezug.
+func TestSolveZernike(t *testing.T) {
+	if testing.Short() {
+		t.Skip()
+	}
+	c := eye.Default()
+	c.Eye.AxialLength = 26.2
+	p1 := 0.376 / c.Cornea.AntRFlat * 1000
+	r := 0.376 / (p1 - 5.6) * 1000
+	c.Cornea.AntRFlat, c.Cornea.AntRSteep, c.Cornea.AntQ = r, r, 0.6
+	c.Lens.Type = "iol"
+	px, _ := SolveIOL(c)
+	c.Lens.IOL.SolveMode, c.Lens.IOL.SolvePupilMm = "zernike", 3
+	pz, err := SolveIOL(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Lens.IOL.AutoPower, c.Lens.IOL.PowerD, c.View.PupilMm = false, pz, 3
+	res, _ := Simulate(c)
+	var m float64
+	fmt.Sscanf(metricV(res, "Sphärisches"), "%f", &m)
+	t.Logf("paraxial %.2f, Wellenfront 3 mm %.2f dpt; Kontrolle SE %.2f dpt", px, pz, m)
+	if pz >= px || m < -0.1 || m > 0.1 {
+		t.Errorf("Wellenfront-Bezug unplausibel")
 	}
 }

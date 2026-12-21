@@ -270,6 +270,8 @@ function AZFormTabs()
         ["btn", "IOL aus IOLCon-Datenbank wählen …", "openIOLCon:"],
         ["chk", "Stärke für Zielrefraktion berechnen", "lens.iol.autoPower"],
         ["num", "Zielrefraktion (dpt)", "lens.iol.targetD"],
+        ["pop", "Bezug der Stärkenberechnung", "lens.iol.solveMode", [["", "paraxial (achsnahe Strahlen)"], ["zernike", "Wellenfront bei Pupille (unten)"]]],
+        ["num", "Pupille für die Stärkenberechnung (mm)", "lens.iol.solvePupilMm", [1, 8]],
         ["btn", "IOL-Stärke jetzt berechnen", "solveIOL:"]
     ];
     lensRows = lensRows.concat(iolBlock("lens.iol.", true));
