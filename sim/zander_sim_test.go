@@ -14,8 +14,8 @@ func TestZanderDMEK(t *testing.T) {
 	}
 	base := eye.Default()
 	base.View.PupilMm = 4
-	base.Cornea.Fuchs = eye.FuchsCfg{Enable: true, Grade: 5, MeasuredCCTUm: 723, Seed: 13}
-	base.Keratoplasty.DMEK.Zander = eye.ZanderCfg{Enable: true, PostDepressionUm: 48, AntBackscatterSU: 1700, PostBackscatterSU: 1100}
+	base.Cornea.Fuchs = eye.FuchsCfg{Enable: true, Grade: 5, MeasuredCCTUm: 723, Seed: 13,
+		PostDepressionUm: 48, Isopachs: "nonparallel", AntBackscatterSU: 1700, PostBackscatterSU: 1100}
 	var va [2]string
 	for i, dmek := range []bool{false, true} {
 		c := base
@@ -34,14 +34,16 @@ func TestZanderDMEK(t *testing.T) {
 	t.Logf("Visus vor DMEK %s, nach DMEK %s", va[0], va[1])
 }
 
-// TestZanderNoPreopEffect: Die Prognose allein (ohne DMEK) darf den präoperativen Zustand nicht ändern.
+// TestZanderNoPreopEffect: Die Rückstreuung geht nur in die Prognose ein und ändert den präoperativen Zustand nicht.
 func TestZanderNoPreopEffect(t *testing.T) {
 	var out [2]string
 	for i, on := range []bool{false, true} {
 		c := eye.Default()
 		c.View.PupilMm = 4
 		c.Cornea.Fuchs = eye.FuchsCfg{Enable: true, Grade: 4, Seed: 13}
-		c.Keratoplasty.DMEK.Zander.Enable = on
+		if on {
+			c.Cornea.Fuchs.AntBackscatterSU, c.Cornea.Fuchs.PostBackscatterSU = 3000, 2000
+		}
 		pr, err := Prepare(c)
 		if err != nil {
 			t.Fatal(err)

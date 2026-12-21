@@ -437,16 +437,16 @@ bestkorrigiert: Stadium 0--6 aus der Tabelle 1,13/1,15 · 1,10/1,15 · 1,06/1,14
 0,20/0,82; Stadium 4 mit gemessener Pachymetrie 550 / 600 / 650 / 700 / \SI{750}{\micro m}: bestkorrigiert
 1,04 / 1,04 / 0,99 / 0,72 / 0,38. Der unkorrigierte Visus fällt deutlich stärker, weil die Myopisierung hinzukommt.
 
-\paragraph{Ödemrückbildung nach DMEK (Zander et al.\ 2021).} Im Reiter \ui{KPL}, Abschnitt DMEK, unter
-\ui{Details} lässt sich das in Freiburg entwickelte und extern validierte Vorhersagemodell von Zander et al.\ (JAMA Ophthalmol
-2021, siehe Literatur) aktivieren. Es sagt die Abnahme der zentralen Dicke nach DMEK aus der präoperativen
+\paragraph{Ödemrückbildung nach DMEK (Zander et al.\ 2021).} Bei Fuchs-Dystrophie bestimmt das in Freiburg
+entwickelte und extern validierte Vorhersagemodell von Zander et al.\ (JAMA Ophthalmol 2021, siehe Literatur),
+um wie viel das Ödem nach DMEK zurückgeht; ein Schalter ist nicht nötig. Es sagt die Abnahme der zentralen Dicke nach DMEK aus der präoperativen
 Pentacam-Untersuchung voraus:
 \[
 \Delta d_\text{DMEK} = -202{,}45 - 5{,}70\,x_1 + 0{,}81\,\frac{D}{10} + 3{,}54\,\frac{\text{CCT}}{10}
  + 2{,}58\,\frac{\text{BS}_\text{vorn}}{100} + 1{,}88\,\frac{\text{BS}_\text{hinten}}{100}\ \si{\micro m}
 \]
 mit $x_1 = 1$ bei \emph{parallelen} Isopachen, der maximalen fokalen hinteren Depression $D$ (µm, Rückflächen-Elevation),
-der zentralen Dicke CCT (µm; Feld \ui{gemessene Pachymetrie}, sonst aus dem Stadium) und der standardisierten
+der zentralen Dicke CCT (µm) und der standardisierten
 Rückstreuung der vorderen \SI{120}{\micro m} und hinteren \SI{60}{\micro m} über \SI{2}{mm} Durchmesser am
 Apex (Scatter Units). Die Kodierung von $x_1$ folgt den beiden Rechenbeispielen der Arbeit (\SI{44}{\micro m}
 bzw.\ \SI{122}{\micro m}), die das Modell exakt reproduziert; die Beschreibung in Tabelle 2 der Arbeit ist an
@@ -454,15 +454,27 @@ dieser Stelle missverständlich. Das 90-\%-Vorhersageintervall wird aus dem mitt
 genähert ($\pm\SI{36}{\micro m}$); ohne die Varianz-Kovarianz-Matrix aus dem Supplement ist es etwas zu schmal.
 Den erwarteten Visusgewinn gibt das Modell mit 0,66 ETDRS-Buchstaben je \SI{10}{\micro m} an.
 
-Die Prognose ändert den präoperativen Zustand nicht. Pachymetrie, hintere Depression und Isopachen kommen aus
-dem Fuchs-Ödem des Modells: Die Depression ist die der modellierten Rückflächen-Vorwölbung gegen die
-Bestfit-Sphäre, die Isopachen gelten ab \SI{5}{\micro m} Depression als nicht parallel (Annahme). Einzugeben ist
-nur die standardisierte Rückstreuung; mit \ui{Isopachen/Depression gemessen eingeben} werden stattdessen die
-Pentacam-Werte verwendet (nur für die Prognose, nicht für die Form).
+Die Eingaben sind Befunde und stehen deshalb im Abschnitt Fuchs (\ui{Details: Scheimpflug-Befund präop.}). Sie
+sind immer wirksam und mit 0 aus dem Modell plausibel belegt:
+\begin{itemize}
+  \item Pachymetrie: \ui{Pachymetrie gemessen}, sonst aus dem Stadium;
+  \item fokale hintere Depression: aus der modellierten Rückflächen-Vorwölbung; eine gemessene Depression legt
+    umgekehrt die Vorwölbung fest (höchstens die gesamte Mehrdicke);
+  \item Isopachen: ab \SI{5}{\micro m} Depression nicht parallel (Annahme), sonst parallel;
+  \item Rückstreuung: Ausgleichsgeraden durch die Gruppenmediane der Ableitungskohorte (Tabelle 1 der Arbeit:
+    551/584/\SI{622}{\micro m} $\leftrightarrow$ vorn 1543/1801/2255, hinten 973/1052/1322 SU), also
+    $\text{BS}_\text{vorn} \approx 1517 + 10{,}1\,(\text{CCT} - 551)$ und
+    $\text{BS}_\text{hinten} \approx 943 + 5{,}0\,(\text{CCT} - 551)$ SU; unter \SI{551}{\micro m} nicht extrapoliert.
+    Die Rückstreuung wirkt nur auf die Prognose, nicht auf die Optik (die Stroma-Streuung folgt der Mehrdicke).
+\end{itemize}
+Ohne Messwerte ergibt Stadium 3 / 4 / 5 / 6 eine Pachymetrie von 570 / 585 / 610 / \SI{670}{\micro m} und eine
+vorhergesagte Ödemrückbildung von 58 / 74 / 92 / \SI{136}{\micro m}; Stadium 4 trifft damit den Median der Kohorte
+(\SI{586}{\micro m}, \SI{77}{\micro m}). Die wirksamen Werte und die Vorhersage stehen unter Kennzahlen; solange
+DMEK nicht aktiv ist, bleibt es bei der Vorhersage, der präoperative Zustand ändert sich nicht.
 Ist DMEK aktiv, simuliert der Zwilling den Zustand nach DMEK: Pachymetrie = präoperativ
 minus Vorhersage, die Ödemfolgen (Stroma-Streuung, Mikrozysten, Bullae) folgen der verbleibenden Dickenzunahme,
-Guttae entfallen im Transplantatbereich. Ohne Zander-Eingaben wird das Ödem nach DMEK als vollständig
-zurückgebildet angenommen. Beispiel 2 der Arbeit (CCT \SI{723}{\micro m}, Depression \SI{48}{\micro m},
+Guttae entfallen im Transplantatbereich, die Rückflächenform normalisiert sich (Standardanteil der verbleibenden
+Mehrdicke). Beispiel 2 der Arbeit (CCT \SI{723}{\micro m}, Depression \SI{48}{\micro m},
 1700/1100 SU, nicht parallele Isopachen) mit Stadium 5 und \SI{4}{mm} Pupille: Vorhersage \SI{122}{\micro m},
 bestkorrigierter Visus vor DMEK 0,48, danach 1,15; Sphäre $-1{,}78$ vor, $-0{,}62$\dpt{} nach DMEK. Persistierende vordere Stromaveränderungen (Fibrose), auf die eine hohe
 vordere Rückstreuung hinweist, sind im Modell nicht abgebildet; gültig ist es für fortgeschrittene

@@ -90,3 +90,20 @@ func depressionFraction(sigma float64) float64 {
 	c0 := (g0*s4 - g2*s2) / det
 	return 1 - c0
 }
+
+// EstimateBackscatterSU schätzt die standardisierte Rückstreuung (vorn 120 µm, hinten 60 µm) aus der zentralen
+// Pachymetrie: lineare Anpassung an die Gruppenmediane der Ableitungskohorte bei fortgeschrittener Fuchs-Dystrophie
+// (Zander 2021, Table 1: 551/584/622 µm ↔ vorn 1543/1801/2255 SU, hinten 973/1052/1322 SU). Unterhalb von 551 µm
+// wird nicht extrapoliert (dort keine Daten).
+func EstimateBackscatterSU(cctUm float64) (ant, post float64, src string) {
+	x := math.Max(cctUm, 551)
+	// Kleinste-Quadrate-Geraden durch die drei Gruppenmediane
+	ant = 1517 + 10.08*(x-551)
+	post = 943 + 4.97*(x-551)
+	if cctUm > 650 {
+		src = "aus der Pachymetrie geschätzt, extrapoliert über 622 µm"
+	} else {
+		src = "aus der Pachymetrie geschätzt (Zander 2021, Tab. 1)"
+	}
+	return
+}

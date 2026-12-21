@@ -934,12 +934,20 @@ var AZLabelFont = nil;
     if (kp && kp.type && kp.type !== "none" && kp[kp.type])
         kp[kp.type].enable = true;
     if (kp) delete kp.type;
-    // Ödemprognose (Zander) lag kurzzeitig im Abschnitt Fuchs → jetzt bei DMEK
-    var fz = config && config.cornea && config.cornea.fuchs && config.cornea.fuchs.zander;
-    if (fz && fz.enable && kp && kp.dmek)
+    // Ödemprognose (Zander): Schalter bei DMEK, Befunde im Abschnitt Fuchs (frühere Ablagen übernehmen)
+    var fu = config && config.cornea && config.cornea.fuchs;
+    if (fu && kp && kp.dmek)
     {
-        kp.dmek.zander = fz;
-        delete config.cornea.fuchs.zander;
+        var oz = (fu.zander && fu.zander.enable) ? fu.zander : (kp.dmek.zander && kp.dmek.zander.measured ? kp.dmek.zander : null);
+        if (fu.zander && fu.zander.enable) kp.dmek.zander = { enable: true };
+        if (oz && oz.measured)
+        {
+            fu.postDepressionUm = oz.postDepressionUm || 0;
+            fu.isopachs = oz.parallelIsopachs ? "parallel" : "nonparallel";
+        }
+        if (oz && oz.antBackscatterSu && oz.antBackscatterSu !== 1800 && !fu.antBackscatterSu) fu.antBackscatterSu = oz.antBackscatterSu;
+        if (oz && oz.postBackscatterSu && oz.postBackscatterSu !== 1050 && !fu.postBackscatterSu) fu.postBackscatterSu = oz.postBackscatterSu;
+        delete fu.zander;
     }
     for (var i = 0; i < fields.length; i++)
     {

@@ -86,11 +86,16 @@ type KCCfg struct {
 // FuchsCfg: Fuchs-Endotheldystrophie nach modifiziertem Krachmer-Stadium (0–6).
 // Das Stadium bestimmt Guttae (Fläche, Dichte) und – gekoppelt – Hornhautdicke, Stromatrübung und Bullae.
 type FuchsCfg struct {
-	Enable        bool      `json:"enable"`
-	Grade         int       `json:"grade"`
-	MeasuredCCTUm float64   `json:"measuredCctUm"` // > 0: gemessene Pachymetrie statt der aus dem Stadium abgeleiteten
-	Seed          int64     `json:"seed"`
-	Zander        ZanderCfg `json:"zander"` // veraltet: jetzt keratoplasty.dmek.zander (wird beim Laden übernommen)
+	Enable        bool    `json:"enable"`
+	Grade         int     `json:"grade"`
+	MeasuredCCTUm float64 `json:"measuredCctUm"` // > 0: gemessene Pachymetrie statt der aus dem Stadium abgeleiteten
+	Seed          int64   `json:"seed"`
+	// Präoperativer Scheimpflug-Befund (Pentacam); 0 bzw. "" = aus Stadium/Pachymetrie des Modells
+	PostDepressionUm  float64   `json:"postDepressionUm"`  // fokale hintere Depression (µm); legt die Rückflächen-Vorwölbung fest
+	Isopachs          string    `json:"isopachs"`          // "" (Modell) | "parallel" | "nonparallel"
+	AntBackscatterSU  float64   `json:"antBackscatterSu"`  // standardisiert, vorn 120 µm, 2 mm Ø
+	PostBackscatterSU float64   `json:"postBackscatterSu"` // standardisiert, hinten 60 µm, 2 mm Ø
+	Zander            ZanderCfg `json:"zander"`            // veraltet (wird ignoriert)
 }
 
 // EBMDCfg: Map-Dot-Fingerprint-Dystrophie (epitheliale Basalmembrandystrophie), Schweregrad 1–3.
@@ -210,7 +215,7 @@ type DMEKCfg struct {
 	Enable bool      `json:"enable"`
 	DiamMm float64   `json:"diamMm"`
 	Folds  FoldsCfg  `json:"folds"`
-	Zander ZanderCfg `json:"zander"` // Prognose der Ödemrückbildung bei Fuchs (Zander 2021); ändert den präop. Zustand nicht
+	Zander ZanderCfg `json:"zander"` // veraltet (wird ignoriert): die Ödemrückbildung bei Fuchs folgt immer Zander 2021
 }
 
 type LensCfg struct {
@@ -377,8 +382,7 @@ func Default() Config {
 		Keratoplasty: KPCfg{
 			PK:    PKCfg{DiamMm: 7.5, AntRFlat: 7.9, AntRSteep: 7.2, AntAxis: 20, AntQ: 0, PostR: 6.6, StepUm: 15, ScarMm: 0.3, ScarHaze: 0.3},
 			DSAEK: DSAEKCfg{DiamMm: 8.5, CenterUm: 100, EdgeUm: 180, HazeRMSUm: 0.05, HazeCorrUm: 20, IfIrregCorrMm: 0.4, IfDn: 0.005, PostIrregCorrMm: 0.5, Seed: 7},
-			DMEK: DMEKCfg{DiamMm: 8.0, Folds: FoldsCfg{Enable: false, AmpUm: 3, PeriodUm: 300, AxisDeg: 100, RadiusMm: 2.0},
-				Zander: ZanderCfg{PostDepressionUm: 18, AntBackscatterSU: 1800, PostBackscatterSU: 1050}}, // Zander: Mediane der Ableitungskohorte
+			DMEK:  DMEKCfg{DiamMm: 8.0, Folds: FoldsCfg{Enable: false, AmpUm: 3, PeriodUm: 300, AxisDeg: 100, RadiusMm: 2.0}},
 		},
 		Lens:       LensCfg{Type: "navarro", IOL: iol, Cataract: CataractCfg{Nuclear: 0.4, Brunescence: 0.3, Cortical: 0, PSC: 0, Seed: 21}},
 		AddOn:      AddOnCfg{Enable: false, Kind: "sulcus", IOL: addon},
