@@ -1157,8 +1157,9 @@ var AZLabelFont = nil;
                 if (config.image.widthArcmin <= 60)
                     AZSet(config, "image.widthArcmin", 600);
                 [me _pullConfigIntoForms];
-                [me setStatus:@"Bild geladen – Bildbreite " + config.image.widthArcmin + "′ (" + AZFmt(config.image.widthArcmin / 60, 1) + "° Sehwinkel). „Simulieren“ drücken."];
+                [me setStatus:@"Bild geladen – Bildbreite " + config.image.widthArcmin + "′ (" + AZFmt(config.image.widthArcmin / 60, 1) + "° Sehwinkel)."];
                 AZFlush();
+                [me _simulateSoon];
             });
             return;
         }
@@ -1209,7 +1210,12 @@ var AZLabelFont = nil;
         if (fields[i].type === "presetpop") pop = fields[i].control;
     var idx = [pop indexOfSelectedItem],
         presets = AZPresets();
+    // Vorlage betrifft das Auge, nicht das Testbild: ein geladenes Foto bzw. die gewählte Vorlage bleibt
+    [self _pushFormsIntoConfig];
+    var keepImage = config && config.image ? AZCopy(config.image) : null;
     config = AZCopy(defaults);
+    if (keepImage)
+        config.image = keepImage;
     presets[idx][1](config);
     [self _pullConfigIntoForms];
     [self setStatus:@"Beispielfall „" + presets[idx][0] + "“ geladen."];
