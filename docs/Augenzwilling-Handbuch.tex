@@ -678,6 +678,40 @@ klassischen Formeln von der raygetracten Stärke abweichen: nach Keratoplastik, 
 refraktiver Chirurgie oder bei ungewöhnlicher Rückfläche, weil die Formeln die Rückfläche nicht kennen.
 Im Standardauge mit typischen Konstanten liegen die vier Formeln innerhalb von 0,25\dpt.
 
+\paragraph{Raytracing-IOL-Berechnung (nur Forschung).} Der Zwilling bestimmt die IOL-Stärke durch Raytracing
+mit Vorder- und Rückfläche. Er braucht dafür weder Keratometerindex noch K-basierte Linsenpositionsschätzung. Beispiel
+(Test \texttt{TestPostLASIKFormulaError}): Auge mit AL \SI{26.2}{mm}, vor und nach myoper LASIK um 5,6\dpt{}
+(Vorderfläche flacher, $Q=+0{,}6$, \SI{67}{\micro m} dünner), Formel minus Raytracing in dpt:
+
+\begin{center}
+\begin{tabular}{lrr}
+\toprule
+Formel & ohne LASIK & nach LASIK\\\midrule
+SRK/T & $+0{,}10$ & $-2{,}43$\\
+Haigis & $+0{,}15$ & $-0{,}99$\\
+Hoffer Q & $-0{,}32$ & $-1{,}33$\\
+Holladay 1 & $-0{,}17$ & $-2{,}15$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Das ist das bekannte Muster: Die Formeln unterschätzen die nötige Stärke (hypermetrope Überraschung). Am stärksten
+betroffen ist SRK/T, weil das flache K dort auch die geschätzte Linsenposition verkleinert. Am wenigsten betroffen ist
+Haigis, dessen ELP kein K enthält. Die \enquote{Wahrheit} ist hier allerdings das Modell selbst: Gezeigt wird der
+Mechanismus, keine klinische Genauigkeit. Für einen echten Einsatz fehlen:
+\begin{itemize}
+  \item \textbf{Validierung} an einer Kohorte mit präoperativer Biometrie (IOLMaster, Pentacam-Höhendaten) und
+    postoperativer Refraktion, wie bei der Konstantenoptimierung; daraus ein Bezugsoffset (Refraktionsebene,
+    Pupille, Wellenlänge);
+  \item \textbf{Linsenposition:} Die Haigis-ELP ist für Formeln optimiert. Für Raytracing eignet sich eine eigene
+    Positionsvorhersage besser, etwa nach Olsen mit Vorderkammertiefe und Linsendicke;
+  \item \textbf{echte IOL-Geometrie} (Radien, Dicke, Asphärik je Stärke) statt der hier aus Brechkraft und
+    Formfaktor abgeleiteten;
+  \item \textbf{geometrische Achsenlänge:} Optische Biometer geben eine an Ultraschall angeglichene Achsenlänge
+    aus. Das Raytracing braucht die geometrische bis zur Photorezeptorschicht.
+\end{itemize}
+Die API (\texttt{/api/solveiol}) erlaubt solche Kohortenrechnungen per Skript.
+
 \begin{table}[htbp]
 \centering
 \caption{IOL-Designs. Alle Profile werden als Phasenprofil am Durchstoßpunkt auf der IOL-Vorderfläche
