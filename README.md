@@ -2,7 +2,7 @@
 <img width="1316" height="726" alt="Bildschirmfoto 2026-12-21 um 07 29 48" src="https://github.com/user-attachments/assets/67108092-5a72-4a6d-9737-fb48f1004521" />
 
 Ein Vorlagebild (Standard: Landolt-Ringe in Dezimalvisus-Stufen) wird durch ein
-schichtweise aufgebautes, raygetraceses Augenmodell abgebildet. Das Ergebnis ist das
+schichtweise aufgebautes, "raygetracetes" Augenmodell abgebildet. Das Ergebnis ist das
 Bild auf der Fovea, mit Beugung, monochromatischen und chromatischen Aberrationen,
 Streuung und Absorption.
 
