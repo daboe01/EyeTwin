@@ -41,6 +41,11 @@ Streuung und Absorption.
   - **Map-Dot-Fingerprint:** Maps, Mikrozysten und Fingerprint-Leisten; der Tränenfilm ebnet feine
     Unebenheiten ein. Das Feld „Zustand/Tag“ erzeugt die typisch schwankende Refraktion. Eine formstabile
     Linse stellt die Schärfe wieder her, ein Kontrastverlust bleibt.
+  - **Zustand nach LASIK, PRK oder SMILE:** Abtrag aus der korrigierten Refraktion (Munnerlyn,
+    wellenfrontoptimiert oder Q-optimiert), Flap und Epithel-Remodelling, induzierte sphärische Aberration,
+    Reststromabett/PTA mit Ektasiewarnung. Zubuchbar: Mikro- und Makrostriae, Interface-Trübung/DLK,
+    Haze nach PRK, Dezentrierung, kleine optische Zone. Die IOL-Formeln sehen danach das abgeflachte K
+    (hypermetrope Überraschung im Vergleich zum Raytracing).
 - **Keratoplastik kombinierbar:** PKP, DSAEK (Lentikel, Interface-Streuung und -Welligkeit) und DMEK lassen
   sich verbinden, z. B. DSAEK nach PKP.
 - **Messdaten importieren:** Topographie-, Pachymetrie- und Epithelkarten (CSV) sowie **Hornhaut-OCT-Schnitte**

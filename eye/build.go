@@ -137,13 +137,47 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 	zStroma := (tearUm + epiUm) * um
 	zPost := (tearUm + cct) * um
 
-	sTear := &optics.Surface{Name: "Tränenfilm", Group: "Hornhaut", Kind: optics.Refracting, Z0: zTear, Base: antBase, Extra: antExtra, After: tear, Tag: "tear"}
-	sEpi := &optics.Surface{Name: "Epithel", Group: "Hornhaut", Kind: optics.Refracting, Z0: zEpi, Base: antBase, Extra: antExtra, After: epi, Tag: "epi"}
+	// Hornhautrefraktive Chirurgie: Abtrag in der Stroma-Vorderfläche, das Epithel füllt einen Teil auf
+	surfExtra := append([]optics.SagFunc{}, antExtra...)
 	stromaExtra := append([]optics.SagFunc{}, antExtra...)
+	rc := cc.Refractive
+	var ablT optics.SagFunc
+	if rc.Enable {
+		var t0 float64
+		ablT, t0, _ = rc.ablation(cc)
+		comp := rc.epiComp()
+		saF, _ := rc.inducedSA()
+		surfExtra = append(surfExtra, func(x, y float64) float64 { return ablT(x, y)*(1-comp) + saF(x, y) })
+		stromaExtra = append(stromaExtra, func(x, y float64) float64 { return ablT(x, y) + saF(x, y) })
+		_ = t0
+		ns, ws := refractiveNotes(cc)
+		for _, n := range ns {
+			m.note("%s", n)
+		}
+		for _, w := range ws {
+			m.warn("%s", w)
+		}
+	}
+	sTear := &optics.Surface{Name: "Tränenfilm", Group: "Hornhaut", Kind: optics.Refracting, Z0: zTear, Base: antBase, Extra: append([]optics.SagFunc{}, surfExtra...), After: tear, Tag: "tear"}
+	sEpi := &optics.Surface{Name: "Epithel", Group: "Hornhaut", Kind: optics.Refracting, Z0: zEpi, Base: antBase, Extra: append([]optics.SagFunc{}, surfExtra...), After: epi, Tag: "epi"}
 	if epiDelta != nil {
 		stromaExtra = append(stromaExtra, epiDelta)
 	}
 	sStroma := &optics.Surface{Name: "Bowman/Stroma", Group: "Hornhaut", Kind: optics.Refracting, Z0: zStroma, Base: antBase, Extra: stromaExtra, After: stroma, Tag: "stroma"}
+	// LASIK-Flap / SMILE-Kappe: Grenzfläche Stroma/Stroma (optisch neutral, Träger für Interface-Befunde)
+	var flapIf *optics.Surface
+	if rc.Enable && rc.Type != "prk" {
+		fu := rc.FlapUm
+		if fu <= 0 {
+			fu = 110
+		}
+		name := "LASIK-Flap-Interface"
+		if rc.Type == "smile" {
+			name = "SMILE-Kappen-Interface"
+		}
+		flapIf = &optics.Surface{Name: name, Group: "Hornhaut", Kind: optics.Refracting, Z0: zEpi + fu*um, Base: antBase,
+			Extra: append([]optics.SagFunc{}, stromaExtra...), After: stroma, Tag: "flapif"}
+	}
 
 	// --- Rückfläche ---
 	postBase := optics.ToricBiconic(cc.PostRFlat, cc.PostRSteep, cc.PostAxis, cc.PostQ)
@@ -439,6 +473,49 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 			m.note("%s: %d Stück (Ø 40–80 µm, Vertiefung 0,5–1,5 µm)", bl.Name, b.Count())
 		}
 	}
+	if rc.Enable {
+		// subepithelialer Haze (PRK) bzw. Interface-Trübung / DLK (LASIK, SMILE)
+		rOZ := math.Max(rc.OZMm, 3)/2 + rc.TZMm
+		addHaze := func(S float64, at *optics.Surface, radius float64, seed int64, what string, grade float64) {
+			if S <= 0 {
+				return
+			}
+			a := OPDForScatter(S)
+			scr := cachedField(fmt.Sprintf("rhaze%d", seed), 2*radius+1, 15*um, seed)
+			at.Phase = append(at.Phase, func(x, y, lam float64) float64 {
+				r := math.Hypot(x-rc.Dx, y-rc.Dy)
+				w := 1 - smooth(radius-0.4, radius, r)
+				if w <= 0 {
+					return 0
+				}
+				return a * w * scr.EvalBilinear(x, y)
+			})
+			m.note("%s Grad %.1f: Streuanteil %.0f %% (Ø %.1f mm)", what, grade, S*100, 2*radius)
+		}
+		if rc.Type == "prk" {
+			addHaze(hazeScatter(rc.HazeGrade), sStroma, rOZ, rc.Seed+1, "PRK: subepithelialer Haze", rc.HazeGrade)
+		} else if flapIf != nil {
+			rf := 4.5
+			if rc.Type == "smile" {
+				rf = 3.75
+			}
+			addHaze(hazeScatter(rc.InterfaceHaze), flapIf, rf, rc.Seed+2, rc.kind()+": Interface-Trübung", rc.InterfaceHaze)
+		}
+		if rc.Type == "lasik" && (rc.Striae == "micro" || rc.Striae == "macro") {
+			// Flapfalten: Wellung des Flaps; das Epithel glättet Mikrostriae stärker als Makrostriae
+			amp, per, mask, nm := 1.5, 200.0, 0.75, "Mikrostriae"
+			if rc.Striae == "macro" {
+				amp, per, mask, nm = 3.0, 900.0, 0.75, "Makrostriae"
+			}
+			f := FoldsCfg{AmpUm: amp, PeriodUm: per, AxisDeg: rc.StriaeAxisDeg, RadiusMm: 3.5, X: rc.Dx, Y: rc.Dy}
+			sStroma.Phase = append(sStroma.Phase, foldsPhase(f, cc.NStroma, cc.NEpi))
+			fs := f
+			fs.AmpUm = amp * (1 - mask)
+			sTear.Phase = append(sTear.Phase, foldsPhase(fs, 1+dnAirTear, 1))
+			m.note("LASIK: %s im Flap – Bowman %.1f µm, Oberfläche %.1f µm (Epithel glättet %.0f %%), Periode %.0f µm, Verlauf %.0f°",
+				nm, amp, fs.AmpUm, mask*100, per, rc.StriaeAxisDeg)
+		}
+	}
 	if cc.Folds.Enable {
 		sStromaPost.Phase = append(sStromaPost.Phase, foldsPhase(cc.Folds, cc.NStroma, c.Eye.NAqueous))
 		m.note("Descemetfalten: Amplitude %.1f µm, Periode %.0f µm", cc.Folds.AmpUm, cc.Folds.PeriodUm)
@@ -468,6 +545,9 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		// Reihenfolge der Hornhautflächen erzwingen: eine tiefere Fläche darf eine vordere nicht
 		// überholen (z. B. tiefe Delle der Oberfläche durch den dünnen Tränenfilm) – sie wird mitgeschoben.
 		stack := []*optics.Surface{sTear, sEpi, sStroma}
+		if flapIf != nil {
+			stack = append(stack, flapIf)
+		}
 		if dsaekInterface != nil {
 			stack = append(stack, dsaekInterface)
 		}
@@ -575,6 +655,9 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 	add(sTear)
 	add(sEpi)
 	add(sStroma)
+	if flapIf != nil {
+		add(flapIf)
+	}
 	if dsaekInterface != nil {
 		add(dsaekInterface)
 	}
@@ -902,9 +985,9 @@ func PreopBiometry(c Config) (al, acd, k float64) {
 	if aq <= 0 {
 		aq = 3.05
 	}
-	acd = aq + (cc.TearUm+cc.CCTUm)/1000
-	r := (cc.AntRFlat + cc.AntRSteep) / 2
-	k = 337.5 / r
+	// nach LASIK/PRK/SMILE misst das Keratometer die abgeflachte Zone und die dünnere Hornhaut
+	k, cct := refractiveK(cc)
+	acd = aq + (cc.TearUm+cct)/1000
 	return c.Eye.AxialLength, acd, k
 }
 

@@ -385,7 +385,7 @@ zeigt das erwartete Format. Sie eignet sich zum Ausprobieren der Importfunktion.
 \section{Reiter \enquote{Erkrankungen}}
 Oben führt ein Knopf in den Hornhaut-Editor für umschriebene Befunde (Narben, Infiltrate, Leukome,
 Bandkeratopathie). Darunter \enquote{Trockenes Auge (Sicca)}, \enquote{Keratokonus},
-\enquote{Fuchs-Endotheldystrophie}, \enquote{Map-Dot-Fingerprint-Dystrophie}, \enquote{Descemetfalten} und
+\enquote{Fuchs-Endotheldystrophie}, \enquote{Map-Dot-Fingerprint-Dystrophie}, \enquote{Zustand nach LASIK / PRK / SMILE}, \enquote{Descemetfalten} und
 \enquote{Diffuse Stromatrübung}. Sie lassen sich auf- und zuklappen (Dreieck vor dem Titel, mit kurzer
 Animation; der Zustand wird im Browser gespeichert) und sind anfangs zugeklappt; ein eingeschaltetes Krankheitsbild trägt im Titel
 den Zusatz \enquote{aktiv}. Unter den Hauptwerten folgen, durch eine feine Linie abgesetzt, die Feinwerte
@@ -575,6 +575,50 @@ Eine gaußförmige Vorwölbung an der Position $(x,y)$ mit Breite $\sigma$:
   Anhaltspunkt: OPD-RMS \SI{0.04}{\micro m} streuen bei \SI{555}{nm} etwa 17\,\% des Lichts aus dem Bild.
   Bei Fuchs-Dystrophie zusätzlich die Pachymetrie erhöhen.
 \end{description}
+
+\subsection{Zustand nach LASIK, PRK und SMILE}\label{sec:refraktiv}
+Der Reiter \ui{Hornhaut} beschreibt die Hornhaut \emph{vor} der Operation. Aus der korrigierten Refraktion
+(Sphäre, Minuszylinder und Achse in der Brillenebene, umgerechnet auf die Hornhautebene) berechnet das Programm je
+Meridian die nötige Krümmungsänderung der Vorderfläche ($n-1 = 0{,}376$) und daraus das Abtragsprofil über die
+optische Zone (Standard \SI{6.5}{mm}) mit einer Übergangszone (Kosinusrampe, Standard \SI{1}{mm}). Bei
+konventionellem Profil ist es die Differenz zweier Sphären (Munnerlyn, etwa \SI{15}{\micro m} je Dioptrie bei
+\SI{6.5}{mm}), bei wellenfrontoptimiertem und Q-optimiertem Profil die Differenz zweier Kegelschnitte mit der
+präoperativen Asphärizität. Der Abtrag wird in die Stroma-Vorderfläche geschnitten; ein Flap gleichmäßiger
+Dicke legt sich darauf (LASIK), bei PRK wächst das Epithel neu darüber, bei SMILE kommt eine Lentikel-Mindestdicke von
+\SI{15}{\micro m} hinzu. Das Epithel füllt einen einstellbaren Anteil auf (Remodelling, Standard 5\,\%); er wirkt
+als Regression.
+
+Klinisch werden myope Hornhäute nach der Operation oblat, die sphärische Aberration steigt; das reine
+Munnerlyn-Profil auf einer prolaten Hornhaut tut das geometrisch nicht. Ursache sind Biomechanik,
+Randeffizienzverlust des Lasers und Epithel-Remodelling. Das Modell setzt deshalb eine induzierte
+$\Delta Z_4^0$ bei \SI{6}{mm} Pupille je Dioptrie sphärischem Äquivalent an: konventionell \SI{0.09}{\micro m},
+wellenfrontoptimiert \SI{0.045}{\micro m}, Q-optimiert \SI{0.02}{\micro m}, bei SMILE das 0,6-Fache; myope
+Korrekturen erhöhen, hyperope senken die sphärische Aberration. Das sind Modellannahmen in der Größenordnung
+klinischer Berichte, keine Messwerte. Unter \ui{Kennzahlen} $\rightarrow$ \ui{Modell} stehen zentraler und
+maximaler Abtrag, K vorher und nachher (Ringzone \SI{2.5}{mm}), die Pachymetrie, die induzierte sphärische
+Aberration, das Reststromabett und der Anteil veränderten Gewebes (PTA). Bei Reststromabett unter
+\SI{250}{\micro m} oder PTA über 40\,\% erscheint eine Warnung (Ektasierisiko). Im Schnittbild ist die
+Flap- bzw.\ Kappengrenze als eigene Linie eingezeichnet; das Pachymetrieprofil zeigt die Ausdünnung.
+
+Zubuchbare Komplikationen:
+\begin{description}[style=nextline,leftmargin=0pt]
+\item[Flapfalten (LASIK)] Mikrostriae (Bowman \SI{1.5}{\micro m}, Periode \SI{200}{\micro m}) oder Makrostriae
+  (\SI{3}{\micro m}, \SI{0.9}{mm}) mit einstellbarer Verlaufsrichtung. Das Epithel glättet die Oberfläche zu
+  75\,\%; der Rest wirkt am Brechzahlsprung Luft/Tränenfilm. Eine formstabile Kontaktlinse gleicht diesen Anteil
+  aus (Test: Makrostriae Visus mit Brille 0,73, mit formstabiler Linse 1,15 bei \SI{3}{mm} Pupille).
+\item[Interface-Trübung / DLK (LASIK, SMILE), Haze nach PRK]
+  Grad 0–4 setzt einen feinkörnigen Streuschirm am Interface bzw.\ subepithelial über der Ablationszone; Streuanteil
+  8, 20, 45 und 80\,\% für Grad 1–4. Er senkt Kontrast und Visus und erhöht das Streulicht (Blendung).
+\item[Dezentrierung] Verschiebt Abtrag und induzierte Aberration; es entstehen Koma und irregulärer Astigmatismus
+  (\SI{1}{mm} bei $-5$\dpt: bestkorrigierter Visus 1,22 $\rightarrow$ 0,79 bei \SI{3}{mm} Pupille).
+\item[Kleine optische Zone] Bei Pupille größer als die optische Zone fallen Strahlen auf die Übergangszone:
+  starke sphärische Aberration, Halos (Vorlage \enquote{Nachtszene}).
+\end{description}
+
+Die Biometrie für die IOL-Formeln (Kapitel IOL) übernimmt danach das gemessene, abgeflachte K und die dünnere
+Hornhaut. Beispiel (Test \texttt{TestRefractiveBiometry}): AL \SI{25.7}{mm}, LASIK $-5$\dpt{}, K 43,72
+$\rightarrow$ 39,83\dpt; Formel minus Raytracing: SRK/T $-2{,}24$, Haigis $-1{,}09$, Hoffer Q $-1{,}43$,
+Holladay 1 $-1{,}87$\dpt.
 
 \section{Reiter \enquote{KPL} (Keratoplastik)}
 

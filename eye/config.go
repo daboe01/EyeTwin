@@ -53,20 +53,21 @@ type CorneaCfg struct {
 	PostAxis   float64 `json:"postAxis"`
 	PostQ      float64 `json:"postQ"`
 
-	Keratoconus KCCfg       `json:"keratoconus"`
-	Fuchs       FuchsCfg    `json:"fuchs"`
-	Sicca       SiccaCfg    `json:"sicca"`
-	EBMD        EBMDCfg     `json:"ebmd"`
-	extraBumps  []bumpLayer // aus Krankheitsbildern abgeleitete Punktbefunde (intern)
-	roughZones  []roughZone // aus Krankheitsbildern abgeleitete raue Oberflächenbereiche (intern)
-	postEdema   postEdema   // Rückflächenform beim Fuchs-Ödem (intern)
-	Maps        MapsCfg     `json:"maps"`
-	TearBreakup ScreenCfg   `json:"tearBreakup"`
-	Guttae      GuttaeCfg   `json:"guttae"`
-	Folds       FoldsCfg    `json:"folds"`
-	Haze        ScreenCfg   `json:"haze"`
-	Layers      []LayerMap  `json:"layers"` // gezeichnete/importierte Befunde (Editor)
-	Editor      interface{} `json:"editor"` // Zeichenprojekt des Editors (nur für die Oberfläche)
+	Keratoconus KCCfg         `json:"keratoconus"`
+	Fuchs       FuchsCfg      `json:"fuchs"`
+	Sicca       SiccaCfg      `json:"sicca"`
+	EBMD        EBMDCfg       `json:"ebmd"`
+	Refractive  RefractiveCfg `json:"refractive"` // Zustand nach LASIK / PRK / SMILE
+	extraBumps  []bumpLayer   // aus Krankheitsbildern abgeleitete Punktbefunde (intern)
+	roughZones  []roughZone   // aus Krankheitsbildern abgeleitete raue Oberflächenbereiche (intern)
+	postEdema   postEdema     // Rückflächenform beim Fuchs-Ödem (intern)
+	Maps        MapsCfg       `json:"maps"`
+	TearBreakup ScreenCfg     `json:"tearBreakup"`
+	Guttae      GuttaeCfg     `json:"guttae"`
+	Folds       FoldsCfg      `json:"folds"`
+	Haze        ScreenCfg     `json:"haze"`
+	Layers      []LayerMap    `json:"layers"` // gezeichnete/importierte Befunde (Editor)
+	Editor      interface{}   `json:"editor"` // Zeichenprojekt des Editors (nur für die Oberfläche)
 }
 
 // KCCfg: synthetischer Keratokonus (gaußförmige Vorwölbung).
@@ -395,6 +396,8 @@ func Default() Config {
 			Fuchs:       FuchsCfg{Grade: 4, Seed: 13},
 			Sicca:       SiccaCfg{Oxford: 3, TBUTs: 10, BlinkS: 3, Seed: 17},
 			EBMD:        EBMDCfg{Grade: 2, Central: true, Seed: 23},
+			Refractive: RefractiveCfg{Type: "lasik", SphD: -4, OZMm: 6.5, TZMm: 1.0, FlapUm: 110, EpiCompPct: 5,
+				Striae: "", InterfaceHaze: 0, HazeGrade: 0, Seed: 31},
 			Maps: MapsCfg{
 				Anterior:  MapCfg{Kind: "elevation_bfs", Units: "um", BFSR: 7.8, Step: 0.1},
 				Posterior: MapCfg{Kind: "elevation_bfs", Units: "um", BFSR: 6.4, Step: 0.1},
