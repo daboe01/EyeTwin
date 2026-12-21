@@ -638,7 +638,7 @@ Alle Grade reichen von 0 bis 1; die Zuordnung zu optischen Größen ist in Absch
 \begin{longtable}{L{5.0cm}L{9.6cm}}
 \toprule
 \textbf{Feld} & \textbf{Bedeutung}\\\midrule\endhead
-Stärke für Zielrefraktion berechnen & Die Brechkraft wird vor jeder Simulation so berechnet, dass die paraxiale Refraktion (\SI{555}{nm}, Brillenebene) der Zielrefraktion entspricht, und auf 0,5\dpt{} gerundet. Mit \ui{IOL-Stärke jetzt berechnen} wird der Wert einmalig eingetragen.\\
+Stärke für Zielrefraktion berechnen & Die Brechkraft wird vor jeder Simulation durch Raytracing durch das vollständige Modell (Hornhaut mit Vorder- und Rückfläche, Karten und Befunde, dicke IOL) so bestimmt, dass das paraxiale sphärische Äquivalent (achsnahe Strahlen in zwei senkrechten Meridianen, \SI{555}{nm}, Brillenebene \SI{12}{mm}) der Zielrefraktion entspricht, und auf 0,5\dpt{} gerundet. Pupillenabhängige Anteile (sphärische Aberration, z.\,B.\ nach LASIK) gehen in diese Stärke nicht ein; sie zeigen sich in der Zernike-Refraktion unter Kennzahlen. Mit \ui{IOL-Stärke jetzt berechnen} wird der Wert einmalig eingetragen.\\
 Brechkraft & in Kammerwasser; Radien folgen aus der Formel der dicken Linse.\\
 Design & siehe Tabelle~\ref{tab:designs}\\
 Addition IOL-Ebene & Nahaddition in der IOL-Ebene (etwa 0,75–0,8 davon wirken in der Brillenebene).\\

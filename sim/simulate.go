@@ -981,31 +981,49 @@ func SolveIOL(c eye.Config) (float64, error) {
 	return p1, nil
 }
 
-// paraxialRefraction: Refraktion in der Brillenebene (12 mm) aus paraxialem Fokus.
+// paraxialRefraction: sphärisches Äquivalent in der Brillenebene (12 mm) aus dem paraxialen Fokus, gemittelt über
+// zwei senkrechte Meridiane (bei Astigmatismus sonst nur ein Hauptschnitt; schräge Achsen mitteln sich ebenso).
 func paraxialRefraction(m *eye.Model, lam float64) (float64, error) {
+	var sum float64
+	for _, ang := range []float64{0, 90} {
+		v, err := paraxialMeridian(m, lam, ang)
+		if err != nil {
+			return 0, err
+		}
+		sum += v
+	}
+	return sum / 2, nil
+}
+
+// paraxialMeridian: Fernpunktvergenz für einen achsnahen Strahl im Meridian ang (Grad, 90 = vertikal).
+func paraxialMeridian(m *eye.Model, lam, ang float64) (float64, error) {
+	ca, sa := math.Cos(ang*math.Pi/180), math.Sin(ang*math.Pi/180)
 	// Objektvergenz suchen, bei der ein paraxialer Strahl auf der Netzhaut die Achse schneidet
 	g := func(V float64) float64 { // V in dpt, an der Brillenebene (z=-12)
 		h := 0.02
 		var p, d optics.Vec3
 		if math.Abs(V) < 1e-9 {
-			p = optics.Vec3{X: 0, Y: h, Z: zStart}
+			p = optics.Vec3{X: h * ca, Y: h * sa, Z: zStart}
 			d = optics.Vec3{Z: 1}
 		} else {
 			L := 1000 / V // mm, negativ: reelles Objekt vor der Brillenebene
 			zo := -12 + L
 			// Strahl von Objektpunkt auf der Achse durch Höhe h an der Brillenebene
 			p = optics.Vec3{X: 0, Y: 0, Z: zo}
-			d = optics.Vec3{X: 0, Y: h, Z: -12 - zo}.Unit()
+			d = optics.Vec3{X: h * ca, Y: h * sa, Z: -12 - zo}.Unit()
 			if zo > -12 { // virtuelles Objekt hinter der Brillenebene
-				p = optics.Vec3{X: 0, Y: h, Z: zStart}
-				d = optics.Vec3{X: 0, Y: -h, Z: zo - zStart}.Unit()
+				p = optics.Vec3{X: h * ca, Y: h * sa, Z: zStart}
+				d = optics.Vec3{X: -h * ca, Y: -h * sa, Z: zo - zStart}.Unit()
 			}
 		}
 		r := m.Sys.Trace(p, d, lam, optics.TraceOpts{Until: m.RetinaIdx - 1, IgnoreStop: true})
 		if !r.Valid {
 			return math.NaN()
 		}
-		zc := r.P.Z - r.P.Y*r.D.Z/r.D.Y
+		// Schnittpunkt mit der Achse in der Meridianebene (Komponente entlang des Meridians)
+		pr := r.P.X*ca + r.P.Y*sa
+		dr := r.D.X*ca + r.D.Y*sa
+		zc := r.P.Z - pr*r.D.Z/dr
 		return zc - m.ZRetina
 	}
 	v0, v1 := 0.0, -1.0
