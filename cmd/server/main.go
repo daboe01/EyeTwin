@@ -290,6 +290,19 @@ func main() {
 		writeJSON(w, map[string]interface{}{"lenses": ls, "downloaded": dl, "source": "Datei"})
 	})
 	// … oder direkt von iolcon.org (Schnittstelle v2.3, downloadLenses.php); zwischengespeichert im Cache-Ordner
+	// hinterlegte Linsen aus Herstellerdatenblättern (gleiches Format)
+	mux.HandleFunc("/api/iolcon/builtin", func(w http.ResponseWriter, r *http.Request) {
+		ls, dl, err := iolcon.Parse([]byte(iolcon.Builtin))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		for i := range ls {
+			ls[i].Constant.Source = "Herstellerdatenblatt"
+			ls[i].Patch["const"] = ls[i].Constant
+		}
+		writeJSON(w, map[string]interface{}{"lenses": ls, "downloaded": dl, "source": "hinterlegten Datenblättern"})
+	})
 	mux.HandleFunc("/api/iolcon/online", func(w http.ResponseWriter, r *http.Request) {
 		consts := r.URL.Query().Get("constants")
 		if consts != "nominal" {

@@ -65,6 +65,7 @@ type xLens struct {
 		SACorr        xNum   `xml:"saCorrection"`
 		Toric         string `xml:"Toric"`
 		Location      string `xml:"IntendedLocation"`
+		HapticAngle   string `xml:"HapticAngulation"` // Erweiterung (Datenblätter)
 	} `xml:"Specifications"`
 	Avail struct {
 		Additions []xAddition `xml:"Addition"`
@@ -191,6 +192,15 @@ func convert(xl xLens) Lens {
 	}
 	if yes(sp.Toric) {
 		l.Notes = append(l.Notes, "torische Linse: Zylinder und Achse bitte von Hand eintragen")
+	}
+	if a := strings.TrimSpace(sp.HapticAngle); a != "" {
+		// keine Haptikangulation → verkehrt herum implantiert keine Vorverlagerung
+		if v := xNum(a).f(); v == 0 {
+			p["reverseShift"] = 0.0
+		}
+	}
+	if c := strings.TrimSpace(xl.Comment); c != "" {
+		l.Notes = append(l.Notes, c)
 	}
 	// Konstanten: optimierte bzw. personalisierte bevorzugt, je Formel Rückfall auf nominal/ULIB
 	var opt, nom *xConstants

@@ -59,17 +59,20 @@
 \begin{document}
 \maketitle
 
-\begin{achtung}[Bestimmungsgemäßer Gebrauch]
-Der Augenzwilling ist ein Forschungs- und Lehrwerkzeug. Er ist \emph{kein} Medizinprodukt und darf nicht
-zur Diagnose, Therapieentscheidung oder IOL-Auswahl am Patienten verwendet werden. Insbesondere die
-Visusschätzung und alle Streumodelle (Katarakt, Nachstar, Guttae, Haze) beruhen auf Modellannahmen, die
-an klinischen Daten kalibriert werden müssen (Kapitel~\ref{kap:grenzen}).
+\begin{achtung}[Nur für Forschung sowie Aus- und Weiterbildung]
+Der Digitale Augenzwilling ist \textbf{kein Medizinprodukt}. Er ist nicht für Diagnose, Therapieentscheidungen
+oder die Berechnung von Behandlungen bestimmt, insbesondere \textbf{nicht für die Berechnung von IOL-Stärken,
+Kontaktlinsen oder refraktiven Eingriffen am Patienten}. Alle Ergebnisse (IOL-Stärken, Formelvergleiche,
+Refraktion, Visus, Streulicht, Prognosen wie die Ödemrückbildung nach DMEK) sind Modellrechnungen mit teils nicht
+kalibrierten Annahmen und nicht klinisch validiert (Kapitel~\ref{kap:grenzen}). Für Behandlungen ausschließlich
+zugelassene Geräte und Software verwenden.
 \end{achtung}
 
 \tableofcontents
 
 % =====================================================================================
 \chapter{Überblick}
+
 
 Der Augenzwilling bildet ein beliebiges Vorlagebild – standardmäßig eine Landolt-Ring-Tafel mit
 Dezimalvisusstufen – durch ein physikalisches Modell des Auges ab und zeigt das Bild, das auf der Fovea
@@ -661,6 +664,11 @@ Formelkonstanten & SRK/T-A, Haigis $a_0/a_1/a_2$, Hoffer-Q-pACD, Holladay-1-SF. 
 \bottomrule
 \end{longtable}
 
+\begin{achtung}
+IOL-Stärken, Formelvergleich und Raytracing-Berechnung dienen nur der Forschung und Lehre. Sie dürfen nicht zur
+Auswahl oder Berechnung einer IOL für einen Patienten verwendet werden.
+\end{achtung}
+
 \paragraph{IOL aus IOLCon.} Der Knopf \ui{IOL aus IOLCon-Datenbank wählen} öffnet ein Werkzeug für die offene
 Datenbank IOLCon (iolcon.org, Schnittstelle Version 2.3). \ui{Katalog von iolcon.org laden} ruft die Linsen über
 den lokalen Server ab (optimierte oder nominale Konstanten; der letzte Abruf wird zwischengespeichert und
@@ -670,6 +678,19 @@ Optikkonzept (monofokal, bi-/multifokal, trifokal, EDoF; refraktiv bzw.\ segment
 Nahaddition, Asphärik (sphärisch, neutral, korrigierend mit Betrag) und die Konstanten; bevorzugt werden die
 optimierten bzw.\ personalisierten, je Formel ersatzweise die nominalen bzw.\ ULIB-Werte. Der Linsenstatus
 wird auf pseudophak gesetzt, die Position folgt der Haigis-ELP. Torische Linsen: Zylinder und Achse von Hand.
+
+\paragraph{Hinterlegte Linsen.} Der Knopf \ui{Hinterlegte Linsen (Datenblätter)} im IOLCon-Werkzeug bietet Linsen
+mit den Angaben aus Herstellerdatenblättern: ZEISS CT ASPHINA 409M/409MP (aberrationsneutral, hydrophiles Acryl
+25\,\%, Optik \SI{6.0}{mm}, Haptikangulation 0°, A 118,0, ACD 4,88) sowie Alcon Clareon SY60WF/CC60WF und Clareon
+Toric (vorne asphärisch, hinten sphärisch, $n = 1{,}55$, Optik \SI{6.0}{mm}, Haptikwinkel 0°, A optisch 119,1).
+Die eigentliche Linsengeometrie (Radien, Mittendicke, Asphärenkoeffizienten je Stärke) steht in keinem der
+Datenblätter. Das Modell leitet sie aus Brechkraft, Index und Formfaktor ab. Weitere Annahmen stehen bei der
+jeweiligen Linse: für ZEISS $n = 1{,}46$ und Abbe 58 als typische Werte für hydrophiles Acrylat, für Clareon
+SA-Korrektur $-0{,}20$\,µm und Abbe 37 wie AcrySof IQ, mit dem Clareon laut Alcon optisch äquivalent ist. Haigis
+$a_0$ folgt aus der ACD-Konstante ($a_0 = \text{ACD} - 0{,}4\cdot 3{,}37 - 0{,}1\cdot 23{,}39$). Mit 0° Haptikangulation
+entfällt die Vorverlagerung bei verkehrter Implantation. Prüfung an der Clareon-Toric-Tabelle: Alcon rechnet
+\SI{3.00}{dpt} IOL-Ebene in \SI{1.96}{dpt} Hornhautebene um (Verhältnis 0,65), das Modell mit der Position aus
+A 119,1 in 0,69.
 
 \paragraph{Formelvergleich.} Die Formeln (SRK/T nach Retzlaff et al., Haigis, Hoffer Q, Holladay 1) rechnen
 mit der präoperativen Biometrie des Modells: Achsenlänge, Vorderkammertiefe der phaken Linse (Epithel bis Linse)

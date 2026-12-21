@@ -3,6 +3,13 @@
 <img width="1389" height="636" alt="Bildschirmfoto 2026-12-21 um 08 23 19" src="https://github.com/user-attachments/assets/3855cbab-c0f1-4ea0-982f-1a89768601bb" />
 <img width="1315" height="819" alt="Bildschirmfoto 2026-12-21 um 08 26 28" src="https://github.com/user-attachments/assets/434eb7b5-b60d-4a53-9dcc-69fc19f51fa0" />
 
+> [!WARNING]
+> **Nur für Forschung sowie Aus- und Weiterbildung.** Der Digitale Augenzwilling ist kein Medizinprodukt und nicht
+> für Diagnose, Therapieentscheidungen oder die Berechnung von Behandlungen bestimmt – insbesondere **nicht für die
+> Berechnung von IOL-Stärken, Kontaktlinsen oder refraktiven Eingriffen am Patienten**. Ergebnisse (IOL-Stärken,
+> Formelvergleiche, Refraktion, Visus, Streulicht, Prognosen) sind Modellrechnungen mit teils nicht kalibrierten
+> Annahmen und nicht klinisch validiert. Für Behandlungen ausschließlich zugelassene Geräte und Software verwenden.
+
 Ein Vorlagebild (Standard: Landolt-Ringe in Dezimalvisus-Stufen) wird durch ein
 schichtweise aufgebautes, "raygetracetes" Augenmodell abgebildet. Das Ergebnis ist das
 Bild auf der Fovea, mit Beugung, monochromatischen und chromatischen Aberrationen,
@@ -45,7 +52,7 @@ Streuung und Absorption.
 - **Schnittbild live:** Der Meridionalschnitt mit Strahlengang wird beim Editieren sofort neu gezeichnet.
   Dazu kommen ein Schichtausschnitt und Pentacam-ähnliche Profile (Pachymetrie, Rückflächen-Elevation gegen
   die Bestfit-Sphäre über 8 mm).
-- **IOL aus der Datenbank IOLCon:** Katalog online von iolcon.org laden (Schnittstelle v2.3) oder als XML-Datei;
+- **IOL aus der Datenbank IOLCon** (Forschung und Lehre, nicht zur IOL-Berechnung am Patienten): Katalog online von iolcon.org laden (Schnittstelle v2.3) oder als XML-Datei;
   Linse suchen und übernehmen: Index, Abbe-Zahl, Optik-Ø, Design, Addition, Asphärik und die Formelkonstanten.
   Die IOL-Position folgt der Haigis-ELP. Unter Kennzahlen stehen SRK/T, Haigis, Hoffer Q und Holladay 1 neben der
   raygetracten Stärke – lehrreich nach Keratoplastik, bei Keratokonus oder nach refraktiver Chirurgie.
@@ -212,7 +219,8 @@ den gewünschten Bereich zu. Einzelne JPEG/PNG-Exporte lassen sich direkt laden.
 - **Navarro-Linse** ohne Kalibrierung: Die individuelle Linsenbrechkraft ist unbekannt. Mit gemessener
   Refraktion lässt sie sich über die Kalibrierung angleichen.
 - Retina/Neuro (Zapfenmosaik, Makulapathologie) werden nicht modelliert.
-- Keine Medizinprodukt-Software. Nur für Forschung und Lehre.
+- **Kein Medizinprodukt.** Nur für Forschung sowie Aus- und Weiterbildung, nicht zur Berechnung von Behandlungen
+  (siehe Warnung oben).
 
 ## Dateien
 

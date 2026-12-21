@@ -42,3 +42,16 @@ func TestParseSample(t *testing.T) {
 		t.Errorf("Linse 2 falsch abgebildet")
 	}
 }
+
+func TestBuiltin(t *testing.T) {
+	ls, _, err := Parse([]byte(Builtin))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		t.Logf("%s | %s | %+v | %v", l.Label, l.Summary, l.Constant, l.Patch["reverseShift"])
+	}
+	if len(ls) != 3 {
+		t.Fatalf("%d Linsen", len(ls))
+	}
+}

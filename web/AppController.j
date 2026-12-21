@@ -2564,6 +2564,11 @@ var AZLabelFont = nil;
     [iolconConst addItemWithTitle:@"optimierte Konstanten"];
     [iolconConst addItemWithTitle:@"nominale Konstanten"];
     [v addSubview:iolconConst];
+    var lib = [[CPButton alloc] initWithFrame:CGRectMake(744, y, 260, 28)];
+    [lib setTitle:@"Hinterlegte Linsen (Datenblätter)"];
+    [lib setTarget:self];
+    [lib setAction:@selector(_iolconBuiltin:)];
+    [v addSubview:lib];
     var file = [[CPButton alloc] initWithFrame:CGRectMake(504, y, 230, 28)];
     [file setTitle:@"IOLCon-XML-Datei laden …"];
     [file setTarget:self];
@@ -2625,6 +2630,16 @@ var AZLabelFont = nil;
         else [me _iolconLoaded:j];
         AZFlush();
     }, function(e) { [iolconInfo setStringValue:String(e)]; AZFlush(); });
+}
+
+- (void)_iolconBuiltin:(id)sender
+{
+    var me = self;
+    fetch("api/iolcon/builtin").then(function(r) { return r.json(); }).then(function(j) {
+        if (j.error) [iolconInfo setStringValue:j.error];
+        else [me _iolconLoaded:j];
+        AZFlush();
+    });
 }
 
 - (void)_iolconFile:(id)sender
