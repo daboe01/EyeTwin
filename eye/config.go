@@ -114,6 +114,7 @@ type SiccaCfg struct {
 	Oxford int     `json:"oxford"`
 	TBUTs  float64 `json:"tbutS"`  // Tränenfilm-Aufrisszeit (s), 0 = stabil
 	BlinkS float64 `json:"blinkS"` // Zeit seit dem letzten Lidschlag (s)
+	Blink  int64   `json:"blink"`  // Nr. des Lidschlags (Aufrissmuster); 0 = bei jeder Simulation neu
 	Seed   int64   `json:"seed"`
 }
 

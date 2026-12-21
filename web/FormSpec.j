@@ -129,6 +129,7 @@ function AZFormTabs()
         ["pop", "Epitheldefekte (Oxford)", "cornea.sicca.oxford", [[0, "0 – keine"], [1, "I – minimal"], [2, "II – leicht"], [3, "III – mäßig"], [4, "IV – deutlich"], [5, "V – schwer, Zentrum betroffen"]]],
         ["num", "Tränenfilm-Aufrisszeit (s, 0 = stabil)", "cornea.sicca.tbutS"],
         ["num", "Zeit seit Lidschlag (s)", "cornea.sicca.blinkS"],
+        ["num", "Lidschlag Nr. (0 = jedes Mal neu)", "cornea.sicca.blink", [0, 999999]],
         ["sub", "Details: Tränenfilm manuell"],
         ["chk", "Tränenfilm-Unregelmäßigkeit manuell", "cornea.tearBreakup.enable"],
         ["num", "Dicken-RMS (µm)", "cornea.tearBreakup.rmsUm"],

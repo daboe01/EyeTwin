@@ -394,10 +394,17 @@ kalibriert. Was tatsächlich gesetzt wurde, steht unter \ui{Kennzahlen} $\righta
     \SI{40}{\micro m} Korrelationslänge, grob \SI{0.3}{\micro m} bei \SI{200}{\micro m}).
   \item \textbf{Tränenfilmstabilität:} Bis zur eingestellten Aufrisszeit bleibt der Tränenfilm glatt, danach
     nimmt seine Dicken-Unregelmäßigkeit um \SI{0.06}{\micro m} RMS je Sekunde zu (höchstens
-    \SI{0.5}{\micro m}, Korrelationslänge \SI{400}{\micro m}).
+    \SI{0.5}{\micro m}, Korrelationslänge \SI{400}{\micro m}), und er reißt in trockenen Arealen auf (Größe etwa
+    \SI{0.7}{mm}), die mit der Zeit $\Delta t$ nach der Aufrisszeit wachsen: Flächenanteil
+    $0{,}85\,(1-e^{-\Delta t/\SI{4}{s}})$ (Startwert). Dort liegt die raue Epitheloberfläche frei wie bei fehlendem
+    Tränenfilm. Jeder Lidschlag ergibt ein anderes Muster: Mit \ui{Lidschlag Nr.} 0 wird es bei jeder
+    Simulation neu ausgewürfelt (mehrmals \ui{Simulieren} zeigt die Schwankung), eine eingetragene Nummer hält
+    es fest; die verwendete Nummer steht unter Kennzahlen.
 \end{itemize}
 Bei \SI{4}{mm} Pupille: Oxford I--IV mit stabilem Tränenfilm ändern den Visus kaum (1,13), Oxford V ergibt 0,59.
-Aufrisszeit \SI{3}{s}: 2 / 5 / 8 / \SI{12}{s} nach dem Lidschlag ergeben 1,13 / 1,09 / 0,79 / 0,42.
+Oxford III, Aufrisszeit \SI{1}{s}, Lidschlag Nr.\ 42: 1 / 2 / 3 / 5 / 8 / \SI{12}{s} nach dem Lidschlag ergeben
+1,13 / 1,08 / 0,97 / 0,76 / 0,52 / 0,37; nach \SI{3}{s} schwankt der Visus von Lidschlag zu Lidschlag etwa
+zwischen 0,7 und 0,9.
 
 \paragraph{Keratokonus, Kopplung Krümmung~$\leftrightarrow$~Dicke.} Stadium nach Amsler-Krumeich (1--4) oder
 direkt Kmax bestimmt die Vorwölbung: Bei einem Gauß-Konus der Breite $\sigma$ nimmt die Scheitelbrechkraft um

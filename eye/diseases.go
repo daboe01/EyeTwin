@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"time"
 
 	"augenzwilling/optics"
 )
@@ -21,6 +22,8 @@ type roughZone struct {
 	RadiusMm, RMSUm, CorrUm, Coverage float64
 	RMS2Um, Corr2Um                   float64 // zweite, gröbere Komponente (Unregelmäßigkeit → HOA)
 	Seed                              int64
+	PatchSeed                         int64   // Lage der betroffenen Areale (0 = Seed+1)
+	PatchCorrMm                       float64 // Größe der Areale (0 = 0,4 mm)
 	Name                              string
 }
 
@@ -247,13 +250,26 @@ func deriveDiseases(c *Config) []string {
 			cc.roughZones = append(cc.roughZones, roughZone{RadiusMm: 2.0, RMSUm: 0.3, CorrUm: 40, RMS2Um: 0.3, Corr2Um: 200, Coverage: 0.7, Seed: sc.Seed + 3,
 				Name: "konfluente zentrale Epitheldefekte"})
 		}
-		// Tränenfilm: glatt bis zur Aufrisszeit, danach zunehmend unregelmäßig
-		rms := 0.0
+		// Tränenfilm: glatt bis zur Aufrisszeit, danach dünnt er unregelmäßig aus und reißt in trockenen Arealen auf,
+		// die mit der Zeit wachsen (Anteil 0,85·(1 − e^(−Δt/4 s)), Startwert). Dort liegt die raue Epitheloberfläche frei
+		// (wie bei fehlendem Tränenfilm). Jeder Lidschlag ergibt ein anderes Muster: Lidschlag-Nr. 0 = bei jeder
+		// Simulation neu (zufällig), sonst reproduzierbar.
+		rms, dry := 0.0, 0.0
+		blink := sc.Blink
 		if sc.TBUTs > 0 && sc.BlinkS > sc.TBUTs {
-			rms = math.Min(0.5, 0.06*(sc.BlinkS-sc.TBUTs))
+			dt := sc.BlinkS - sc.TBUTs
+			rms = math.Min(0.5, 0.06*dt)
+			dry = 0.85 * (1 - math.Exp(-dt/4))
+			if blink == 0 {
+				blink = 1 + time.Now().UnixNano()%999983
+			}
 		}
 		if rms > 0 && (!cc.TearBreakup.Enable || cc.TearBreakup.RMSUm < rms) {
-			cc.TearBreakup = ScreenCfg{Enable: true, RMSUm: rms, CorrUm: 400, RadiusMm: 5, Trans: 1, Seed: sc.Seed}
+			cc.TearBreakup = ScreenCfg{Enable: true, RMSUm: rms, CorrUm: 400, RadiusMm: 5, Trans: 1, Seed: sc.Seed + 7919*blink}
+		}
+		if dry > 0.02 {
+			cc.roughZones = append(cc.roughZones, roughZone{RadiusMm: 5.5, RMSUm: 0.5, CorrUm: 30, RMS2Um: 0.3, Corr2Um: 300,
+				Coverage: dry, Seed: 811, PatchSeed: sc.Seed + 104729*blink, PatchCorrMm: 0.7, Name: "Tränenfilmaufriss (trockene Areale)"})
 		}
 		t := fmt.Sprintf("Sicca: Oxford-Grad %d (%d Epitheldefekte", g, oxfordDots[g])
 		if g == 5 {
@@ -261,7 +277,14 @@ func deriveDiseases(c *Config) []string {
 		} else if g > 0 {
 			t += ", Zentrum weitgehend ausgespart"
 		}
-		t += fmt.Sprintf("); Tränenfilm: Aufrisszeit %.0f s, %.0f s nach Lidschlag → Dicken-RMS %.2f µm", sc.TBUTs, sc.BlinkS, rms)
+		t += fmt.Sprintf("); Tränenfilm: Aufrisszeit %.0f s, %.0f s nach Lidschlag → Dicken-RMS %.2f µm, trockene Areale ≈ %.0f %%", sc.TBUTs, sc.BlinkS, rms, 100*dry)
+		if dry > 0.02 {
+			t += fmt.Sprintf(" (Lidschlag Nr. %d", blink)
+			if sc.Blink == 0 {
+				t += ", zufällig – zum Festhalten eintragen"
+			}
+			t += ")"
+		}
 		notes = append(notes, t)
 	}
 	return notes

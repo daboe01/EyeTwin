@@ -379,7 +379,14 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 	for _, rz := range cc.roughZones {
 		rz := rz
 		f := cachedField(fmt.Sprintf("rough%d", rz.Seed), 12, rz.CorrUm*um, rz.Seed)
-		patch := cachedField(fmt.Sprintf("roughP%d", rz.Seed), 12, 0.4, rz.Seed+1)
+		ps, pc := rz.PatchSeed, rz.PatchCorrMm
+		if ps == 0 {
+			ps = rz.Seed + 1
+		}
+		if pc == 0 {
+			pc = 0.4
+		}
+		patch := cachedField(fmt.Sprintf("roughP%d", ps), 12, pc, ps)
 		thr := -math.Sqrt2 * erfinv(2*rz.Coverage-1) // Anteil der Fläche mit patch > thr ≈ Coverage
 		a := rz.RMSUm * um
 		a2 := rz.RMS2Um * um
