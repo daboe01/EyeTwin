@@ -315,8 +315,17 @@ func Simulate(c eye.Config) (*Result, error) {
 	var img *Img
 	// Große Bilder (Fotos über mehrere Grad): Bildraster vergröbern (2er-Potenzen), PSF entsprechend binnen
 	kBin := 1
-	if c.Image.Source == "upload" && c.Image.DataURL != "" {
-		for c.Image.WidthArcmin/(dth*float64(kBin)) > 1400 && kBin < 16 && N/(2*kBin) >= 64 {
+	night := c.Image.Source == "night"
+	nightW := c.Image.WidthArcmin
+	if night && nightW < 300 {
+		nightW = 1200 // Nachtszene: Standard 20° breit
+	}
+	if (c.Image.Source == "upload" && c.Image.DataURL != "") || night {
+		wa := c.Image.WidthArcmin
+		if night {
+			wa = nightW
+		}
+		for wa/(dth*float64(kBin)) > 1400 && kBin < 16 && N/(2*kBin) >= 64 {
 			kBin *= 2
 		}
 	}
@@ -338,6 +347,9 @@ func Simulate(c eye.Config) (*Result, error) {
 		if note != "" {
 			res.Warnings = append(res.Warnings, note)
 		}
+	} else if night {
+		img = NightScene(nightW, idth)
+		res.Notes = append(res.Notes, fmt.Sprintf("Nachtszene %.0f° breit: Scheinwerfer und Laternen etwa 10⁴-fach heller als die Straße; Halos und Schleierblendung hängen von Pupille, Streulicht und IOL-Design ab", nightW/60))
 	} else {
 		img = LandoltChart(c.Image.Rows, dth, c.Image.Contrast, c.Image.Seed)
 	}
@@ -351,11 +363,55 @@ func Simulate(c eye.Config) (*Result, error) {
 	out.Arcmin = idth
 	out.Labels = img.Labels
 	trans := 0.0
+	gl := c.Sim.Glare
+	thetaE := float64(K) / 2 * idth / 60 // Rand des PSF-Ausschnitts (Grad)
+	useTail := gl.Enable || night
+	var lumParts tailParts
+	thetaG := float64(iN) / 2 * idth / 60
 	for ch := 0; ch < 3; ch++ {
-		crop, inside, total := cropPSF(chPSF[ch], iN, K)
+		src := chPSF[ch]
+		floorE := 0.0
+		if useTail {
+			// zurückgefaltetes Weitwinkel-Streulicht aus dem Raster nehmen; es geht als Ausläufer ins Bild
+			src, floorE = removeFloor(src, iN)
+		}
+		crop, inside, _ := cropPSF(src, iN, K)
+		_, _, total := cropPSF(chPSF[ch], iN, K)
 		veil := total - inside
-		out.C[ch] = Convolve(img.C[ch], img.W, img.H, crop, K, veil)
+		if useTail {
+			// Weitwinkelanteil der Trübungen (im Pupillenraster nicht auflösbar): dem Kern entziehen
+			sw := pr.Model.WideScatter
+			for i := range crop {
+				crop[i] *= 1 - sw
+			}
+			tp := tailParts{Crop: (veil - floorE) * (1 - sw), Floor: floorE * (1 - sw), Wide: total * sw, ThetaG: thetaG}
+			if tp.Crop < 0 {
+				tp.Crop = 0
+			}
+			lumParts.Crop += tp.Crop / 3
+			lumParts.Floor += tp.Floor / 3
+			lumParts.Wide += tp.Wide / 3
+			core := Convolve(img.C[ch], img.W, img.H, crop, K, 0)
+			tail, F := glareTail(img.C[ch], img.W, img.H, idth, thetaE, total, tp, gl)
+			f := 1.0
+			if total > 0 {
+				f = 1 - F/total
+			}
+			for i := range core {
+				core[i] = f*core[i] + tail[i]
+			}
+			out.C[ch] = core
+		} else {
+			out.C[ch] = Convolve(img.C[ch], img.W, img.H, crop, K, veil)
+		}
 		trans += total / 3
+	}
+	var strayKV []KV
+	if gl.Enable {
+		tn := math.Max(trans, 1e-9)
+		rel := tailParts{Crop: lumParts.Crop / tn, Floor: lumParts.Floor / tn, Wide: lumParts.Wide / tn, ThetaG: thetaG}
+		ls := StraylightLogS(gl.AgeY, gl.Pigment, rel, math.Max(thetaE, 0.05))
+		strayKV = append(strayKV, KV{"Streulicht log(s) bei 7° (C-Quant-Bereich)", fmt.Sprintf("%.2f (physiologisch %.2f bei %.0f J., p = %.1f)", ls, StraylightLogS(gl.AgeY, gl.Pigment, tailParts{}, 1), gl.AgeY, gl.Pigment)})
 	}
 	scale := 1.0
 	if c.Sim.Normalize && trans > 0.02 {
@@ -435,6 +491,7 @@ func Simulate(c eye.Config) (*Result, error) {
 	kv("J0 / J45", "%+.2f / %+.2f dpt", rf.J0, rf.J45)
 	kv("Geschätzter Visus (MTF × neuronale Schwelle)", "%s (logMAR %.2f)", fmtVisus(math.Round(va*100)/100), -math.Log10(math.Max(va, 0.01)))
 	kv(fmt.Sprintf("Strehl-Verhältnis (λ=%.0f nm, inkl. Profile)", pr.RefNm), "%.3f", strehl)
+	res.Metrics = append(res.Metrics, strayKV...)
 	kv("RMS Wellenfront gesamt (n≥2) / HOA (n≥3)", "%.3f / %.3f µm", math.Sqrt(tot), math.Sqrt(hoa))
 	kv("Sphärische Aberration Z(4,0)", "%+.3f µm", zc[12])
 	kv("Koma (vert./horiz.)", "%+.3f / %+.3f µm", zc[7], zc[8])
@@ -442,7 +499,7 @@ func Simulate(c eye.Config) (*Result, error) {
 	kv("Irisöffnung Ø (physisch)", "%.2f mm", 2*z.IrisR)
 	kv("Netzhautmaßstab", "%.2f µm/′ (%.0f µm/°)", z.RetinaUmPerArcmin, z.RetinaUmPerArcmin*60)
 	kv("Transmission (inkl. Trübungen)", "%.1f %%", trans*100)
-	kv("Bildausschnitt", "%.0f′ × %.0f′ (%.0f × %.0f µm Netzhaut)", float64(img.W)*dth, float64(img.H)*dth, float64(img.W)*umpp, float64(img.H)*umpp)
+	kv("Bildausschnitt", "%.0f′ × %.0f′ (%.0f × %.0f µm Netzhaut)", float64(img.W)*idth, float64(img.H)*idth, float64(img.W)*umpp, float64(img.H)*umpp)
 	if pr.Model.IOLPower != 0 {
 		kv("IOL-Stärke", "%.2f dpt", pr.Model.IOLPower)
 	}

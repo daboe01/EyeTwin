@@ -314,12 +314,17 @@ function AZFormTabs()
 
     tabs.push(["Bild", [
         ["sec", "Sehzeichen / Bild"],
-        ["pop", "Quelle", "image.source", [["landolt", "Landolt-Ringe (Visusreihe)"], ["upload", "eigenes Bild"]]],
+        ["pop", "Quelle", "image.source", [["landolt", "Landolt-Ringe (Visusreihe)"], ["night", "Nachtszene (Scheinwerfer, Laternen)"], ["upload", "eigenes Bild"]]],
         ["file", "Bilddatei", "image.dataUrl", "image/*", "dataurl"],
         ["num", "Bildbreite (Bogenminuten)", "image.widthArcmin"],
         ["list", "Visusstufen (dezimal, ; getrennt)", "image.rows"],
         ["num", "Kontrast (0–1)", "image.contrast"],
         ["num", "Zufallssaat Orientierung", "image.seed"],
+        ["sec", "Streulicht / Blendung"],
+        ["chk", "Weitwinkel-Streulicht (Halos, Blendung)", "sim.glare.enable"],
+        ["num", "Alter (Jahre)", "sim.glare.ageY", [5, 100]],
+        ["pop", "Irispigmentierung", "sim.glare.pigment", [[0, "dunkel (p = 0)"], [0.5, "braun (p = 0,5)"], [1, "blau/grün (p = 1)"]]],
+        ["note", "Physiologisches Streulicht nach der allgemeinen CIE-Blendungsgleichung (Alter, Pigmentierung) ab 1°, dazu das Streulicht der Befunde (Katarakt, Nachstar, Ödem, Guttae …). Kennzahl log(s) bei 7° wie beim C-Quant. Am deutlichsten mit der Nachtszene (Standard 20° breit, Bildbreite ≥ 300′ übernimmt die eingegebene) und weiter Pupille, z. B. 6 mm."],
         ["sec", "Darstellung"],
         ["chk", "wie auf der Netzhaut (um 180° gedreht)", "sim.retinal"],
         ["chk", "Foveola/Fovea einzeichnen", "sim.showFovea"],

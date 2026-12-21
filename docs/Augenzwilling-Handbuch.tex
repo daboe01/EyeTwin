@@ -731,7 +731,42 @@ Durchmesser $d$ macht den zentralen Bereich klar. Der Vergleich der Beispielfäl
         Foto in 1° Sehwinkel sieht für jedes Auge unscharf aus: Bei Visus 1,0 werden nur etwa 60 Bildpunkte
         über die Breite aufgelöst. Breite Bilder werden automatisch mit gröberer Abtastung gerechnet
         (0,3 / 0,6 / 1,2\arcmin{} je Pixel, die PSF wird entsprechend zusammengefasst), höchstens 1400 Pixel breit.
+  \item \textbf{Nachtszene:} Landstraße bei Nacht, 20° breit (eine \ui{Bildbreite} ab 300\arcmin{} wird übernommen),
+        mit den Scheinwerfern eines entgegenkommenden Autos, vier Natriumdampf-Laternen, einem dunkel gekleideten
+        Fußgänger neben den Scheinwerfern und einem Schild \enquote{30}. Die Leuchtdichten sind linear und realistisch
+        gestaffelt: Lichtquellen etwa $10^4$-fach heller als die Straße. Halos (multifokale IOL), Schleierblendung
+        (Alter, Katarakt, Nachstar, Ödem) und das Verschwinden des Fußgängers im Schleier werden so sichtbar;
+        dafür am besten eine weite Pupille wählen (z.\,B. \SI{6}{mm}).
 \end{itemize}
+
+\subsection{Streulicht und Blendung}\label{sec:glare}
+Das gerechnete PSF-Feld ist nur gut ein Grad breit (512er Raster). Licht, das das Auge in größere Winkel streut,
+macht aber Blendung und Halos um helle Lichtquellen aus. Mit \ui{Weitwinkel-Streulicht} (Standard: an) kommen
+zwei Anteile hinzu:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Physiologisch} nach der allgemeinen CIE-Blendungsgleichung (Vos und van den Berg; hier in der
+    Fassung von van den Berg et al.), gültig von 0,1° bis etwa 100°:
+    \[ \Psi(\theta) = \frac{10}{\theta^3} + \Big(\frac{5}{\theta^2} + \frac{0{,}1\,p}{\theta}\Big)\Big[1+\Big(\frac{A}{62{,}5}\Big)^4\Big]
+       + 2{,}5\cdot 10^{-3}\,p \quad[\si{sr^{-1}}], \]
+    $\theta$ in Grad, $A$ Alter in Jahren, $p$ Irispigmentierung (0 dunkel, 0,5 braun, 1 blau/grün).
+    Angesetzt ab 1° bzw.\ dem Rand des PSF-Ausschnitts; darunter bestimmt die gerechnete PSF (Beugung,
+    Aberrationen) das Bild. Der Anteil wird dem Kern entzogen, die Gesamtenergie bleibt erhalten.
+  \item \textbf{Befunde:} Licht außerhalb des PSF-Ausschnitts wird nicht mehr als gleichmäßiger Schleier
+    addiert, sondern als Ausläufer verteilt: innerhalb des Rasters $\propto 1/\theta^2$; Streulicht, das die
+    FFT ins Raster zurückfaltet (Guttae, Stromaödem, feine Trübungen), vorwärts gebündelt
+    $\propto 1/\theta^3$ ab dem Rasterrand; dazu ein expliziter Weitwinkelanteil der Trübungen
+    $\propto 1/\theta^2$ bis 30° (Startwerte, nicht kalibriert: Kernkatarakt $0{,}25\cdot$Grad, Rinde
+    $0{,}15\cdot$Grad, PSC $0{,}2\cdot$Grad, Nachstar-Fibrose $0{,}3\cdot$Grad bzw.\ Perlen $0{,}2\cdot$Grad,
+    vermindert durch eine YAG-Öffnung).
+\end{itemize}
+Unter \ui{Kennzahlen} steht der Streulichtparameter $\log(s)$ mit $s = \theta^2\,\Psi(\theta)$ bei 7°, also
+im Messbereich des C-Quant, und daneben der rein physiologische Wert. Modellwerte bei \SI{4}{mm} Pupille:
+25 / 75 Jahre 0,85 / 1,26; 75 Jahre mit Kernkatarakt 0,6: 1,59; 70 Jahre mit Kernkatarakt 0,25 / 0,5 / 1:
+1,38 / 1,52 / 1,70; PSC 0,5: 1,63; Fuchs Stadium 4 / 6: 1,43 / 1,62; Nachstar-Fibrose 0,6: 1,61.
+Die diffraktive trifokale IOL erhöht $\log(s)$ um etwa 0,25 (Licht in höheren Beugungsordnungen); das ist
+wahrscheinlich zu hoch, weil die Halo-Ringe bei weiter Pupille bis an den Rand des PSF-Rasters reichen.
+Ausgeschaltet wird wie bisher der Rest als gleichmäßiger Schleier addiert. Der geschätzte Visus hängt vom
+Streulicht nicht ab, er beruht auf der MTF der gerechneten PSF.
 
 \subsection{Darstellung}
 \begin{itemize}[leftmargin=*]
@@ -1560,6 +1595,10 @@ Zeile in \texttt{web/Presets.j}.
       \emph{J Refract Surg} 2002;18:S652--S660. \href{https://doi.org/10.3928/1081-597X-20020901-30}{doi:10.3928/1081-597X-20020901-30}
 \item Thibos LN, Hong X, Bradley A, Applegate RA. Accuracy and precision of objective refraction from wavefront
       aberrations. \emph{J Vis} 2004;4(4):329--351. \href{https://doi.org/10.1167/4.4.9}{doi:10.1167/4.4.9}
+\item van den Berg TJTP, Franssen L, Coppens JE. Ocular media clarity and straylight. In:
+      \emph{Encyclopedia of the Eye}. Academic Press 2010.
+\item Vos JJ. On the cause of disability glare and its dependence on glare angle, age and ocular pigmentation.
+      \emph{Clin Exp Optom} 2003;86(6):363--370. \href{https://doi.org/10.1111/j.1444-0938.2003.tb03080.x}{doi:10.1111/j.1444-0938.2003.tb03080.x}
 \item Zander D, Grewing V, Glatz A, Lapp T, Maier PC, Reinhard T, Wacker K. Predicting edema resolution after
       Descemet membrane endothelial keratoplasty for Fuchs dystrophy using Scheimpflug tomography.
       \emph{JAMA Ophthalmol} 2021;139(4):423--430. \href{https://doi.org/10.1001/jamaophthalmol.2020.6994}{doi:10.1001/jamaophthalmol.2020.6994}

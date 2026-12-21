@@ -320,20 +320,29 @@ type ViewCfg struct {
 }
 
 type SimCfg struct {
-	GridN          int     `json:"gridN"`
-	SampleArcmin   float64 `json:"sampleArcmin"`
-	CoarseN        int     `json:"coarseN"`
-	Spectral       string  `json:"spectral"` // "rgb" | "luminance" | "mono"
-	MonoNm         float64 `json:"monoNm"`
-	StilesCrawford bool    `json:"stilesCrawford"`
-	Normalize      bool    `json:"normalize"`
-	Retinal        bool    `json:"retinal"` // Bild wie auf der Netzhaut (um 180° gedreht)
-	ShowFovea      bool    `json:"showFovea"`
-	KeepTilt       bool    `json:"keepTilt"` // Prisma (Bildverschiebung) zeigen statt durch Fixation auszugleichen
+	GridN          int      `json:"gridN"`
+	SampleArcmin   float64  `json:"sampleArcmin"`
+	CoarseN        int      `json:"coarseN"`
+	Spectral       string   `json:"spectral"` // "rgb" | "luminance" | "mono"
+	MonoNm         float64  `json:"monoNm"`
+	StilesCrawford bool     `json:"stilesCrawford"`
+	Normalize      bool     `json:"normalize"`
+	Retinal        bool     `json:"retinal"` // Bild wie auf der Netzhaut (um 180° gedreht)
+	ShowFovea      bool     `json:"showFovea"`
+	KeepTilt       bool     `json:"keepTilt"` // Prisma (Bildverschiebung) zeigen statt durch Fixation auszugleichen
+	Glare          GlareCfg `json:"glare"`
+}
+
+// GlareCfg: Weitwinkel-Streulicht (Blendung, Halos um Lichtquellen). Physiologisch nach der allgemeinen
+// CIE-Blendungsgleichung (Alter, Irispigmentierung), dazu das Streulicht der modellierten Befunde.
+type GlareCfg struct {
+	Enable  bool    `json:"enable"`
+	AgeY    float64 `json:"ageY"`    // Alter (Jahre)
+	Pigment float64 `json:"pigment"` // Irispigmentierung p: 0 dunkel, 0,5 braun, 1 blaugrün
 }
 
 type ImageCfg struct {
-	Source      string    `json:"source"` // "landolt" | "upload"
+	Source      string    `json:"source"` // "landolt" | "upload" | "night"
 	DataURL     string    `json:"dataUrl"`
 	WidthArcmin float64   `json:"widthArcmin"`
 	Rows        []float64 `json:"rows"`
@@ -391,7 +400,7 @@ func Default() Config {
 		Spectacles: SpecCfg{Sph: 0, Cyl: 0, Axis: 0, VertexMm: 12, N: 1.5, V: 58, ThickMm: 2.0, BaseD: -6},
 		Contact:    CLCfg{Type: "rgp", BaseCurveMm: 7.7, ClearanceUm: 10, ThickUm: 150, N: 1.45, V: 50, DiamMm: 9.5},
 		View:       ViewCfg{PupilMm: 4, ObjectDistM: 0},
-		Sim: SimCfg{GridN: 512, SampleArcmin: 0.15, CoarseN: 128, Spectral: "luminance", MonoNm: 555,
+		Sim: SimCfg{Glare: GlareCfg{Enable: true, AgeY: 40, Pigment: 0.5}, GridN: 512, SampleArcmin: 0.15, CoarseN: 128, Spectral: "luminance", MonoNm: 555,
 			StilesCrawford: true, Normalize: true},
 		Image: ImageCfg{Source: "landolt", WidthArcmin: 60, Rows: []float64{0.2, 0.32, 0.5, 0.63, 0.8, 1.0, 1.25, 1.6, 2.0}, Contrast: 1, Seed: 1},
 	}

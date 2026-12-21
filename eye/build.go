@@ -17,12 +17,22 @@ type Model struct {
 	ZRetina   float64
 	Vitreous  optics.Medium
 	IOLPower  float64 // verwendete IOL-Brechkraft (dpt) falls IOL
-	Notes     []string
-	Warnings  []string
-	Cfg       Config
+	// WideScatter: Anteil des Lichts, den Trübungen in große Winkel (bis 30°) streuen – Streuer kleiner als das
+	// Pupillenraster auflöst (Proteinaggregate, Fibrose). Wirkt nur auf Bild/Blendung und log(s), nicht auf den Visus.
+	WideScatter float64
+	Notes       []string
+	Warnings    []string
+	Cfg         Config
 }
 
 func (m *Model) note(f string, a ...interface{}) { m.Notes = append(m.Notes, fmt.Sprintf(f, a...)) }
+
+// addWide kombiniert einen weiteren Weitwinkel-Streuanteil (unabhängige Streuer: 1 − Π(1 − s)).
+func (m *Model) addWide(s float64) {
+	if s > 0 {
+		m.WideScatter = 1 - (1-m.WideScatter)*(1-math.Min(s, 0.95))
+	}
+}
 func (m *Model) warn(f string, a ...interface{}) {
 	m.Warnings = append(m.Warnings, fmt.Sprintf(f, a...))
 }

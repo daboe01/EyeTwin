@@ -43,6 +43,10 @@ Streuung und Absorption.
 - **Schnittbild live:** Der Meridionalschnitt mit Strahlengang wird beim Editieren sofort neu gezeichnet.
   Dazu kommen ein Schichtausschnitt und Pentacam-ähnliche Profile (Pachymetrie, Rückflächen-Elevation gegen
   die Bestfit-Sphäre über 8 mm).
+- **Halos und Blendung:** Vorlage „Nachtszene“ (Scheinwerfer, Laternen, Fußgänger im Blendbereich) und
+  Weitwinkel-Streulicht nach der allgemeinen CIE-Blendungsgleichung (Alter, Irispigmentierung), dazu das
+  Streulicht der Befunde (Katarakt, Nachstar, Fuchs …). Multifokale IOL zeigen ihre Halo-Scheiben; als Kennzahl
+  gibt es den Streulichtparameter log(s) bei 7° wie beim C-Quant.
 - **Eigene Fotos** als Vorlage, mit EXIF-Ausrichtung und einstellbarer Bildbreite in Grad. So sieht man den
   eigenen Alltag „durch“ das simulierte Auge.
 - **Fixation:** Prismatische Ablenkung durch dezentrierte Befunde wird wie beim echten Auge durch die

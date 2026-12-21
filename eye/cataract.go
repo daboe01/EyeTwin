@@ -91,6 +91,10 @@ func addCataract(m *Model, ct CataractCfg, ant, nuc, post *optics.Surface, dx, d
 			return 1 - 0.3*P*(1-smooth(rp*0.7, rp, r))
 		})
 	}
+	// Weitwinkel-Streulicht (Startwerte, an Straylight-Messungen zu kalibrieren)
+	m.addWide(0.25 * N)
+	m.addWide(0.15 * C)
+	m.addWide(0.2 * P)
 	m.note("Katarakt: Kern %.2f, Brunescence %.2f, Rinde %.2f, hintere subkapsulär %.2f (Modellannahme, nicht kalibriert)", N, B, C, P)
 }
 

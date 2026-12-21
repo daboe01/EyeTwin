@@ -273,6 +273,13 @@ func addAddOn(m *Model, c Config, surfs *[]*optics.Surface, zNext float64, aq op
 
 func addPCO(m *Model, p PCOCfg, ic IOLCfg, s *optics.Surface) {
 	sev := math.Max(0, math.Min(1, p.Severity))
+	// Weitwinkel-Streulicht des Nachstars (Startwert), durch eine YAG-Öffnung im Pupillenbereich vermindert
+	open := math.Min(1, sq(p.YAGMm/4))
+	if p.Kind == "pearls" {
+		m.addWide(0.2 * sev * (1 - open))
+	} else {
+		m.addWide(0.3 * sev * (1 - open))
+	}
 	ro := ic.OpticMm/2 + 0.5
 	ry := p.YAGMm / 2
 	inRegion := func(x, y float64) bool {
