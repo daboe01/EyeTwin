@@ -817,12 +817,14 @@ var AZLabelFont = nil;
 - (void)_addStepperFor:(Object)entry at:(CGPoint)p into:(CPView)doc
 {
     var st = [[CPStepper alloc] initWithFrame:CGRectMake(p.x, p.y, 19, 25)];
-    [st setMinValue:-1e9];
-    [st setMaxValue:1e9];
+    // Richtung aus der Änderung gegenüber dem letzten Stand (Mitte eines großen Bereichs, nie am Anschlag)
+    [st setMinValue:0];
+    [st setMaxValue:2000000];
     [st setIncrement:1];
     [st setValueWraps:NO];
     [st setAutorepeat:YES];
-    [st setDoubleValue:0];
+    [st setDoubleValue:1000000];
+    st._azLast = 1000000;
     st._azEntry = entry;
     [st setTarget:self];
     [st setAction:@selector(_stepped:)];
@@ -832,9 +834,15 @@ var AZLabelFont = nil;
 
 - (void)_stepped:(id)sender
 {
-    var dir = [sender doubleValue] > 0 ? 1 : -1, f = sender._azEntry;
-    [sender setDoubleValue:0];
-    if (!f) return;
+    var cur = [sender doubleValue], f = sender._azEntry;
+    if (cur === sender._azLast || !f) return;
+    var dir = cur > sender._azLast ? 1 : -1;
+    if (cur < 1000 || cur > 1999000)
+    {
+        cur = 1000000;
+        [sender setDoubleValue:cur];
+    }
+    sender._azLast = cur;
     var v = parseFloat([f.control stringValue].replace(",", ".").trim());
     if (isNaN(v)) v = 0;
     var step = AZStepFor(f.label, f.range, v);
