@@ -52,7 +52,7 @@ function AZFormTabs()
             ["pop", "Design", p + "design", designs],
             ["num", "Addition IOL-Ebene (dpt)", p + "addD"],
             ["num", "Zylinder IOL-Ebene (dpt)", p + "cylD"],
-            ["num", "Zylinderachse / Markierung (°)", p + "cylAxis"],
+            ["num", "IOL-Achse / Markierung (°, auf steilen Meridian)", p + "cylAxis"],
             ["num", "Verdrehung gegenüber Planung (°)", p + "rotationDeg", [-90, 90]],
             ["chk", "verkehrt herum implantiert", p + "reversed"],
             ["num", "Vorverlagerung dabei (mm)", p + "reverseShift", [0, 1.5]],
