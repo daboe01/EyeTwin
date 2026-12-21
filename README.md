@@ -20,7 +20,7 @@ Streuung und Absorption.
 
 - **Backend:** Go (keine externen Abhängigkeiten), Raytracing + FFT-Beugungsrechnung
 - **Hornhaut-OCT-Import:** Schnittbilder (z. B. Tomey CASIA) segmentieren → Dickenkarte (Lentikelform nach DSAEK)
-- **Frontend:** Cappuccino-SPA (Objective-J, Frameworks 1.3.1 liegen bei), pdf.js für den PDF-Import
+- **Frontend:** Cappuccino-SPA (Objective-J, Frameworks liegen bei), pdf.js für den PDF-Import
 
 ## Highlights
 
