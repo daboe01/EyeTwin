@@ -128,7 +128,7 @@ func deriveDiseases(c *Config) []string {
 
 		// Präoperativer Scheimpflug-Befund (Zustand): gemessen oder aus Stadium/Pachymetrie plausibel belegt.
 		frac := depressionFraction(edemaSigmaMm)
-		focalPre, howFocal := 0.0, "65 % der Mehrdicke zentral gebündelt"
+		focalPre, howFocal := 0.0, "58 % der Mehrdicke zentral gebündelt"
 		if dCCT > 0 {
 			focalPre = edemaFocalFrac * dCCT
 			if f.PostDepressionUm > 0 {

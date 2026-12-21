@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"augenzwilling/eye"
 	"fmt"
 	"math"
 	"strings"
@@ -236,7 +237,7 @@ func SchematicSVG(pr *Prepared) string {
 	X := func(z float64) float64 { return 20 + (z-zmin)*sc }
 	Y := func(y float64) float64 { return T + H/2 - y*sc }
 	var b strings.Builder
-	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%.0f" height="%.0f" viewBox="0 0 %.0f %.0f"><rect width="100%%" height="100%%" fill="#ffffff"/>`, W, H+T+170, W, H+T+170)
+	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="%.0f" height="%.0f" viewBox="0 0 %.0f %.0f"><rect width="100%%" height="100%%" fill="#ffffff"/>`, W, H+T+345, W, H+T+345)
 	fmt.Fprintf(&b, `<line x1="10" x2="%.0f" y1="%.1f" y2="%.1f" stroke="%s" stroke-dasharray="4 4"/>`, W-10, Y(0), Y(0), cGrid)
 	colors := map[string]string{"Hornhaut": "#2370cd", "Linse": "#00a888", "IOL": "#00a888", "Add-on-IOL": "#6a4ce2", "ICL": "#6a4ce2",
 		"Brille": "#666666", "Kontaktlinse": "#e24d8b", "Netzhaut": "#d28e05", "Iris": "#191919"}
@@ -420,6 +421,83 @@ func SchematicSVG(pr *Prepared) string {
 			fmt.Fprintf(&b, `<text x="%.1f" y="%.1f" font-size="10" fill="%s" %s>%s</text>`, iw-96, ly+3, cInk, font, s.Name)
 		}
 	}
+	// Pentacam-ähnliche Profile entlang des vertikalen Meridians (±4 mm): Pachymetrie und Rückflächen-Elevation
+	var tearS *optics.Surface
+	for _, s := range surfs {
+		if s.Tag == "tear" {
+			tearS = s
+		}
+	}
+	if tearS != nil && endoS != nil {
+		py := H + T + 172
+		const n = 161
+		ys := make([]float64, n)
+		pach := make([]float64, n)
+		zb := make([]float64, n)
+		for k := range ys {
+			y := -4 + 8*float64(k)/float64(n-1)
+			ys[k] = y
+			pach[k] = (endoS.Z(0, y) - tearS.Z(0, y)) * 1000
+			zb[k] = endoS.Z(0, y)
+		}
+		elev := eye.ElevationVsBFS(ys, zb)
+		pw := (W - 60) / 2
+		profilePanel(&b, 20, py, pw, 160, "Pachymetrie (µm), vertikaler Meridian, mm (oben +)", ys, pach, false)
+		profilePanel(&b, 40+pw, py, pw, 160, "Rückflächen-Elevation gegen Bestfit-Sphäre 8 mm (µm)", ys, elev, true)
+	}
 	b.WriteString("</svg>")
 	return b.String()
+}
+
+// profilePanel zeichnet ein kleines Linienprofil über y = −4 … +4 mm.
+func profilePanel(b *strings.Builder, x0, y0, w, h float64, title string, ys, v []float64, zero bool) {
+	lo, hi := v[0], v[0]
+	for _, x := range v {
+		lo, hi = math.Min(lo, x), math.Max(hi, x)
+	}
+	if zero {
+		m := math.Max(10, math.Max(-lo, hi))
+		lo, hi = -m, m
+	}
+	pad := math.Max(5, 0.1*(hi-lo))
+	lo, hi = lo-pad, hi+pad
+	step := niceStep((hi - lo) / 4)
+	lo, hi = math.Floor(lo/step)*step, math.Ceil(hi/step)*step
+	pl, pr, pt, pb := x0+44, x0+w-8, y0+24, y0+h-22
+	X := func(y float64) float64 { return pl + (y+4)/8*(pr-pl) }
+	Y := func(t float64) float64 { return pb - (t-lo)/(hi-lo)*(pb-pt) }
+	fmt.Fprintf(b, `<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="#f9f9f9" stroke="%s"/>`, x0, y0, w, h, cGrid)
+	fmt.Fprintf(b, `<text x="%.1f" y="%.1f" font-size="12" font-weight="bold" fill="%s" %s>%s</text>`, x0+8, y0+16, cInk, font, title)
+	for t := lo; t <= hi+1e-9; t += step {
+		stroke := cGrid
+		if zero && math.Abs(t) < 1e-9 {
+			stroke = cInk2
+		}
+		fmt.Fprintf(b, `<line x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f" stroke="%s"/>`, pl, pr, Y(t), Y(t), stroke)
+		fmt.Fprintf(b, `<text x="%.1f" y="%.1f" font-size="10" fill="%s" text-anchor="end" %s>%.0f</text>`, pl-4, Y(t)+3, cInk2, font, t)
+	}
+	for _, yy := range []float64{-4, -2, 0, 2, 4} {
+		fmt.Fprintf(b, `<text x="%.1f" y="%.1f" font-size="10" fill="%s" text-anchor="middle" %s>%+.0f</text>`, X(yy), pb+13, cInk2, font, yy)
+	}
+	var pts []string
+	for k, y := range ys {
+		pts = append(pts, fmt.Sprintf("%.1f,%.1f", X(y), Y(v[k])))
+	}
+	fmt.Fprintf(b, `<polyline points="%s" fill="none" stroke="%s" stroke-width="2"/>`, strings.Join(pts, " "), cS1)
+	c := len(v) / 2
+	if math.Abs(v[c]) < 0.5 {
+		v[c] = 0
+	}
+	fmt.Fprintf(b, `<circle cx="%.1f" cy="%.1f" r="3" fill="%s"><title>zentral %.0f µm</title></circle>`, X(0), Y(v[c]), cS1, v[c])
+	fmt.Fprintf(b, `<text x="%.1f" y="%.1f" font-size="10" fill="%s" %s>zentral %.0f µm</text>`, X(0)+6, Y(v[c])-6, cInk, font, v[c]+0.0)
+}
+
+func niceStep(x float64) float64 {
+	p := math.Pow(10, math.Floor(math.Log10(x)))
+	for _, m := range []float64{1, 2, 5, 10} {
+		if m*p >= x {
+			return m * p
+		}
+	}
+	return 10 * p
 }

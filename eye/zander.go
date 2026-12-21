@@ -54,7 +54,7 @@ type postEdema struct {
 
 // Kalibrierung der Rückflächenform beim Fuchs-Ödem (siehe diseases.go)
 const (
-	edemaFocalFrac = 0.65 // Anteil der Mehrdicke, der zentral gebündelt ist
+	edemaFocalFrac = 0.58 // Anteil der Mehrdicke, der zentral gebündelt ist (0,58 × 77 µm × 0,40 ≈ 18 µm Median-Depression)
 	edemaSigmaMm   = 1.5
 	// Ab dieser Depression gelten die Isopachen im Modell als nicht parallel (Annahme; in der Arbeit war die
 	// Depression bei Augen ohne tomographische Ödemzeichen 0 µm, bei Ödem im Median 18–25 µm)
@@ -71,24 +71,46 @@ func modelDepressionUm(dCCT float64) float64 {
 }
 
 // Anteil einer zentralen Gauß-Vorwölbung (σ), der nach Anpassung einer Bestfit-Sphäre über 8 mm Ø (Pentacam)
-// als zentrale Depression übrig bleibt.
+// als zentrale Depression übrig bleibt; Rückfläche als Kugel mit Radius 6,5 mm, Anpassung wie ElevationVsBFS.
 func depressionFraction(sigma float64) float64 {
-	// Kleinste Quadrate g(r) ≈ c0 + c2·r² über die Kreisscheibe r ≤ 4 mm (flächengewichtet)
-	var s0, s2, s4, g0, g2 float64
-	for i := 0; i < 400; i++ {
-		r := 4 * (float64(i) + 0.5) / 400
-		w := r
-		q := r * r
-		g := math.Exp(-q / (2 * sigma * sigma))
-		s0 += w
-		s2 += w * q
-		s4 += w * q * q
-		g0 += w * g
-		g2 += w * g * q
+	const R0, n = 6.5, 161
+	ys := make([]float64, n)
+	z := make([]float64, n)
+	for k := range ys {
+		y := -4 + 8*float64(k)/float64(n-1)
+		ys[k] = y
+		z[k] = R0 - math.Sqrt(R0*R0-y*y) + math.Exp(-y*y/(2*sigma*sigma)) // Vorwölbung 1 (nach hinten)
 	}
-	det := s0*s4 - s2*s2
-	c0 := (g0*s4 - g2*s2) / det
-	return 1 - c0
+	return -ElevationVsBFS(ys, z)[n/2] / 1000
+}
+
+// ElevationVsBFS: Abstand einer Meridian-Kurve z(y) von der bestangepassten Kugel (Radius und Scheitel frei),
+// Vorzeichen wie Pentacam: positiv = Fläche liegt vor der Kugel (zum Betrachter), negativ = Depression.
+func ElevationVsBFS(ys, z []float64) []float64 {
+	best, bestA, bestR := math.Inf(1), 0.0, 0.0
+	// Gewicht |y| entspricht der Flächengewichtung einer Kugelanpassung über die ganze 8-mm-Zone
+	for R := 4.0; R <= 12.0; R += 0.005 {
+		var s, sw float64
+		for k, y := range ys {
+			w := math.Abs(y)
+			s += w * (z[k] - (R - math.Sqrt(R*R-y*y)))
+			sw += w
+		}
+		a := s / sw
+		var e float64
+		for k, y := range ys {
+			d := z[k] - (a + R - math.Sqrt(R*R-y*y))
+			e += math.Abs(y) * d * d
+		}
+		if e < best {
+			best, bestA, bestR = e, a, R
+		}
+	}
+	out := make([]float64, len(ys))
+	for k, y := range ys {
+		out[k] = ((bestA + bestR - math.Sqrt(bestR*bestR-y*y)) - z[k]) * 1000
+	}
+	return out
 }
 
 // EstimateBackscatterSU schätzt die standardisierte Rückstreuung (vorn 120 µm, hinten 60 µm) aus der zentralen
