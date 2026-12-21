@@ -1,7 +1,7 @@
 # Digitaler Augenzwilling – physikalisches Augenmodell („digitaler Zwilling“)
 <img width="1316" height="726" alt="Bildschirmfoto 2026-12-21 um 07 29 48" src="https://github.com/user-attachments/assets/67108092-5a72-4a6d-9737-fb48f1004521" />
 <img width="1389" height="636" alt="Bildschirmfoto 2026-12-21 um 08 23 19" src="https://github.com/user-attachments/assets/3855cbab-c0f1-4ea0-982f-1a89768601bb" />
-<img width="1315" height="819" alt="Bildschirmfoto 2026-12-21 um 08 26 28" src="https://github.com/user-attachments/assets/434eb7b5-b60d-4a53-9dcc-69fc19f51fa0" />
+<img width="1407" height="638" alt="Bildschirmfoto 2026-12-21 um 10 05 48" src="https://github.com/user-attachments/assets/2ecf7930-ef9a-48aa-8ee4-b80bd3d66d1d" />
 
 > [!WARNING]
 > **Nur für Forschung sowie Aus- und Weiterbildung.** Der Digitale Augenzwilling ist kein Medizinprodukt und nicht
