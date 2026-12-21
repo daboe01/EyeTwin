@@ -143,6 +143,11 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		}
 		postExtra = append(postExtra, func(x, y float64) float64 { return -P * gauss2(x, y, kc.X, kc.Y, ps) })
 	}
+	if pe := cc.postEdema; pe.FocalUm > 0 {
+		// zentrale Mehrdicke ist schon in der CCT; peripher fehlt der fokale Anteil
+		A, sg := pe.FocalUm*um, pe.SigmaMm
+		postExtra = append(postExtra, func(x, y float64) float64 { return -A * (1 - gauss2(x, y, 0, 0, sg)) })
+	}
 	if cc.Maps.Posterior.Enable && cc.Maps.Posterior.CSV != "" {
 		base, f, note, err := elevationSurface(cc.Maps.Posterior)
 		if err != nil {

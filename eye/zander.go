@@ -42,3 +42,32 @@ func ZanderPrediction(z ZanderCfg, cctUm float64) (pred, lo, hi float64) {
 	d := zanderZ90 * math.Sqrt(zanderMSE)
 	return pred, pred - d, pred + d
 }
+
+// postEdema: Fuchs-Ödem quillt vor allem nach hinten (die Vorderfläche hält Bowman/Epithel). Zentral nimmt die
+// Dicke um die volle Ödemdicke zu, peripher nur um einen diffusen Anteil; die Rückfläche wölbt sich zentral in die
+// Vorderkammer (fokale hintere Depression in der Rückflächen-Elevation, nicht parallele Isopachen).
+type postEdema struct {
+	FocalUm float64 // zentrale Mehrdicke gegenüber der Peripherie
+	SigmaMm float64
+}
+
+// Anteil einer zentralen Gauß-Vorwölbung (σ), der nach Anpassung einer Bestfit-Sphäre über 8 mm Ø (Pentacam)
+// als zentrale Depression übrig bleibt.
+func depressionFraction(sigma float64) float64 {
+	// Kleinste Quadrate g(r) ≈ c0 + c2·r² über die Kreisscheibe r ≤ 4 mm (flächengewichtet)
+	var s0, s2, s4, g0, g2 float64
+	for i := 0; i < 400; i++ {
+		r := 4 * (float64(i) + 0.5) / 400
+		w := r
+		q := r * r
+		g := math.Exp(-q / (2 * sigma * sigma))
+		s0 += w
+		s2 += w * q
+		s4 += w * q * q
+		g0 += w * g
+		g2 += w * g * q
+	}
+	det := s0*s4 - s2*s2
+	c0 := (g0*s4 - g2*s2) / det
+	return 1 - c0
+}

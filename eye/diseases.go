@@ -150,6 +150,20 @@ func deriveDiseases(c *Config) []string {
 			notes = append(notes, zNote)
 		}
 		cc.CCTUm += dCCT
+		// Rückflächenform: zentrale Vorwölbung nach hinten (σ 1,5 mm). Ohne Messung 65 % der Ödemdicke fokal;
+		// mit Zander-Eingabe (präop.) so, dass die Depression relativ zur Bestfit-Sphäre (8 mm) dem Messwert entspricht.
+		if dCCT > 0 {
+			const sig = 1.5 // kalibriert: 65 % fokal × Anteil 0,32 ≈ Median-Depression 18 µm bei ≈ 77 µm Ödem (Zander 2021)
+			focal := 0.65 * dCCT
+			how := "65 % der Mehrdicke zentral gebündelt"
+			if f.Zander.Enable && f.Zander.PostDepressionUm > 0 && !dmek {
+				focal = math.Min(dCCT, f.Zander.PostDepressionUm/depressionFraction(sig))
+				how = fmt.Sprintf("aus fokaler hinterer Depression %.0f µm", f.Zander.PostDepressionUm)
+			}
+			cc.postEdema = postEdema{FocalUm: focal, SigmaMm: sig}
+			notes = append(notes, fmt.Sprintf("Fuchs-Ödem Rückfläche: zentrale Vorwölbung in die Vorderkammer %.0f µm (σ %.1f mm, %s), peripher +%.0f µm; Depression gegen Bestfit-Sphäre 8 mm ≈ %.0f µm",
+				focal, sig, how, dCCT-focal, focal*depressionFraction(sig)))
+		}
 		// Ödemfolgen wachsen stetig mit der Dickenzunahme:
 		//   Stroma: Streuung S = 0,4·(1 − exp(−Δd/150 µm))
 		//   Epithel: Mikrozysten ab ≈ 40 µm, Bullae ab ≈ 100 µm Zunahme (weich einsetzend)

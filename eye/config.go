@@ -56,6 +56,7 @@ type CorneaCfg struct {
 	EBMD        EBMDCfg     `json:"ebmd"`
 	extraBumps  []bumpLayer // aus Krankheitsbildern abgeleitete Punktbefunde (intern)
 	roughZones  []roughZone // aus Krankheitsbildern abgeleitete raue Oberflächenbereiche (intern)
+	postEdema   postEdema   // Rückflächenform beim Fuchs-Ödem (intern)
 	Maps        MapsCfg     `json:"maps"`
 	TearBreakup ScreenCfg   `json:"tearBreakup"`
 	Guttae      GuttaeCfg   `json:"guttae"`
