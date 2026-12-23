@@ -608,7 +608,19 @@ var AZLabelFont = nil;
             [dl setBoxType:CPBoxSeparator];
             [dl setAlphaValue:0.5];
             [doc addSubview:dl];
-            y += 10;
+            y += 8;
+            if (r[1])
+            {
+                // kleine Zwischenüberschrift (z. B. „Komplikationen“, „Details: Konusform“)
+                var cap = [CPTextField labelWithTitle:r[1]];
+                [cap setFont:[CPFont boldSystemFontOfSize:10.5]];
+                [cap setTextColor:[CPColor colorWithHexString:@"5b7089"]];
+                [cap setFrame:CGRectMake(lx + 6, y, 380, 15)];
+                [doc addSubview:cap];
+                y += 18;
+            }
+            else
+                y += 2;
             var srow = { kind: "row", sec: sec, sub: -1, h: y - y0 };
             srow.views = [doc subviews].slice(n0);
             tree.items.push(srow);
@@ -699,8 +711,8 @@ var AZLabelFont = nil;
         }
         else if (type === "pop")
         {
-            [self _label:r[1] at:CGPointMake(lx, y + 4) into:doc];
-            var p = [[CPPopUpButton alloc] initWithFrame:CGRectMake(cx - 40, y, cw + 40, 26) pullsDown:NO];
+            [self _label:r[1] at:CGPointMake(lx, y + 4) into:doc width:150];
+            var p = [[CPPopUpButton alloc] initWithFrame:CGRectMake(cx - 78, y, cw + 78, 26) pullsDown:NO];
             for (var k = 0; k < r[3].length; k++)
             {
                 [p addItemWithTitle:r[3][k][1]];
@@ -1041,10 +1053,22 @@ var AZLabelFont = nil;
 
 - (void)_label:(CPString)t at:(CGPoint)p into:(CPView)doc
 {
+    [self _label:t at:p into:doc width:226];
+}
+
+- (void)_label:(CPString)t at:(CGPoint)p into:(CPView)doc width:(float)lw
+{
     var l = [CPTextField labelWithTitle:t];
     [l setFont:AZLabelFont];
-    [l setFrame:CGRectMake(p.x, p.y, 226, 20)];
+    // lange Bezeichnungen: Schrift schrittweise verkleinern statt abschneiden; voller Text als Tooltip
+    var fs = [AZLabelFont size];
+    while (fs > 9.5 && [t sizeWithFont:[CPFont systemFontOfSize:fs]].width > lw - 6)
+        fs -= 0.5;
+    if (fs < [AZLabelFont size])
+        [l setFont:[CPFont systemFontOfSize:fs]];
+    [l setFrame:CGRectMake(p.x, p.y + ([AZLabelFont size] - fs) * 0.6, lw, 20)];
     [l setLineBreakMode:CPLineBreakByTruncatingTail];
+    [l setToolTip:t];
     [doc addSubview:l];
 }
 
@@ -1416,7 +1440,7 @@ var AZLabelFont = nil;
 
     // PSF & Wellenfront nebeneinander
     var c3 = [[CPView alloc] initWithFrame:CGRectMake(0, 0, W, H)];
-    var t1 = [CPTextField labelWithTitle:@"Punktbildfunktion (log. Skala, ±12′, Strich = 5′)"];
+    var t1 = [CPTextField labelWithTitle:@"Punktbildfunktion wie wahrgenommen (log. Skala, ±12′, Strich = 5′)"];
     [t1 setFrame:CGRectMake(10, 8, 420, 20)];
     [c3 addSubview:t1];
     var t2 = [CPTextField labelWithTitle:@"Wellenfront ohne Piston/Tilt (blau –, rot +)"];

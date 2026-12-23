@@ -41,7 +41,8 @@ func (l Launch) ray(x, y float64) (optics.Vec3, optics.Vec3, float64) {
 		p := q.AddScaled(d, -s)
 		return p, d, p.Dot(d) // OPL-Offset: Abstand zur Wellenfrontebene durch den Ursprung
 	}
-	o := optics.Vec3{X: l.ObjDist * math.Tan(l.ThX), Y: l.ObjDist * math.Tan(l.ThY), Z: -l.ObjDist}
+	// gleiche Vorzeichenkonvention wie im Unendlichen: positiver Feldwinkel = Strahl läuft nach +x/+y
+	o := optics.Vec3{X: -l.ObjDist * math.Tan(l.ThX), Y: -l.ObjDist * math.Tan(l.ThY), Z: -l.ObjDist}
 	d := q.Sub(o).Unit()
 	return o, d, 0
 }

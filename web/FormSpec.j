@@ -42,7 +42,7 @@ function AZTopoRows()
 function AZFormTabs()
 {
     var designs = [["monofocal", "monofokal"], ["diff_bifocal", "diffraktiv bifokal"], ["diff_trifocal", "diffraktiv trifokal"],
-                   ["edof_diff", "EDOF diffraktiv (Echelette)"], ["edof_sa", "EDOF refraktiv (sphär. Aberration)"],
+                   ["edof_diff", "EDOF diffraktiv (Echelette)"], ["edof_sa", "EDOF refraktiv (sphär. Aberr.)"],
                    ["refr_zonal", "refraktiv zonal (Ringe)"], ["refr_sector", "refraktiv segmental (Sektor)"]];
 
     function iolBlock(p, full)
@@ -52,7 +52,7 @@ function AZFormTabs()
             ["pop", "Design", p + "design", designs],
             ["num", "Addition IOL-Ebene (dpt)", p + "addD"],
             ["num", "Zylinder IOL-Ebene (dpt)", p + "cylD"],
-            ["num", "IOL-Achse / Markierung (°, auf steilen Meridian)", p + "cylAxis"],
+            ["num", "IOL-Achse (°, auf steilen Meridian)", p + "cylAxis"],
             ["num", "Verdrehung gegenüber Planung (°)", p + "rotationDeg", [-90, 90]],
             ["chk", "verkehrt herum implantiert", p + "reversed"],
             ["num", "Vorverlagerung dabei (mm)", p + "reverseShift", [0, 1.5]],
@@ -121,11 +121,11 @@ function AZFormTabs()
         ["num", "Epithel (µm)", "cornea.epiUm"],
         ["num", "Descemet (µm)", "cornea.dmUm"],
         ["num", "Endothel (µm)", "cornea.endoUm"],
-        ["num", "Tränenfilm", "cornea.nTear"],
-        ["num", "Epithel", "cornea.nEpi"],
-        ["num", "Stroma", "cornea.nStroma"],
-        ["num", "Descemet", "cornea.nDM"],
-        ["num", "Endothel", "cornea.nEndo"],
+        ["num", "n Tränenfilm", "cornea.nTear"],
+        ["num", "n Epithel", "cornea.nEpi"],
+        ["num", "n Stroma", "cornea.nStroma"],
+        ["num", "n Descemet", "cornea.nDM"],
+        ["num", "n Endothel", "cornea.nEndo"],
         ["num", "Abbe-Zahl Hornhaut", "cornea.vCornea"]
     ];
 
@@ -154,8 +154,8 @@ function AZFormTabs()
         ["sub", "Details: Konusform"],
         ["num", "Konusbreite σ (mm)", "cornea.keratoconus.sigmaMm"],
         ["num", "Epithel-Kompensation (%)", "cornea.keratoconus.epiCompPct"],
-        ["num", "Vorwölbung Stroma (µm, Stadium manuell)", "cornea.keratoconus.antUm"],
-        ["num", "Vorwölbung Rückfläche (µm, Stadium manuell)", "cornea.keratoconus.postUm"],
+        ["num", "Vorwölbung Stroma (µm, bei manuell)", "cornea.keratoconus.antUm"],
+        ["num", "Vorwölbung Rückfläche (µm, bei manuell)", "cornea.keratoconus.postUm"],
         ["num", "Breite Rückfläche σ (mm, 0 = wie vorn)", "cornea.keratoconus.postSigmaMm"],
 
         ["sec", "Fuchs-Endotheldystrophie"],
@@ -190,7 +190,7 @@ function AZFormTabs()
         ["num", "Korrigierte Sphäre (dpt, Brillenebene)", "cornea.refractive.sphD", [-15, 8]],
         ["num", "Korrigierter Zylinder (dpt, Minus)", "cornea.refractive.cylD", [-6, 0]],
         ["num", "Achse (°)", "cornea.refractive.axisDeg", [0, 180]],
-        ["chk", "Achsenlänge an Korrektur anpassen (Auge war vorher so fehlsichtig)", "cornea.refractive.autoAL"],
+        ["chk", "Achslänge passend zur Korrektur (Auge war so fehlsichtig)", "cornea.refractive.autoAL"],
         ["num", "Optische Zone Ø (mm)", "cornea.refractive.ozMm", [3, 8]],
         ["pop", "Ablationsprofil", "cornea.refractive.profile", [["", "konventionell (Munnerlyn)"], ["wfo", "wellenfrontoptimiert"], ["q", "Q-/asphärisch optimiert"]]],
         ["note", "Die Hornhaut-Grundgeometrie (Reiter Hornhaut) ist der Zustand vor der Operation. Der Abtrag wird aus der korrigierten Refraktion berechnet; IOL-Formeln sehen danach nur noch das gemessene, abgeflachte K."],
@@ -361,7 +361,7 @@ function AZFormTabs()
 
     tabs.push(["Bild", [
         ["sec", "Sehzeichen / Bild"],
-        ["pop", "Quelle", "image.source", [["landolt", "Landolt-Ringe (Visusreihe)"], ["night", "Nachtszene (Scheinwerfer, Laternen)"], ["upload", "eigenes Bild"]]],
+        ["pop", "Quelle", "image.source", [["landolt", "Landolt-Ringe (Visusreihe)"], ["night", "Nachtszene (Scheinwerfer)"], ["upload", "eigenes Bild"]]],
         ["file", "Bilddatei", "image.dataUrl", "image/*", "dataurl"],
         ["num", "Bildbreite (Bogenminuten)", "image.widthArcmin"],
         ["list", "Visusstufen (dezimal, ; getrennt)", "image.rows"],
@@ -374,11 +374,11 @@ function AZFormTabs()
         ["note", "Physiologisches Streulicht nach der allgemeinen CIE-Blendungsgleichung (Alter, Pigmentierung) ab 1°, dazu das Streulicht der Befunde (Katarakt, Nachstar, Ödem, Guttae …). Kennzahl log(s) bei 7° wie beim C-Quant. Am deutlichsten mit der Nachtszene (Standard 20° breit, Bildbreite ≥ 300′ übernimmt die eingegebene) und weiter Pupille, z. B. 6 mm."],
         ["sec", "Darstellung"],
         ["chk", "wie auf der Netzhaut (um 180° gedreht)", "sim.retinal"],
-        ["chk", "Bildgröße wie auf der Netzhaut (Maßstab emmetropes Standardauge)", "sim.retinaSize"],
+        ["chk", "Bildgröße wie auf der Netzhaut (Brille/KL vergleichen)", "sim.retinaSize"],
         ["chk", "Foveola/Fovea einzeichnen", "sim.showFovea"],
         ["chk", "Helligkeit normieren", "sim.normalize"],
         ["sec", "Numerik"],
-        ["pop", "Spektrum", "sim.spectral", [["luminance", "polychromatisch, Luminanz (Standard)"], ["rgb", "polychromatisch RGB (chromat. Aberration sichtbar)"], ["mono", "monochromatisch"]]],
+        ["pop", "Spektrum", "sim.spectral", [["luminance", "polychromatisch (Luminanz)"], ["rgb", "polychromatisch RGB (Farbsäume)"], ["mono", "monochromatisch"]]],
         ["num", "Wellenlänge mono (nm)", "sim.monoNm"],
         ["num", "Abtastung (Bogenminuten/Pixel)", "sim.sampleArcmin"],
         ["pop", "PSF-Raster N", "sim.gridN", [[256, "256"], [512, "512"], [1024, "1024"], [2048, "2048"]]],

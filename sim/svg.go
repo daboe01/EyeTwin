@@ -465,12 +465,26 @@ func SchematicSVG(pr *Prepared) string {
 		for k := range ys {
 			y := -4 + 8*float64(k)/float64(n-1)
 			ys[k] = y
-			pach[k] = (endoS.Z(0, y) - tearS.Z(0, y)) * 1000
+			// Dicke senkrecht zur Vorderfläche (wie Pachymetrie-Geräte), nicht entlang der Achse
+			z0 := tearS.Z(0, y)
+			sl := (tearS.Z(0, y+1e-3) - tearS.Z(0, y-1e-3)) / 2e-3
+			nn := math.Hypot(sl, 1)
+			ny, nz := -sl/nn, 1/nn
+			t := endoS.Z(0, y) - z0
+			for it := 0; it < 12; it++ {
+				f := endoS.Z(0, y+t*ny) - (z0 + t*nz)
+				df := (endoS.Z(0, y+(t+1e-3)*ny)-endoS.Z(0, y+(t-1e-3)*ny))/2e-3 - nz
+				if df == 0 {
+					break
+				}
+				t -= f / df
+			}
+			pach[k] = t * 1000
 			zb[k] = endoS.Z(0, y)
 		}
 		elev := eye.ElevationVsBFS(ys, zb)
 		pw := (W - 60) / 2
-		profilePanel(&b, 20, py, pw, 160, "Pachymetrie (µm), vertikaler Meridian, mm (oben +)", ys, pach, false)
+		profilePanel(&b, 20, py, pw, 160, "Pachymetrie (µm, senkrecht zur Oberfläche), vertikaler Meridian, mm (oben +)", ys, pach, false)
 		profilePanel(&b, 40+pw, py, pw, 160, "Rückflächen-Elevation gegen Bestfit-Sphäre 8 mm (µm)", ys, elev, true)
 	}
 	b.WriteString("</svg>")

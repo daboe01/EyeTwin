@@ -99,6 +99,7 @@ func TestRefractiveBiometry(t *testing.T) {
 	_, _, k0 := eye.PreopBiometry(c)
 	c.Cornea.Refractive.Enable = true
 	c.Cornea.Refractive.SphD = -5
+	c.Cornea.Refractive.AutoAL = false // Achsenlänge ist hier vorgegeben (wie gemessen)
 	al, acd, k1 := eye.PreopBiometry(c)
 	p, err := SolveIOL(c)
 	if err != nil {

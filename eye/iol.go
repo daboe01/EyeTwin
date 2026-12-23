@@ -88,20 +88,23 @@ func iolSurfaces(ic IOLCfg, z float64, before, after optics.Medium, label string
 		}
 	}
 	R1, R2 := iolRadii(P, n, naq, t, s)
-	// Zylinder auf der Vorderfläche: Achse = Meridian mit Basisbrechkraft, senkrecht +Zyl
-	R1b := R1
+	// Zylinder auf der Vorderfläche. Die Brechkraft der Linse ist wie auf der Packung das sphärische Äquivalent:
+	// der Meridian der Achsmarkierung hat SE − Zyl/2, der Meridian senkrecht dazu SE + Zyl/2.
+	R1a, R1b := R1, R1
 	if ic.CylD != 0 {
 		P1 := 0.0
 		if !math.IsInf(R1, 0) {
 			P1 = (n - naq) / R1
 		}
-		P1b := P1 + ic.CylD/1000
-		R1b = math.Inf(1)
-		if P1b != 0 {
-			R1b = (n - naq) / P1b
+		rad := func(p float64) float64 {
+			if p == 0 {
+				return math.Inf(1)
+			}
+			return (n - naq) / p
 		}
+		R1a, R1b = rad(P1-ic.CylD/2000), rad(P1+ic.CylD/2000)
 	}
-	ba := optics.ToricBiconic(R1, R1b, ic.CylAxis+ic.RotationDeg, 0)
+	ba := optics.ToricBiconic(R1a, R1b, ic.CylAxis+ic.RotationDeg, 0)
 	ba.DX, ba.DY = ic.DX, ic.DY
 	bp := optics.SphereBiconic(R2, 0)
 	bp.DX, bp.DY = ic.DX, ic.DY
@@ -127,7 +130,8 @@ func iolSurfaces(ic IOLCfg, z float64, before, after optics.Medium, label string
 			if r > 1.2 {
 				r = 1.2
 			}
-			return c * math.Sqrt(5) * (6*r*r*r*r - 6*r*r)
+			// nur der ρ⁴-Anteil von Z(4,0): die paraxiale (deklarierte) Brechkraft bleibt unverändert
+			return c * math.Sqrt(5) * 6 * r * r * r * r
 		})
 	}
 	ant := &optics.Surface{Name: label + " Vorderfläche", Group: label, Kind: optics.Refracting, Z0: z, Base: ba, Extra: extra,

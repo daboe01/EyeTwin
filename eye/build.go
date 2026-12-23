@@ -986,9 +986,10 @@ func PreopBiometry(c Config) (al, acd, k float64) {
 		aq = 3.05
 	}
 	// nach LASIK/PRK/SMILE misst das Keratometer die abgeflachte Zone und die dünnere Hornhaut
+	// (der Scheitel liegt um den zentralen Abtrag tiefer: gemessene Achslänge entsprechend kürzer)
 	k, cct := refractiveK(cc)
 	acd = aq + (cc.TearUm+cct)/1000
-	return c.Eye.AxialLength, acd, k
+	return c.Eye.AxialLength - (cc.CCTUm-cct)/1000, acd, k
 }
 
 // HaigisPosition: Vorderscheitel der IOL aus der Haigis-ELP.

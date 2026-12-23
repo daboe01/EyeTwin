@@ -621,7 +621,9 @@ func cropPSF(psf []float64, N, K int) ([]float64, float64, float64) {
 		total += v
 	}
 	for y := 0; y < K; y++ {
-		sy := c + (K/2 - y) // Bildzeile y nach unten = θy abnehmend
+		// Die PSF liegt in Netzhautkoordinaten (Strahlrichtung): +y = Netzhaut oben = im Gesichtsfeld UNTEN,
+		// also Bildzeile nach unten. +x = Untersucher-rechts auf der Netzhaut = im Gesichtsfeld des Patienten rechts.
+		sy := c + (y - K/2)
 		if sy < 0 || sy >= N {
 			continue
 		}
@@ -705,7 +707,7 @@ func psfImage(psf []float64, N int, dth, umPerArcmin float64) string {
 	c := N / 2
 	for y := 0; y < S; y++ {
 		for x := 0; x < S; x++ {
-			v := psf[(c+half-1-y)*N+c-half+x] / mx
+			v := psf[(c-half+y)*N+c-half+x] / mx // wie wahrgenommen (Netzhaut oben = Gesichtsfeld unten)
 			t := 0.0
 			if v > 1e-4 {
 				t = (math.Log10(v) + 4) / 4
@@ -1037,6 +1039,13 @@ func solveAxialLength(c eye.Config, target float64) (float64, error) {
 }
 
 func SolveIOL(c eye.Config) (float64, error) {
+	if rc := c.Cornea.Refractive; rc.Enable && rc.AutoAL {
+		// Achsenlänge wie in Prepare an die Korrektur anpassen (direkter Aufruf über die API)
+		if al, err := solveAxialLength(c, rc.SphD+rc.CylD/2); err == nil {
+			c.Eye.AxialLength = al
+		}
+		c.Cornea.Refractive.AutoAL = false
+	}
 	cc := c
 	cc.Cornea.Refractive.AutoAL = false
 	cc.Lens.IOL.AutoPower = false
