@@ -5,6 +5,7 @@ Autor und Rechteinhaber: **Prof. Dr. Daniel Böhringer** · © 2026 Prof. Dr. Da
 <img width="1316" height="726" alt="Bildschirmfoto 2026-12-21 um 07 29 48" src="https://github.com/user-attachments/assets/67108092-5a72-4a6d-9737-fb48f1004521" />
 <img width="1389" height="636" alt="Bildschirmfoto 2026-12-21 um 08 23 19" src="https://github.com/user-attachments/assets/3855cbab-c0f1-4ea0-982f-1a89768601bb" />
 <img width="1407" height="638" alt="Bildschirmfoto 2026-12-21 um 10 05 48" src="https://github.com/user-attachments/assets/2ecf7930-ef9a-48aa-8ee4-b80bd3d66d1d" />
+<img width="2728" height="2477" alt="iol_asphaerik_vergleich" src="https://github.com/user-attachments/assets/5202862d-eb24-49e7-8096-e51ba8ac9c75" />
 
 > [!WARNING]
 > **Nur für Forschung sowie Aus- und Weiterbildung.** Der Digitale Augenzwilling ist kein Medizinprodukt und nicht
