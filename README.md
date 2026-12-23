@@ -73,6 +73,15 @@ Streuung und Absorption.
   gibt es den Streulichtparameter log(s) bei 7° wie beim C-Quant.
 - **Eigene Fotos** als Vorlage, mit EXIF-Ausrichtung und einstellbarer Bildbreite in Grad. So sieht man den
   eigenen Alltag „durch“ das simulierte Auge.
+- **Bild, wie der Patient es sieht:** Netzhautbild und PSF sind so gedreht, wie das Auge sie wahrnimmt – Streifen
+  und Doppelkonturen bei Koma, Falten oder Dezentrierung liegen auf der richtigen Seite.
+- **Biometrie von der tatsächlichen Vorderfläche:** Die IOL-Formeln bekommen das K, das ein Keratometer an der
+  simulierten Hornhaut messen würde (Ring Ø 2,5 mm), also auch nach PKP, bei Keratokonus oder mit importierter Karte.
+- **Rechenraster passt sich an:** Bei weiter Pupille oder starker Unschärfe wird die Abtastung verfeinert bzw. das
+  Raster vergrößert; reicht das nicht, erscheint eine Warnung.
+- **37 Beispielfälle**, darunter Vergleichspaare (Fuchs vor/nach DMEK, LASIK ohne/mit Makrostriae, Keratokonus mit
+  Brille, formstabiler und weicher Linse, torische IOL ausgerichtet/verdreht).
+- **Handbuch** mit Bildschirmfotos und vollständiger Parameterreferenz, die aus der laufenden Anwendung erzeugt wird.
 - **Fixation:** Prismatische Ablenkung durch dezentrierte Befunde wird wie beim echten Auge durch die
   Fixation ausgeglichen.
 
@@ -80,7 +89,7 @@ Streuung und Absorption.
 
 ## Starten
 
-**Fertige Programme** (im Ordner `bin/`):
+**Fertige Programme** (Ordner `bin/`; nur im Zip-Paket enthalten – in der Git-Kopie bauen die Startskripte das Programm mit Go selbst):
 
 | System | Datei |
 |---|---|
@@ -164,6 +173,10 @@ chromatische Aberration des Standardauges zwischen 450 und 650 nm beträgt 1,3 d
 - Hornhaut mit der Regel 7,72/7,50 mm → Minuszylinder Achse 180°
 - LCA 450–650 nm: 1,31 dpt
 - DSAEK 100/180 µm → +0,43 dpt Hyperopieshift; PKP-Beispiel −5 dpt Zylinder
+- Orientierung: Pupille nur oben offen, myopes Auge → Bild verschiebt sich wie nach dem Scheiner-Prinzip
+- Torische IOL: angegebene Stärke = sphärisches Äquivalent; 2,5-dpt-Zylinder um 10°/30° verdreht → Restzylinder 0,67/1,90 dpt
+- Asphärische IOL: Asphärik ändert die paraxiale Stärke nicht; aberrationsneutral lässt die Hornhaut-SA stehen, korrigierend hebt sie auf
+- K nach PKP, bei Keratokonus: von der tatsächlichen Fläche gemessen (44,9 bzw. 46,7 statt 43,7 dpt)
 - Zander-Modell reproduziert beide Rechenbeispiele der Arbeit (44 µm und 122 µm Ödemrückbildung)
 - Map-Dot-Fingerprint: Visus fällt mit der Pupille; formstabile Linse verbessert MDF und Sicca deutlich
 - Keratokonus (5 mm): HOA 1,5 µm, vertikale Koma −1,3 µm; mit formstabiler KL 0,4 µm; mit weicher KL unverändert
@@ -247,6 +260,7 @@ fft/          Radix-2-FFT (parallel)
 web/          Cappuccino-Oberfläche (AppController.j, FormSpec.j, Presets.j, lib/IOLMasterPDF.js, lib/CorneaEditor.js, pdf.js)
 testdata/     synthetischer Testausdruck + Generator
 docs/         ausführliches Handbuch (LaTeX + PDF)
+docs/werkzeuge/  Skripte, die Bildschirmfotos und Parametertabellen des Handbuchs neu erzeugen
 ```
 
 ## API (für eigene Skripte, z. B. Kohortenrechnung)

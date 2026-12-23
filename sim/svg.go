@@ -484,7 +484,7 @@ func SchematicSVG(pr *Prepared) string {
 		}
 		elev := eye.ElevationVsBFS(ys, zb)
 		pw := (W - 60) / 2
-		profilePanel(&b, 20, py, pw, 160, "Pachymetrie (µm, senkrecht zur Oberfläche), vertikaler Meridian, mm (oben +)", ys, pach, false)
+		profilePanel(&b, 20, py, pw, 160, "Pachymetrie senkrecht zur Oberfläche (µm), vertikal", ys, pach, false)
 		profilePanel(&b, 40+pw, py, pw, 160, "Rückflächen-Elevation gegen Bestfit-Sphäre 8 mm (µm)", ys, elev, true)
 	}
 	b.WriteString("</svg>")

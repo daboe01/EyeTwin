@@ -115,6 +115,12 @@ function AZFmt(v, d)
     return (v === undefined || v === null || isNaN(v)) ? "–" : Number(v).toFixed(d).replace(".", ",");
 }
 
+// Dezimalpunkt → Dezimalkomma in Texten vom Server
+function AZComma(t)
+{
+    return String(t).replace(/(\d)\.(?=\d)/g, "$1,");
+}
+
 function AZPickFile(accept, mode, callback)
 {
     var input = document.createElement("input");
@@ -364,6 +370,8 @@ var AZLabelFont = nil;
 
     CPTabView       leftTabs;
     CPTabView       rightTabs;
+    CPTextField     psfCaption;
+    CPTextField     wfCaption;
     CPView          toolView;
     CPTextField     toolTitle;
     JSObject        tools;
@@ -936,7 +944,7 @@ var AZLabelFont = nil;
     {
         if (seq !== AZSchemSeq) return;   // veraltete Antwort
         AZSchemKey = key;
-        [me _showImage:"schematic" url:AZSvgURL(r.schematicSvg) size:AZSvgSize(r.schematicSvg) zoom:1];
+        [me _showImage:"schematic" url:AZSvgURL(r.schematicSvg) size:AZSvgSize(r.schematicSvg) zoom:[me _fitZoom:AZSvgSize(r.schematicSvg).width]];
     }, function(e)
     {
         if (seq !== AZSchemSeq) return;
@@ -1440,10 +1448,12 @@ var AZLabelFont = nil;
 
     // PSF & Wellenfront nebeneinander
     var c3 = [[CPView alloc] initWithFrame:CGRectMake(0, 0, W, H)];
-    var t1 = [CPTextField labelWithTitle:@"Punktbildfunktion wie wahrgenommen (log. Skala, ±12′, Strich = 5′)"];
+    var t1 = [CPTextField labelWithTitle:@"Punktbildfunktion wie wahrgenommen (log., ±12′, Strich = 5′)"];
+    psfCaption = t1;
     [t1 setFrame:CGRectMake(10, 8, 420, 20)];
     [c3 addSubview:t1];
     var t2 = [CPTextField labelWithTitle:@"Wellenfront ohne Piston/Tilt (blau –, rot +)"];
+    wfCaption = t2;
     [t2 setFrame:CGRectMake(470, 8, 400, 20)];
     [c3 addSubview:t2];
     var psf = [[CPImageView alloc] initWithFrame:CGRectMake(10, 32, 440, 440)];
@@ -1549,6 +1559,13 @@ var AZLabelFont = nil;
     [iv setImage:[[CPImage alloc] initWithContentsOfFile:url size:size]];
 }
 
+// Zoom, mit dem eine Grafik der Breite w ohne Querrollen in die rechte Spalte passt (höchstens 1)
+- (float)_fitZoom:(float)w
+{
+    var avail = [rightTabs frame].size.width - 30;
+    return (w > avail && avail > 300) ? avail / w : 1;
+}
+
 - (void)_showImageAuto:(CPString)name url:(CPString)url maxWidth:(float)maxW
 {
     var me = self, img = new Image();
@@ -1605,20 +1622,28 @@ var AZLabelFont = nil;
         ; // Stärke wird im Hinweis angezeigt
     [self _showImage:"retina" url:r.retinaImage size:CGSizeMake(r.retinaWidth || r.imageWidth, r.retinaHeight || r.imageHeight) zoom:zoom];
     [self _showImage:"input" url:r.inputImage size:CGSizeMake(r.imageWidth, r.imageHeight) zoom:1];
+    // PSF und Wellenfront nebeneinander in die rechte Spalte einpassen
+    var side = Math.max(260, Math.min(440, ([rightTabs frame].size.width - 46) / 2));
+    [views.psf setFrame:CGRectMake(10, 32, side, side)];
+    [views.wavefront setFrame:CGRectMake(20 + side, 32, side, side)];
+    [wfCaption setFrameOrigin:CGPointMake(20 + side, 8)];
     [views.psf setImage:[[CPImage alloc] initWithContentsOfFile:r.psfImage size:CGSizeMake(440, 440)]];
+    if (psfCaption && r.psfHalfArcmin)
+        [psfCaption setStringValue:@"Punktbildfunktion, wie wahrgenommen (log., ±" + AZFmt(r.psfHalfArcmin, 0) + "′, Strich = " + AZFmt(r.psfBarArcmin, 0) + "′)"];
     [views.wavefront setImage:[[CPImage alloc] initWithContentsOfFile:r.wavefrontImage size:CGSizeMake(256, 256)]];
     [views.mtf setImage:[[CPImage alloc] initWithContentsOfFile:AZSvgURL(r.mtfSvg) size:AZSvgSize(r.mtfSvg)]];
     [views.zernike setImage:[[CPImage alloc] initWithContentsOfFile:AZSvgURL(r.zernikeSvg) size:AZSvgSize(r.zernikeSvg)]];
     var ss = AZSvgSize(r.schematicSvg);
-    [self _showImage:"schematic" url:AZSvgURL(r.schematicSvg) size:ss zoom:1];
-    [scaleLabel setStringValue:@"1 Pixel = " + AZFmt(r.arcminPerPixel, 3) + "′ Sehwinkel = " + AZFmt(r.umPerPixel, 2) + " µm Netzhaut · roter Balken unten rechts = 100 µm (bzw. 50 µm)" + (config.sim.retinal ? " · Netzhautorientierung (180° gedreht)" : " · Wahrnehmungsorientierung")];
-    var rows = r.metrics.map(function(m) { return [m.name, m.value]; });
+    [self _showImage:"schematic" url:AZSvgURL(r.schematicSvg) size:ss zoom:[self _fitZoom:ss.width]];
+    var barUm = 100 / r.umPerPixel > (r.retinaWidth || r.imageWidth) / 3 ? 50 : 100; // wie drawScaleBar im Server
+    [scaleLabel setStringValue:@"1 Pixel = " + AZFmt(r.arcminPerPixel, 3) + "′ = " + AZFmt(r.umPerPixel, 2) + " µm Netzhaut · roter Balken = " + barUm + " µm · " + (config.sim.retinal ? "Netzhautbild (180° gedreht)" : "wie der Patient es sieht")];
+    var rows = r.metrics.map(function(m) { return [AZComma(m.name), AZComma(m.value)]; });
     [metricsSource setRows:rows];
     [metricsTable reloadData];
     var txt = "";
     if (r.warnings && r.warnings.length)
-        txt += "Warnungen:\n" + r.warnings.map(function(w) { return "  ⚠ " + w; }).join("\n") + "\n\n";
-    txt += "Modell:\n" + (r.notes || []).map(function(n) { return "  • " + n; }).join("\n");
+        txt += "Warnungen:\n" + r.warnings.map(function(w) { return "  ⚠ " + AZComma(w); }).join("\n") + "\n\n";
+    txt += "Modell:\n" + (r.notes || []).map(function(n) { return "  • " + AZComma(n); }).join("\n");
     txt += "\n\nZernike-Koeffizienten (OSA/ANSI, µm, Basiswellenfront ohne Phasenprofile/Streuschirme):\n";
     txt += r.zernike.filter(function(z) { return z.j >= 3; }).map(function(z) { return "  Z(" + z.n + "," + z.m + ") " + z.name + ": " + AZFmt(z.um, 3); }).join("\n");
     [notesView setString:txt];
@@ -1667,18 +1692,18 @@ var AZLabelFont = nil;
 
     var intro = [CPTextField labelWithTitle:@"IOLMaster-700-Ausdruck (PDF) oder einzelne Kontrollbilder laden. Biometrie wird aus dem Text gelesen; das Vorderabschnitts-OCT liefert einen Linsendichte-Index (→ Kernkatarakt), das Frontalbild den Pupillendurchmesser (Maßstab über WTW). Das Makula-OCT wird nur angezeigt. Bildzuordnung und Zuschnitt werden im Browser gespeichert."];
     [intro setLineBreakMode:CPLineBreakByWordWrapping];
-    [intro setFrame:CGRectMake(10, y, 1010, 36)];
+    [intro setFrame:CGRectMake(10, y, 1010, 54)];
     [intro setTextColor:[CPColor colorWithHexString:@"444444"]];
     [doc addSubview:intro];
-    y += 44;
+    y += 60;
 
-    var pb = [[CPButton alloc] initWithFrame:CGRectMake(10, y, 150, 26)];
+    var pb = [[CPButton alloc] initWithFrame:CGRectMake(10, y, 172, 26)];
     [pb setTitle:@"PDF-Ausdruck laden …"];
     [pb setTarget:self];
     [pb setAction:@selector(iolmLoadPDF:)];
     [doc addSubview:pb];
     iolmFile = [CPTextField labelWithTitle:@"kein PDF geladen"];
-    [iolmFile setFrame:CGRectMake(170, y + 4, 330, 20)];
+    [iolmFile setFrame:CGRectMake(192, y + 4, 308, 20)];
     [doc addSubview:iolmFile];
     var el = [CPTextField labelWithTitle:@"Auge:"];
     [el setFrameOrigin:CGPointMake(510, y + 4)];
@@ -2388,13 +2413,13 @@ var AZLabelFont = nil;
     btn("Foto laden …", @selector(_edPhoto:), x, 148);
     btn("IOLMaster-Bild", @selector(_edIOLM:), x + 152, 148);
     y += 32;
-    btn("Limbus-Punkte setzen", @selector(_edLimbus:), x, 148);
+    btn("Limbuspunkte setzen", @selector(_edLimbus:), x, 148);
     btn("Limbus übernehmen", @selector(_edLimbusDone:), x + 152, 148);
     y += 32;
     btn("Pupillenmitte setzen", @selector(_edPupil:), x, 148);
     btn("Foto entfernen", @selector(_edPhotoRemove:), x + 152, 148);
     y += 32;
-    fld("Limbus-Ø / WTW (mm)", 11.8, "wtw");
+    fld("Limbus-Ø (WTW, mm)", 11.8, "wtw");
     lab("Foto-Deckkraft", y);
     var sl = [[CPSlider alloc] initWithFrame:CGRectMake(x + lw, y + 2, cw, 24)];
     [sl setMinValue:0.1];
@@ -2519,7 +2544,7 @@ var AZLabelFont = nil;
 {
     AZPickFile("image/*", "dataurl", function(data, name)
     {
-        ed.setBackground(data, null, function() { [edStatus setStringValue:@"Foto „" + name + "“ geladen – jetzt Limbus-Punkte setzen, um den Maßstab festzulegen."]; AZFlush(); });
+        ed.setBackground(data, null, function() { [edStatus setStringValue:@"Foto „" + name + "“ geladen – jetzt Limbuspunkte setzen, um den Maßstab festzulegen."]; AZFlush(); });
     });
 }
 

@@ -114,13 +114,14 @@ func iolSurfaces(ic IOLCfg, z float64, before, after optics.Medium, label string
 	case "sphere":
 		z40 = 0
 	case "neutral", "correcting":
-		// Eigen-SA einer sphärischen IOL im Modell ≈ +0,0113 µm je dpt (Hornhautebene, 6 mm); Z40Um wirkt in der
-		// IOL-Ebene und schlägt dort zu etwa 60 % durch (im Modell gemessen)
-		tot := 0.0113 * ic.PowerD
+		// Eigen-SA einer sphärischen, symmetrisch bikonvexen IOL im Modell (Hornhautebene, 6 mm, fokussiertes Auge):
+		// ≈ 0,0020·P + 0,000175·P² µm (8 dpt: 0,03; 19 dpt: 0,10; 30 dpt: 0,22). Z40Um wirkt in der IOL-Ebene und
+		// schlägt in der Hornhautebene zu etwa 56 % durch (Test TestIOLAsphericity).
+		tot := 0.0020*ic.PowerD + 0.000175*ic.PowerD*ic.PowerD
 		if ic.SAMode == "correcting" {
 			tot += math.Abs(ic.SACorrUm)
 		}
-		z40 = -tot / 0.6
+		z40 = -tot / 0.56
 	}
 	if z40 != 0 {
 		c := z40 * 1e-3 / (n - naq)

@@ -1,0 +1,299 @@
+% Automatisch erzeugt von docs/werkzeuge/handbuch_daten.py – nicht von Hand ändern.
+\begin{longtable}{L{5.2cm}L{4.3cm}L{1.9cm}L{2.6cm}}
+\toprule
+\textbf{Feld} & \textbf{Schlüssel} & \textbf{Standard} & \textbf{Bereich / Auswahl}\\\midrule\endhead
+\multicolumn{4}{l}{\rule{0pt}{3.2ex}\textbf{\large Reiter „Auge“}}\\\midrule
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Sehbedingungen}}\\
+Pupille (Eintrittspupille, mm) & \cfg{view.\allowbreak{}pupil\allowbreak{}Mm} & 4 & –\\
+Objektabstand (m, 0 = Ferne) & \cfg{view.\allowbreak{}object\allowbreak{}Dist\allowbreak{}M} & 0 & –\\
+Akkommodation (dpt, nur phak) & \cfg{view.\allowbreak{}accommodation\allowbreak{}D} & 0 & –\\
+Feldwinkel horizontal (°) & \cfg{view.\allowbreak{}field\allowbreak{}XDeg} & 0 & –\\
+Feldwinkel vertikal (°) & \cfg{view.\allowbreak{}field\allowbreak{}YDeg} & 0 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Geometrie}}\\
+Achslänge (mm) & \cfg{eye.\allowbreak{}axial\allowbreak{}Length} & 23,95 & –\\
+Vorderkammertiefe (mm, 0 = Modell) & \cfg{eye.\allowbreak{}acd} & 0 & –\\
+Netzhautradius (mm) & \cfg{eye.\allowbreak{}retina\allowbreak{}R} & $-$12 & –\\
+Irisebene pseudophak (mm) & \cfg{eye.\allowbreak{}iris\allowbreak{}Plane} & 3,9 & –\\
+n Kammerwasser & \cfg{eye.\allowbreak{}n\allowbreak{}Aqueous} & 1,3374 & –\\
+n Glaskörper & \cfg{eye.\allowbreak{}n\allowbreak{}Vitreous} & 1,336 & –\\
+\multicolumn{4}{l}{\rule{0pt}{3.2ex}\textbf{\large Reiter „Hornhaut“}}\\\midrule
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Keratometrie und Pachymetrie (gesunde Grundform)}}\\
+Vorderfläche Radius flach (mm) & \cfg{cornea.\allowbreak{}ant\allowbreak{}RFlat} & 7,72 & –\\
+Vorderfläche Radius steil (mm) & \cfg{cornea.\allowbreak{}ant\allowbreak{}RSteep} & 7,72 & –\\
+Vorderfläche Achse flach (°) & \cfg{cornea.\allowbreak{}ant\allowbreak{}Axis} & 0 & –\\
+Vorderfläche Asphärizität Q & \cfg{cornea.\allowbreak{}ant\allowbreak{}Q} & $-$0,26 & –\\
+Rückfläche Radius flach (mm) & \cfg{cornea.\allowbreak{}post\allowbreak{}RFlat} & 6,5 & –\\
+Rückfläche Radius steil (mm) & \cfg{cornea.\allowbreak{}post\allowbreak{}RSteep} & 6,5 & –\\
+Rückfläche Achse flach (°) & \cfg{cornea.\allowbreak{}post\allowbreak{}Axis} & 0 & –\\
+Rückfläche Asphärizität Q & \cfg{cornea.\allowbreak{}post\allowbreak{}Q} & 0 & –\\
+Pachymetrie zentral (\textmu{}m) & \cfg{cornea.\allowbreak{}cct\allowbreak{}Um} & 550 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Schichtdicken und Brechzahlen}}\\
+Tränenfilm (\textmu{}m) & \cfg{cornea.\allowbreak{}tear\allowbreak{}Um} & 3 & –\\
+Epithel (\textmu{}m) & \cfg{cornea.\allowbreak{}epi\allowbreak{}Um} & 53 & –\\
+Descemet (\textmu{}m) & \cfg{cornea.\allowbreak{}dm\allowbreak{}Um} & 10 & –\\
+Endothel (\textmu{}m) & \cfg{cornea.\allowbreak{}endo\allowbreak{}Um} & 4 & –\\
+n Tränenfilm & \cfg{cornea.\allowbreak{}n\allowbreak{}Tear} & 1,337 & –\\
+n Epithel & \cfg{cornea.\allowbreak{}n\allowbreak{}Epi} & 1,401 & –\\
+n Stroma & \cfg{cornea.\allowbreak{}n\allowbreak{}Stroma} & 1,376 & –\\
+n Descemet & \cfg{cornea.\allowbreak{}n\allowbreak{}DM} & 1,38 & –\\
+n Endothel & \cfg{cornea.\allowbreak{}n\allowbreak{}Endo} & 1,373 & –\\
+Abbe-Zahl Hornhaut & \cfg{cornea.\allowbreak{}v\allowbreak{}Cornea} & 56 & –\\
+\multicolumn{4}{l}{\rule{0pt}{3.2ex}\textbf{\large Reiter „Erkrankungen“}}\\\midrule
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Trockenes Auge (Sicca)}}\\
+aktiv & \cfg{cornea.\allowbreak{}sicca.\allowbreak{}enable} & aus & ein / aus\\
+Epitheldefekte (Oxford) & \cfg{cornea.\allowbreak{}sicca.\allowbreak{}oxford} & III – mäßig & 0 – keine; I – minimal; II – leicht; III – mäßig; IV – deutlich; V – schwer, Zentrum betroffen\\
+Tränenfilm-Aufrisszeit (s, 0 = stabil) & \cfg{cornea.\allowbreak{}sicca.\allowbreak{}tbut\allowbreak{}S} & 10 & –\\
+Zeit seit Lidschlag (s) & \cfg{cornea.\allowbreak{}sicca.\allowbreak{}blink\allowbreak{}S} & 3 & –\\
+Lidschlag Nr. (0 = jedes Mal neu) & \cfg{cornea.\allowbreak{}sicca.\allowbreak{}blink} & 0 & 0 \dots{} 999999\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details: Tränenfilm manuell}}\\
+Tränenfilm-Unregelmäßigkeit manuell & \cfg{cornea.\allowbreak{}tear\allowbreak{}Breakup.\allowbreak{}enable} & aus & ein / aus\\
+Dicken-RMS (\textmu{}m) & \cfg{cornea.\allowbreak{}tear\allowbreak{}Breakup.\allowbreak{}rms\allowbreak{}Um} & 0,3 & –\\
+Korrelationslänge (\textmu{}m) & \cfg{cornea.\allowbreak{}tear\allowbreak{}Breakup.\allowbreak{}corr\allowbreak{}Um} & 400 & –\\
+Bereich Radius (mm) & \cfg{cornea.\allowbreak{}tear\allowbreak{}Breakup.\allowbreak{}radius\allowbreak{}Mm} & 5 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Keratokonus}}\\
+aktiv & \cfg{cornea.\allowbreak{}keratoconus.\allowbreak{}enable} & aus & ein / aus\\
+Stadium (Amsler-Krumeich) & \cfg{cornea.\allowbreak{}keratoconus.\allowbreak{}stage} & manuell & manuell; 1 – Kmax $\approx$ 48 dpt; 2 – Kmax $\approx$ 52 dpt, $\geq$ 400 \textmu{}m; 3 – Kmax $\approx$ 54,5 dpt, 300–400 \textmu{}m; 4 – Kmax $\approx$ 57 dpt, $\approx$ 260 \textmu{}m\\
+Kmax (dpt, 0 = aus Stadium) & \cfg{cornea.\allowbreak{}keratoconus.\allowbreak{}kmax\allowbreak{}D} & 0 & –\\
+dünnste Pachymetrie (\textmu{}m, 0 = aus Kmax) & \cfg{cornea.\allowbreak{}keratoconus.\allowbreak{}min\allowbreak{}Pachy\allowbreak{}Um} & 0 & –\\
+Konus x (mm, + = rechts) & \cfg{cornea.\allowbreak{}keratoconus.\allowbreak{}x} & 0,3 & –\\
+Konus y (mm, + = oben) & \cfg{cornea.\allowbreak{}keratoconus.\allowbreak{}y} & $-$0,8 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details: Konusform}}\\
+Konusbreite $\sigma$ (mm) & \cfg{cornea.\allowbreak{}keratoconus.\allowbreak{}sigma\allowbreak{}Mm} & 1 & –\\
+Epithel-Kompensation (\%) & \cfg{cornea.\allowbreak{}keratoconus.\allowbreak{}epi\allowbreak{}Comp\allowbreak{}Pct} & 30 & –\\
+Vorwölbung Stroma (\textmu{}m, bei manuell) & \cfg{cornea.\allowbreak{}keratoconus.\allowbreak{}ant\allowbreak{}Um} & 60 & –\\
+Vorwölbung Rückfläche (\textmu{}m, bei manuell) & \cfg{cornea.\allowbreak{}keratoconus.\allowbreak{}post\allowbreak{}Um} & 90 & –\\
+Breite Rückfläche $\sigma$ (mm, 0 = wie vorn) & \cfg{cornea.\allowbreak{}keratoconus.\allowbreak{}post\allowbreak{}Sigma\allowbreak{}Mm} & 0 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Fuchs-Endotheldystrophie}}\\
+aktiv & \cfg{cornea.\allowbreak{}fuchs.\allowbreak{}enable} & aus & ein / aus\\
+Stadium (mod. Krachmer) & \cfg{cornea.\allowbreak{}fuchs.\allowbreak{}grade} & 4 – konfluent \O{} 2–5 mm & 0 – keine Guttae; 1 – 1–12 zentrale Guttae; 2 – > 12, nicht konfluent; 3 – konfluent \O{} 1–2 mm; 4 – konfluent \O{} 2–5 mm; 5 – konfluent \O{} > 5 mm; 6 – wie 5 + Ödem\\
+Pachymetrie gemessen (\textmu{}m) & \cfg{cornea.\allowbreak{}fuchs.\allowbreak{}measured\allowbreak{}Cct\allowbreak{}Um} & 0 & 0 \dots{} 1200\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details: Scheimpflug-Befund präop.}}\\
+fokale hintere Depression (\textmu{}m) & \cfg{cornea.\allowbreak{}fuchs.\allowbreak{}post\allowbreak{}Depression\allowbreak{}Um} & 0 & 0 \dots{} 200\\
+Isopachen & \cfg{cornea.\allowbreak{}fuchs.\allowbreak{}isopachs} & aus dem Modell & aus dem Modell; parallel; nicht parallel\\
+Rückstreuung vorn 120 \textmu{}m (SU) & \cfg{cornea.\allowbreak{}fuchs.\allowbreak{}ant\allowbreak{}Backscatter\allowbreak{}Su} & 0 & 0 \dots{} 6000\\
+Rückstreuung hinten 60 \textmu{}m (SU) & \cfg{cornea.\allowbreak{}fuchs.\allowbreak{}post\allowbreak{}Backscatter\allowbreak{}Su} & 0 & 0 \dots{} 6000\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details: Guttae manuell (ohne Fuchs-Stadium)}}\\
+Cornea guttata manuell & \cfg{cornea.\allowbreak{}guttae.\allowbreak{}enable} & aus & ein / aus\\
+Dichte (1/mm\textsuperscript{2}) & \cfg{cornea.\allowbreak{}guttae.\allowbreak{}density} & 400 & –\\
+Durchmesser (\textmu{}m) & \cfg{cornea.\allowbreak{}guttae.\allowbreak{}diam\allowbreak{}Um} & 20 & –\\
+Höhe (\textmu{}m) & \cfg{cornea.\allowbreak{}guttae.\allowbreak{}height\allowbreak{}Um} & 5 & –\\
+Bereich Radius (mm) & \cfg{cornea.\allowbreak{}guttae.\allowbreak{}radius\allowbreak{}Mm} & 3,5 & –\\
+Zentrale Häufung (0–1) & \cfg{cornea.\allowbreak{}guttae.\allowbreak{}central} & 0,6 & 0 \dots{} 1\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Map-Dot-Fingerprint-Dystrophie}}\\
+aktiv & \cfg{cornea.\allowbreak{}ebmd.\allowbreak{}enable} & aus & ein / aus\\
+Ausprägung & \cfg{cornea.\allowbreak{}ebmd.\allowbreak{}grade} & 2 – mäßig & 1 – leicht; 2 – mäßig; 3 – schwer\\
+Zentrum betroffen & \cfg{cornea.\allowbreak{}ebmd.\allowbreak{}central} & ein & ein / aus\\
+Zustand / Tag (0, 1, 2 \dots{}) & \cfg{cornea.\allowbreak{}ebmd.\allowbreak{}state} & 0 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details}}\\
+Zufallssaat (Lage der Areale) & \cfg{cornea.\allowbreak{}ebmd.\allowbreak{}seed} & 23 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Zustand nach LASIK / PRK / SMILE}}\\
+aktiv & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}enable} & aus & ein / aus\\
+Verfahren & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}type} & LASIK & LASIK; PRK / LASEK / TransPRK; SMILE\\
+Korrigierte Sphäre (dpt, Brillenebene) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}sph\allowbreak{}D} & $-$4 & $-$15 \dots{} 8\\
+Korrigierter Zylinder (dpt, Minus) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}cyl\allowbreak{}D} & 0 & $-$6 \dots{} 0\\
+Achse (°) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}axis\allowbreak{}Deg} & 0 & 0 \dots{} 180\\
+Achslänge passend zur Korrektur (Auge war so fehlsichtig) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}auto\allowbreak{}AL} & ein & ein / aus\\
+Optische Zone \O{} (mm) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}oz\allowbreak{}Mm} & 6,5 & 3 \dots{} 8\\
+Ablationsprofil & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}profile} & konven\-tionell & konven\-tionell; wellenfrontoptimiert; Q-/asphärisch optimiert\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Komplikationen}}\\
+Flapfalten (LASIK) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}striae} & keine & keine; Mikrostriae; Makrostriae\\
+Verlauf der Falten (°) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}striae\allowbreak{}Axis\allowbreak{}Deg} & 0 & 0 \dots{} 180\\
+Interface-Trübung / DLK, Grad 0–4 & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}interface\allowbreak{}Haze} & 0 & 0 \dots{} 4\\
+Haze nach PRK (Fantes 0–4) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}haze\allowbreak{}Grade} & 0 & 0 \dots{} 4\\
+Dezentrierung x (mm) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}dx} & 0 & $-$2 \dots{} 2\\
+Dezentrierung y (mm) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}dy} & 0 & $-$2 \dots{} 2\\
+Epithel-Remodelling / Regression (\%) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}epi\allowbreak{}Comp\allowbreak{}Pct} & 5 & 0 \dots{} 90\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details}}\\
+Übergangszone (mm, Ringbreite) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}tz\allowbreak{}Mm} & 1 & 0 \dots{} 3\\
+Flap-/Kappendicke inkl. Epithel (\textmu{}m) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}flap\allowbreak{}Um} & 110 & 80 \dots{} 200\\
+Zufallssaat (Trübungsmuster) & \cfg{cornea.\allowbreak{}refractive.\allowbreak{}seed} & 31 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Descemetfalten}}\\
+aktiv & \cfg{cornea.\allowbreak{}folds.\allowbreak{}enable} & aus & ein / aus\\
+Amplitude (\textmu{}m) & \cfg{cornea.\allowbreak{}folds.\allowbreak{}amp\allowbreak{}Um} & 4 & –\\
+Faltenrichtung (°) & \cfg{cornea.\allowbreak{}folds.\allowbreak{}axis\allowbreak{}Deg} & 60 & –\\
+Zentrum x (mm, 0 = optische Achse) & \cfg{cornea.\allowbreak{}folds.\allowbreak{}x} & 0 & –\\
+Zentrum y (mm, 0 = optische Achse) & \cfg{cornea.\allowbreak{}folds.\allowbreak{}y} & 0 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details}}\\
+Periode (\textmu{}m) & \cfg{cornea.\allowbreak{}folds.\allowbreak{}period\allowbreak{}Um} & 250 & –\\
+Bereich Radius (mm) & \cfg{cornea.\allowbreak{}folds.\allowbreak{}radius\allowbreak{}Mm} & 2,5 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Diffuse Stromatrübung (Haze/Ödem)}}\\
+aktiv & \cfg{cornea.\allowbreak{}haze.\allowbreak{}enable} & aus & ein / aus\\
+OPD-RMS (\textmu{}m) & \cfg{cornea.\allowbreak{}haze.\allowbreak{}rms\allowbreak{}Um} & 0,04 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details}}\\
+Korrelationslänge (\textmu{}m) & \cfg{cornea.\allowbreak{}haze.\allowbreak{}corr\allowbreak{}Um} & 15 & –\\
+Bereich Radius (mm) & \cfg{cornea.\allowbreak{}haze.\allowbreak{}radius\allowbreak{}Mm} & 4 & –\\
+Amplitudentransmission & \cfg{cornea.\allowbreak{}haze.\allowbreak{}trans} & 0,95 & –\\
+\multicolumn{4}{l}{\rule{0pt}{3.2ex}\textbf{\large Reiter „KPL“}}\\\midrule
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Perforierende Keratoplastik (PKP)}}\\
+aktiv & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}enable} & aus & ein / aus\\
+Durchmesser (mm) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}diam\allowbreak{}Mm} & 7,5 & 4 \dots{} 10\\
+Vorderfläche Radius flach (mm) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}ant\allowbreak{}RFlat} & 7,9 & –\\
+Vorderfläche Radius steil (mm) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}ant\allowbreak{}RSteep} & 7,2 & –\\
+Achse flacher Meridian (°) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}ant\allowbreak{}Axis} & 20 & –\\
+Asphärizität Q & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}ant\allowbreak{}Q} & 0 & –\\
+Rückfläche Radius (mm) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}post\allowbreak{}R} & 6,6 & –\\
+Dezentrierung x (mm) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}dx} & 0 & $-$3 \dots{} 3\\
+Dezentrierung y (mm) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}dy} & 0 & $-$3 \dots{} 3\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details: Transplantatrand}}\\
+Stufe am Rand (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}step\allowbreak{}Um} & 15 & –\\
+Narbenbreite (mm) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}scar\allowbreak{}Mm} & 0,3 & –\\
+Narbentrübung OPD-RMS (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}scar\allowbreak{}Haze} & 0,3 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{DSAEK}}\\
+aktiv & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}enable} & aus & ein / aus\\
+Lentikel-Durchmesser (mm) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}diam\allowbreak{}Mm} & 8,5 & 5 \dots{} 10\\
+Dicke zentral (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}center\allowbreak{}Um} & 100 & 20 \dots{} 400\\
+Dicke am Rand (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}edge\allowbreak{}Um} & 180 & 20 \dots{} 500\\
+Dezentrierung x (mm) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}dx} & 0 & $-$3 \dots{} 3\\
+Dezentrierung y (mm) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}dy} & 0 & $-$3 \dots{} 3\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details: Interface und Wirt}}\\
+Interface-Trübung OPD-RMS (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}haze\allowbreak{}Rms\allowbreak{}Um} & 0,05 & 0 \dots{} 2\\
+Interface Korrelationslänge (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}haze\allowbreak{}Corr\allowbreak{}Um} & 20 & 5 \dots{} 200\\
+Interface-Streuung fein (S 0–1) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}scatter\allowbreak{}Fine} & 0 & 0 \dots{} 1\\
+Interface-Streuung grob (S 0–1) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}scatter\allowbreak{}Coarse} & 0 & 0 \dots{} 1\\
+Interface-Welligkeit RMS (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}if\allowbreak{}Irreg\allowbreak{}Um} & 0 & 0 \dots{} 20\\
+Welligkeit Korrelationslänge (mm) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}if\allowbreak{}Irreg\allowbreak{}Corr\allowbreak{}Mm} & 0,4 & 0,05 \dots{} 5\\
+$\Delta$n Transplantat $-$ Wirt & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}if\allowbreak{}Dn} & 0,005 & $-$0,05 \dots{} 0,05\\
+Lentikel-Rückfläche unregelm. RMS (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}post\allowbreak{}Irreg\allowbreak{}Um} & 0 & 0 \dots{} 30\\
+Rückfläche Korrelationslänge (mm) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}post\allowbreak{}Irreg\allowbreak{}Corr\allowbreak{}Mm} & 0,5 & 0,1 \dots{} 5\\
+Trübung vorderes Wirtsstroma (S 0–1) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}host\allowbreak{}Haze\allowbreak{}S} & 0 & 0 \dots{} 1\\
+Zufallssaat & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}seed} & 7 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{DMEK}}\\
+aktiv & \cfg{keratoplasty.\allowbreak{}dmek.\allowbreak{}enable} & aus & ein / aus\\
+Transplantat-Durchmesser (mm) & \cfg{keratoplasty.\allowbreak{}dmek.\allowbreak{}diam\allowbreak{}Mm} & 8 & 5 \dots{} 10\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details: Transplantatfalten}}\\
+Transplantatfalten & \cfg{keratoplasty.\allowbreak{}dmek.\allowbreak{}folds.\allowbreak{}enable} & aus & ein / aus\\
+Faltenamplitude (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}dmek.\allowbreak{}folds.\allowbreak{}amp\allowbreak{}Um} & 3 & –\\
+Faltenperiode (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}dmek.\allowbreak{}folds.\allowbreak{}period\allowbreak{}Um} & 300 & –\\
+Faltenrichtung (°) & \cfg{keratoplasty.\allowbreak{}dmek.\allowbreak{}folds.\allowbreak{}axis\allowbreak{}Deg} & 100 & –\\
+Faltenbereich Radius (mm) & \cfg{keratoplasty.\allowbreak{}dmek.\allowbreak{}folds.\allowbreak{}radius\allowbreak{}Mm} & 2 & –\\
+Faltenzentrum x (mm) & \cfg{keratoplasty.\allowbreak{}dmek.\allowbreak{}folds.\allowbreak{}x} & 0 & –\\
+Faltenzentrum y (mm) & \cfg{keratoplasty.\allowbreak{}dmek.\allowbreak{}folds.\allowbreak{}y} & 0 & –\\
+\multicolumn{4}{l}{\rule{0pt}{3.2ex}\textbf{\large Reiter „Linse/IOL“}}\\\midrule
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Linse}}\\
+Linsenstatus & \cfg{lens.\allowbreak{}type} & phak – Navarro & phak – Navarro; phak – GRIN; pseudophak – IOL im Kapselsack; aphak\\
+Linsendezentrierung x (mm) & \cfg{lens.\allowbreak{}dx} & 0 & –\\
+Linsendezentrierung y (mm) & \cfg{lens.\allowbreak{}dy} & 0 & –\\
+Linsendicke phak (mm, 0 = Modell) & \cfg{lens.\allowbreak{}thick\allowbreak{}Mm} & 0 & –\\
+Linsenindex-Korrektur $\Delta$n (Kalibrierung) & \cfg{lens.\allowbreak{}n\allowbreak{}Offset} & 0 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Katarakt (phake Linse)}}\\
+Linsentrübung simulieren & \cfg{lens.\allowbreak{}cataract.\allowbreak{}enable} & aus & ein / aus\\
+Kernstreuung (0–1) & \cfg{lens.\allowbreak{}cataract.\allowbreak{}nuclear} & 0,4 & 0 \dots{} 1\\
+Kernfärbung / Brunescence (0–1) & \cfg{lens.\allowbreak{}cataract.\allowbreak{}brunescence} & 0,3 & 0 \dots{} 1\\
+Rindenspeichen (0–1) & \cfg{lens.\allowbreak{}cataract.\allowbreak{}cortical} & 0 & 0 \dots{} 1\\
+hintere subkapsulär (0–1) & \cfg{lens.\allowbreak{}cataract.\allowbreak{}psc} & 0 & 0 \dots{} 1\\
+Zufallssaat & \cfg{lens.\allowbreak{}cataract.\allowbreak{}seed} & 21 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{IOL im Kapselsack}}\\
+Stärke für Zielrefraktion berechnen & \cfg{lens.\allowbreak{}iol.\allowbreak{}auto\allowbreak{}Power} & ein & ein / aus\\
+Zielrefraktion (dpt) & \cfg{lens.\allowbreak{}iol.\allowbreak{}target\allowbreak{}D} & 0 & –\\
+Bezug der Stärkenberechnung & \cfg{lens.\allowbreak{}iol.\allowbreak{}solve\allowbreak{}Mode} & paraxial & paraxial; Wellenfront bei Pupille\\
+Pupille für die Berechnung (mm) & \cfg{lens.\allowbreak{}iol.\allowbreak{}solve\allowbreak{}Pupil\allowbreak{}Mm} & 3,5 & 1 \dots{} 8\\
+Design & \cfg{lens.\allowbreak{}iol.\allowbreak{}design} & monofokal & monofokal; diffraktiv bifokal; diffraktiv trifokal; EDOF diffraktiv; EDOF refraktiv; refraktiv zonal; refraktiv segmental\\
+Addition IOL-Ebene (dpt) & \cfg{lens.\allowbreak{}iol.\allowbreak{}add\allowbreak{}D} & 3,25 & –\\
+Zylinder IOL-Ebene (dpt) & \cfg{lens.\allowbreak{}iol.\allowbreak{}cyl\allowbreak{}D} & 0 & –\\
+IOL-Achse (°, auf steilen Meridian) & \cfg{lens.\allowbreak{}iol.\allowbreak{}cyl\allowbreak{}Axis} & 0 & –\\
+Verdrehung gegenüber Planung (°) & \cfg{lens.\allowbreak{}iol.\allowbreak{}rotation\allowbreak{}Deg} & 0 & $-$90 \dots{} 90\\
+verkehrt herum implantiert & \cfg{lens.\allowbreak{}iol.\allowbreak{}reversed} & aus & ein / aus\\
+Vorverlagerung dabei (mm) & \cfg{lens.\allowbreak{}iol.\allowbreak{}reverse\allowbreak{}Shift} & 0,3 & 0 \dots{} 1,5\\
+Brechungsindex n & \cfg{lens.\allowbreak{}iol.\allowbreak{}n} & 1,554 & –\\
+Abbe-Zahl & \cfg{lens.\allowbreak{}iol.\allowbreak{}v} & 37 & –\\
+Vorderscheitel ab HH-Scheitel (mm) & \cfg{lens.\allowbreak{}iol.\allowbreak{}position\allowbreak{}Mm} & 4,6 & –\\
+Mittendicke (mm, 0 = auto) & \cfg{lens.\allowbreak{}iol.\allowbreak{}thick\allowbreak{}Mm} & 0 & –\\
+Optik-\O{} (mm) & \cfg{lens.\allowbreak{}iol.\allowbreak{}optic\allowbreak{}Mm} & 6 & –\\
+Dezentrierung x (mm) & \cfg{lens.\allowbreak{}iol.\allowbreak{}dx} & 0 & –\\
+Dezentrierung y (mm) & \cfg{lens.\allowbreak{}iol.\allowbreak{}dy} & 0 & –\\
+Stufenhöhe / Modulation ($\lambda$) & \cfg{lens.\allowbreak{}iol.\allowbreak{}step\allowbreak{}Frac} & 0,5 & –\\
+Formfaktor (Anteil Vorderfläche) & \cfg{lens.\allowbreak{}iol.\allowbreak{}shape\allowbreak{}Front} & 0,5 & –\\
+Asphärik Z(4,0) über 6 mm (\textmu{}m) & \cfg{lens.\allowbreak{}iol.\allowbreak{}z40Um} & 0 & –\\
+Apodisierung (diffraktiv) & \cfg{lens.\allowbreak{}iol.\allowbreak{}apodize} & aus & ein / aus\\
+Apodisierter Bereich \O{} (mm) & \cfg{lens.\allowbreak{}iol.\allowbreak{}apod\allowbreak{}Mm} & 3,6 & –\\
+Designwellenlänge (nm) & \cfg{lens.\allowbreak{}iol.\allowbreak{}design\allowbreak{}Nm} & 550 & –\\
+Zonenbreite / zentrale Zone (mm) & \cfg{lens.\allowbreak{}iol.\allowbreak{}zone\allowbreak{}Mm} & 2,1 & –\\
+Zentrum = Nahzone (zonal) & \cfg{lens.\allowbreak{}iol.\allowbreak{}center\allowbreak{}Near} & aus & ein / aus\\
+Sektorwinkel Nahsegment (°) & \cfg{lens.\allowbreak{}iol.\allowbreak{}sector\allowbreak{}Deg} & 160 & –\\
+EDOF Z(4,0) (\textmu{}m) & \cfg{lens.\allowbreak{}iol.\allowbreak{}edof\allowbreak{}Z40Um} & 0,2 & –\\
+EDOF Z(6,0) (\textmu{}m) & \cfg{lens.\allowbreak{}iol.\allowbreak{}edof\allowbreak{}Z60Um} & $-$0,12 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details: Asphärik und Formelkonstanten (z. B. aus IOLCon)}}\\
+Asphärik & \cfg{lens.\allowbreak{}iol.\allowbreak{}sa\allowbreak{}Mode} & Z(4,0) von Hand & Z(4,0) von Hand; sphärisch; aberrationsneutral; SA-korrigierend\\
+SA-Korrektur (\textmu{}m, Hornhautebene 6 mm) & \cfg{lens.\allowbreak{}iol.\allowbreak{}sa\allowbreak{}Corr\allowbreak{}Um} & 0 & 0 \dots{} 1\\
+Position aus Haigis-ELP (a0 + a1·VKT + a2·AL) & \cfg{lens.\allowbreak{}iol.\allowbreak{}haigis\allowbreak{}Pos} & aus & ein / aus\\
+SRK/T A-Konstante & \cfg{lens.\allowbreak{}iol.\allowbreak{}const.\allowbreak{}srkt} & 0 & –\\
+Haigis a0 & \cfg{lens.\allowbreak{}iol.\allowbreak{}const.\allowbreak{}a0} & 0 & –\\
+Haigis a1 & \cfg{lens.\allowbreak{}iol.\allowbreak{}const.\allowbreak{}a1} & 0 & –\\
+Haigis a2 & \cfg{lens.\allowbreak{}iol.\allowbreak{}const.\allowbreak{}a2} & 0 & –\\
+Hoffer Q pACD & \cfg{lens.\allowbreak{}iol.\allowbreak{}const.\allowbreak{}hoffer\allowbreak{}Q} & 0 & –\\
+Holladay 1 Surgeon Factor & \cfg{lens.\allowbreak{}iol.\allowbreak{}const.\allowbreak{}holladay1} & 0 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Add-on-IOL (Sulcus) / ICL}}\\
+Add-on-Linse einsetzen & \cfg{addon.\allowbreak{}enable} & aus & ein / aus\\
+Art & \cfg{addon.\allowbreak{}kind} & Sulcus-Add-on & Sulcus-Add-on; phake Hinterkammerlinse\\
+Brechkraft (dpt) & \cfg{addon.\allowbreak{}iol.\allowbreak{}power\allowbreak{}D} & 0 & –\\
+Design & \cfg{addon.\allowbreak{}iol.\allowbreak{}design} & monofokal & monofokal; diffraktiv bifokal; diffraktiv trifokal; EDOF diffraktiv; EDOF refraktiv; refraktiv zonal; refraktiv segmental\\
+Addition IOL-Ebene (dpt) & \cfg{addon.\allowbreak{}iol.\allowbreak{}add\allowbreak{}D} & 3,5 & –\\
+Zylinder IOL-Ebene (dpt) & \cfg{addon.\allowbreak{}iol.\allowbreak{}cyl\allowbreak{}D} & 0 & –\\
+IOL-Achse (°, auf steilen Meridian) & \cfg{addon.\allowbreak{}iol.\allowbreak{}cyl\allowbreak{}Axis} & 0 & –\\
+Verdrehung gegenüber Planung (°) & \cfg{addon.\allowbreak{}iol.\allowbreak{}rotation\allowbreak{}Deg} & 0 & $-$90 \dots{} 90\\
+verkehrt herum implantiert & \cfg{addon.\allowbreak{}iol.\allowbreak{}reversed} & aus & ein / aus\\
+Vorverlagerung dabei (mm) & \cfg{addon.\allowbreak{}iol.\allowbreak{}reverse\allowbreak{}Shift} & 0,3 & 0 \dots{} 1,5\\
+Brechungsindex n & \cfg{addon.\allowbreak{}iol.\allowbreak{}n} & 1,46 & –\\
+Abbe-Zahl & \cfg{addon.\allowbreak{}iol.\allowbreak{}v} & 58 & –\\
+Vorderscheitel ab HH-Scheitel (mm) & \cfg{addon.\allowbreak{}iol.\allowbreak{}position\allowbreak{}Mm} & 3,9 & –\\
+Mittendicke (mm, 0 = auto) & \cfg{addon.\allowbreak{}iol.\allowbreak{}thick\allowbreak{}Mm} & 0 & –\\
+Optik-\O{} (mm) & \cfg{addon.\allowbreak{}iol.\allowbreak{}optic\allowbreak{}Mm} & 6 & –\\
+Dezentrierung x (mm) & \cfg{addon.\allowbreak{}iol.\allowbreak{}dx} & 0 & –\\
+Dezentrierung y (mm) & \cfg{addon.\allowbreak{}iol.\allowbreak{}dy} & 0 & –\\
+Stufenhöhe / Modulation ($\lambda$) & \cfg{addon.\allowbreak{}iol.\allowbreak{}step\allowbreak{}Frac} & 0,5 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Nachstar (Hinterkapsel)}}\\
+Nachstar & \cfg{pco.\allowbreak{}enable} & aus & ein / aus\\
+Typ & \cfg{pco.\allowbreak{}kind} & Fibrose & Fibrose; Elschnig-Perlen\\
+Schweregrad (0–1) & \cfg{pco.\allowbreak{}severity} & 0,4 & 0 \dots{} 1\\
+Korrelationslänge (\textmu{}m) & \cfg{pco.\allowbreak{}corr\allowbreak{}Um} & 40 & –\\
+YAG-Kapsulotomie \O{} (mm, 0 = keine) & \cfg{pco.\allowbreak{}yag\allowbreak{}Mm} & 0 & –\\
+\multicolumn{4}{l}{\rule{0pt}{3.2ex}\textbf{\large Reiter „Korrektur“}}\\\midrule
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Brille}}\\
+Brille tragen & \cfg{spectacles.\allowbreak{}enable} & aus & ein / aus\\
+Sphäre (dpt) & \cfg{spectacles.\allowbreak{}sph} & 0 & –\\
+Zylinder (dpt) & \cfg{spectacles.\allowbreak{}cyl} & 0 & –\\
+Achse (°) & \cfg{spectacles.\allowbreak{}axis} & 0 & –\\
+Hornhautscheitelabstand (mm) & \cfg{spectacles.\allowbreak{}vertex\allowbreak{}Mm} & 12 & –\\
+Brechungsindex n & \cfg{spectacles.\allowbreak{}n} & 1,5 & –\\
+Abbe-Zahl & \cfg{spectacles.\allowbreak{}v} & 58 & –\\
+Mittendicke (mm) & \cfg{spectacles.\allowbreak{}thick\allowbreak{}Mm} & 2 & –\\
+Rückflächenbrechwert (dpt) & \cfg{spectacles.\allowbreak{}base\allowbreak{}D} & $-$6 & –\\
+Dezentrierung x (mm) & \cfg{spectacles.\allowbreak{}dx} & 0 & –\\
+Dezentrierung y (mm) & \cfg{spectacles.\allowbreak{}dy} & 0 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Kontaktlinse}}\\
+Kontaktlinse tragen & \cfg{contact.\allowbreak{}enable} & aus & ein / aus\\
+Typ & \cfg{contact.\allowbreak{}type} & formstabil & weich; formstabil; Sklerallinse\\
+Sphäre (dpt) & \cfg{contact.\allowbreak{}sph} & 0 & –\\
+Zylinder (dpt) & \cfg{contact.\allowbreak{}cyl} & 0 & –\\
+Achse (°) & \cfg{contact.\allowbreak{}axis} & 0 & –\\
+Basiskurve (mm, formstabil) & \cfg{contact.\allowbreak{}base\allowbreak{}Curve\allowbreak{}Mm} & 7,7 & –\\
+Scheitelabstand / Vault (\textmu{}m) & \cfg{contact.\allowbreak{}clearance\allowbreak{}Um} & 10 & –\\
+Mittendicke (\textmu{}m) & \cfg{contact.\allowbreak{}thick\allowbreak{}Um} & 150 & –\\
+Brechungsindex n & \cfg{contact.\allowbreak{}n} & 1,45 & –\\
+Durchmesser (mm) & \cfg{contact.\allowbreak{}diam\allowbreak{}Mm} & 9,5 & –\\
+\multicolumn{4}{l}{\rule{0pt}{3.2ex}\textbf{\large Reiter „Bild“}}\\\midrule
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Sehzeichen / Bild}}\\
+Quelle & \cfg{image.\allowbreak{}source} & Landolt-Ringe & Landolt-Ringe; Nachtszene; eigenes Bild\\
+Bilddatei & \cfg{image.\allowbreak{}data\allowbreak{}Url} & – & Datei\\
+Bildbreite (Bogenminuten) & \cfg{image.\allowbreak{}width\allowbreak{}Arcmin} & 60 & –\\
+Kontrast (0–1) & \cfg{image.\allowbreak{}contrast} & 1 & 0 \dots{} 1\\
+Zufallssaat Orientierung & \cfg{image.\allowbreak{}seed} & 1 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Streulicht / Blendung}}\\
+Weitwinkel-Streulicht (Halos, Blendung) & \cfg{sim.\allowbreak{}glare.\allowbreak{}enable} & ein & ein / aus\\
+Alter (Jahre) & \cfg{sim.\allowbreak{}glare.\allowbreak{}age\allowbreak{}Y} & 40 & 5 \dots{} 100\\
+Irispigmentierung & \cfg{sim.\allowbreak{}glare.\allowbreak{}pigment} & braun & dunkel; braun; blau/grün\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Darstellung}}\\
+wie auf der Netzhaut (um 180° gedreht) & \cfg{sim.\allowbreak{}retinal} & aus & ein / aus\\
+Bildgröße wie auf der Netzhaut (Brille/KL vergleichen) & \cfg{sim.\allowbreak{}retina\allowbreak{}Size} & aus & ein / aus\\
+Foveola/Fovea einzeichnen & \cfg{sim.\allowbreak{}show\allowbreak{}Fovea} & aus & ein / aus\\
+Helligkeit normieren & \cfg{sim.\allowbreak{}normalize} & ein & ein / aus\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Numerik}}\\
+Spektrum & \cfg{sim.\allowbreak{}spectral} & poly\-chro\-matisch & poly\-chro\-matisch; poly\-chro\-matisch RGB; monochromatisch\\
+Wellenlänge mono (nm) & \cfg{sim.\allowbreak{}mono\allowbreak{}Nm} & 555 & –\\
+Abtastung (Bogenminuten/Pixel) & \cfg{sim.\allowbreak{}sample\allowbreak{}Arcmin} & 0,15 & –\\
+PSF-Raster N & \cfg{sim.\allowbreak{}grid\allowbreak{}N} & 512 & 256; 512; 1024; 2048\\
+Strahlraster (Strahlen über Pupille) & \cfg{sim.\allowbreak{}coarse\allowbreak{}N} & 128 & –\\
+Stiles-Crawford-Effekt & \cfg{sim.\allowbreak{}stiles\allowbreak{}Crawford} & ein & ein / aus\\
+Prisma zeigen (ohne Fixationsausgleich) & \cfg{sim.\allowbreak{}keep\allowbreak{}Tilt} & aus & ein / aus\\
+\bottomrule
+\end{longtable}

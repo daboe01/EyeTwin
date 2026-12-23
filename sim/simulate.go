@@ -96,7 +96,7 @@ func Prepare(c eye.Config) (*Prepared, error) {
 				c.Eye.AxialLength = al
 			}
 		} else if pre, err := preopRefraction(c); err == nil && math.Abs(pre-target) > 0.75 {
-			preWarn = append(preWarn, fmt.Sprintf("Das Auge hatte ohne Eingriff %+.2f dpt, korrigiert wurden %+.2f dpt: erwartete Restrefraktion etwa %+.2f dpt (Achsenlänge anpassen oder \"Achsenlänge an Korrektur anpassen\" einschalten)", pre, target, pre-target))
+			preWarn = append(preWarn, fmt.Sprintf("Das Auge hatte ohne Eingriff %+.2f dpt, korrigiert wurden %+.2f dpt: erwartete Restrefraktion etwa %+.2f dpt (Achsenlänge anpassen oder „Achslänge passend zur Korrektur“ einschalten)", pre, target, pre-target))
 		}
 	}
 	pr := &Prepared{Cfg: c, RefNm: ref, Notes: preNotes, Warnings: preWarn}
@@ -231,6 +231,8 @@ type Result struct {
 	RetinaImage    string             `json:"retinaImage"`
 	InputImage     string             `json:"inputImage"`
 	PSFImage       string             `json:"psfImage"`
+	PSFHalfArcmin  float64            `json:"psfHalfArcmin"` // halbe Kantenlänge des PSF-Bildes
+	PSFBarArcmin   float64            `json:"psfBarArcmin"`  // Länge des Skalenstrichs
 	WavefrontImage string             `json:"wavefrontImage"`
 	SchematicSVG   string             `json:"schematicSvg"`
 	MTFSVG         string             `json:"mtfSvg"`
@@ -280,20 +282,34 @@ func Simulate(c eye.Config) (*Result, error) {
 	if dth <= 0 {
 		dth = 0.15
 	}
-	DTheta := dth * arcminRad
 	lams, cw, lw := channelWeights(c.Sim.Spectral, c.Sim.MonoNm)
-	// Raster prüfen: Pupille muss ins Feld passen
-	for N < 2048 {
-		minLam := lams[0]
-		for _, l := range lams {
-			minLam = math.Min(minLam, l)
+	// Raster prüfen: Das Pupillenfeld λ/Δθ hängt nur von der Winkelabtastung ab, nicht von N. Passt die Pupille
+	// nicht hinein, muss feiner abgetastet werden.
+	minLam := lams[0]
+	for _, l := range lams {
+		minLam = math.Min(minLam, l)
+	}
+	if mx := 0.9 * minLam * 1e-6 / (2 * pr.Geo.REP) / arcminRad; dth > mx {
+		d2 := math.Floor(mx*100) / 100
+		res.Notes = append(res.Notes, fmt.Sprintf("Abtastung von %.2f′ auf %.2f′ verfeinert (Pupille %.1f mm passt sonst nicht ins Abtastfeld)", dth, d2, 2*pr.Geo.REP))
+		dth = d2
+	}
+	DTheta := dth * arcminRad
+	// Raster prüfen: die geometrische Unschärfe (Steigung der Wellenfront) muss ins Winkelfeld N·Δθ passen,
+	// sonst faltet sich die PSF am Rand zurück (starke Fehlsichtigkeit, Keratokonus, weite Pupille)
+	if cd, _, err := traceCoarse(pr.Model, pr.Geo, pr.Launch, pr.RefNm, 48, nil, pr.P, pr.R); err == nil {
+		pr.untilt(cd)
+		need := blurHalfArcmin(cd, pr.Geo.REP) * 1.15
+		n0 := N
+		for N < 2048 && float64(N)/2*dth < need {
+			N *= 2
 		}
-		samples := 2 * pr.Geo.REP / (minLam * 1e-6 / (float64(N) * DTheta))
-		if samples <= 0.9*float64(N) {
-			break
+		if N != n0 {
+			res.Notes = append(res.Notes, fmt.Sprintf("Raster auf N=%d erhöht (Unschärfekreis ±%.0f′ passt sonst nicht ins Winkelfeld)", N, need/1.15))
 		}
-		N *= 2
-		res.Notes = append(res.Notes, fmt.Sprintf("Raster auf N=%d erhöht (Pupille passt sonst nicht ins Abtastfeld)", N))
+		if float64(N)/2*dth < need {
+			res.Warnings = append(res.Warnings, fmt.Sprintf("Sehr starke Unschärfe (±%.0f′): das Winkelfeld der PSF (±%.0f′) reicht nicht ganz, Randanteile falten sich zurück – größere Abtastung (Bogenminuten/Pixel) wählen", need/1.15, float64(N)/2*dth))
+		}
 	}
 	psfs := make([][]float64, len(lams))
 	var refPupil *Pupil
@@ -489,7 +505,7 @@ func Simulate(c eye.Config) (*Result, error) {
 	res.RetinaWidth, res.RetinaHeight = out.W, out.H
 
 	// --- PSF-Bild (Luminanz, log) ---
-	res.PSFImage = psfImage(lumPSF, N, dth, pr.Geo.RetinaUmPerArcmin)
+	res.PSFImage, res.PSFHalfArcmin, res.PSFBarArcmin = psfImage(lumPSF, N, dth, pr.Geo.RetinaUmPerArcmin)
 
 	// --- Wellenfront / Zernike ---
 	rn := pr.Geo.REP
@@ -556,7 +572,7 @@ func Simulate(c eye.Config) (*Result, error) {
 		}
 		kv("Netzhautbildgröße", "%s", g)
 	}
-	kv("Transmission (inkl. Trübungen)", "%.1f %%", trans*100)
+	kv("Transmission (inkl. Trübungen)", "%.1f %%", math.Min(trans, 1)*100)
 	kv("Bildausschnitt", "%.0f′ × %.0f′ (%.0f × %.0f µm Netzhaut)", float64(img.W)*idth, float64(img.H)*idth, float64(img.W)*umpp, float64(img.H)*umpp)
 	if pr.Model.IOLPower != 0 {
 		kv("IOL-Stärke", "%.2f dpt", pr.Model.IOLPower)
@@ -691,9 +707,33 @@ func maxI(a, b int) int {
 	return b
 }
 
-func psfImage(psf []float64, N int, dth, umPerArcmin float64) string {
-	// Ausschnitt ±12′ (bzw. Feld), logarithmisch über 4 Dekaden
-	half := int(math.Min(float64(N/2), 12/dth))
+func psfImage(psf []float64, N int, dth, umPerArcmin float64) (string, float64, float64) {
+	// Ausschnitt ±12′; bei breiten PSFs (starke Unschärfe) verdoppelt, bis ≥ 90 % der Energie im Bild liegen
+	// (höchstens das ganze Feld). Logarithmisch über 4 Dekaden.
+	halfA := 12.0
+	total := 0.0
+	for _, v := range psf {
+		total += v
+	}
+	for {
+		h := int(math.Min(float64(N/2), halfA/dth))
+		in := 0.0
+		for y := N/2 - h; y < N/2+h; y++ {
+			for x := N/2 - h; x < N/2+h; x++ {
+				in += psf[y*N+x]
+			}
+		}
+		if in >= 0.9*total || h >= N/2 {
+			break
+		}
+		halfA *= 2
+	}
+	half := int(math.Min(float64(N/2), halfA/dth))
+	halfA = float64(half) * dth
+	bar := 5.0 * halfA / 12
+	if halfA > 12.5 {
+		bar = math.Round(bar/5) * 5
+	}
 	S := 2 * half
 	mx := 0.0
 	for _, v := range psf {
@@ -702,6 +742,26 @@ func psfImage(psf []float64, N int, dth, umPerArcmin float64) string {
 	scale := 1
 	if S < 256 {
 		scale = int(math.Ceil(256 / float64(S)))
+	}
+	step := 1 // sehr große Ausschnitte ausdünnen (Maximum je Block)
+	for S/step > 640 {
+		step *= 2
+	}
+	if step > 1 {
+		Sn := S / step
+		small := make([]float64, N*N)
+		for y := 0; y < Sn; y++ {
+			for x := 0; x < Sn; x++ {
+				m := 0.0
+				for dy := 0; dy < step; dy++ {
+					for dx := 0; dx < step; dx++ {
+						m = math.Max(m, psf[(c0(N)-half+y*step+dy)*N+c0(N)-half+x*step+dx])
+					}
+				}
+				small[(c0(N)-Sn/2+y)*N+c0(N)-Sn/2+x] = m
+			}
+		}
+		psf, half, S, dth = small, Sn/2, Sn, dth*float64(step)
 	}
 	img := image.NewRGBA(image.Rect(0, 0, S*scale, S*scale))
 	c := N / 2
@@ -720,15 +780,17 @@ func psfImage(psf []float64, N int, dth, umPerArcmin float64) string {
 			}
 		}
 	}
-	// Skalenstrich 5′
-	px := int(5 / dth * float64(scale))
+	// Skalenstrich
+	px := int(bar / dth * float64(scale))
 	for x := 6; x < 6+px && x < S*scale; x++ {
 		for y := S*scale - 10; y < S*scale-7; y++ {
 			img.SetRGBA(x, y, color.RGBA{255, 255, 255, 255})
 		}
 	}
-	return pngURL(img)
+	return pngURL(img), halfA, bar
 }
+
+func c0(n int) int { return n / 2 }
 
 func wavefrontImage(pu *Pupil, zc []float64, rn float64) string {
 	// Wellenfront (ohne Piston/Tilt) in µm, divergierende Skala
@@ -918,18 +980,29 @@ type TFResult struct {
 	Notes  []string  `json:"notes"`
 }
 
+// throughFocusGrid: Raster der Defokuskurve. Die Abtastung ist so fein, dass die ganze Pupille ins Feld λ/Δθ passt und
+// die MTF bis 80 Zyklen/Grad frei von Überfaltung bleibt (1/Δθ ≥ D/λ + 80).
+func throughFocusGrid(rep, lamNm float64) (N int, dth float64) {
+	fc := 2 * rep / (lamNm * 1e-6) * math.Pi / 180 // Grenzfrequenz (Zyklen/Grad)
+	dth = math.Min(0.25, 60/(fc+80))
+	N = 256
+	for float64(N)*dth < 48 {
+		N *= 2
+	}
+	return
+}
+
 func ThroughFocus(c eye.Config, from, to, step float64) (*TFResult, error) {
 	pr, err := Prepare(c)
 	if err != nil {
 		return nil, err
 	}
-	N := 256
-	dth := 0.25
-	D := dth * arcminRad
 	lams := []float64{450, 475, 500, 525, 550, 575, 600, 625, 650}
 	if c.Sim.Spectral == "mono" {
 		lams = []float64{pr.RefNm}
 	}
+	N, dth := throughFocusGrid(pr.Geo.REP, lams[0])
+	D := dth * arcminRad
 	ws := make([]float64, len(lams))
 	s := 0.0
 	for i, l := range lams {
@@ -990,7 +1063,6 @@ func ThroughFocus(c eye.Config, from, to, step float64) (*TFResult, error) {
 	return res, nil
 }
 
-// SolveIOL berechnet die IOL-Stärke für die Zielrefraktion (paraxial, 3-mm-Pupille, 555 nm).
 // preopRefraction: paraxiale Refraktion (sphärisches Äquivalent, Brillenebene) des Auges ohne den refraktiven
 // Eingriff, mit natürlicher Linse.
 func preopRefraction(c eye.Config) (float64, error) {
@@ -1038,6 +1110,8 @@ func solveAxialLength(c eye.Config, target float64) (float64, error) {
 	return a0, nil
 }
 
+// SolveIOL berechnet die IOL-Stärke für die Zielrefraktion (555 nm): paraxial oder auf die Wellenfront-Refraktion
+// bei der eingestellten Pupille (SolveMode "zernike").
 func SolveIOL(c eye.Config) (float64, error) {
 	if rc := c.Cornea.Refractive; rc.Enable && rc.AutoAL {
 		// Achsenlänge wie in Prepare an die Korrektur anpassen (direkter Aufruf über die API)
@@ -1294,4 +1368,30 @@ func binPSF(p []float64, N, k int) []float64 {
 		}
 	}
 	return o
+}
+
+// blurHalfArcmin: Halbmesser des geometrischen Unschärfekreises (98. Perzentil der Wellenfrontsteigung in der
+// Pupille, in Bogenminuten) aus dem groben Strahlraster.
+func blurHalfArcmin(cd *coarseData, rep float64) float64 {
+	var sl []float64
+	n := cd.n
+	for j := 1; j < n-1; j++ {
+		y := cd.x0 + float64(j)*cd.dc
+		for i := 1; i < n-1; i++ {
+			x := cd.x0 + float64(i)*cd.dc
+			if x*x+y*y > rep*rep {
+				continue
+			}
+			a, b, c, d := cd.opd[j*n+i+1], cd.opd[j*n+i-1], cd.opd[(j+1)*n+i], cd.opd[(j-1)*n+i]
+			if math.IsNaN(a) || math.IsNaN(b) || math.IsNaN(c) || math.IsNaN(d) {
+				continue
+			}
+			sl = append(sl, math.Hypot(a-b, c-d)/(2*cd.dc))
+		}
+	}
+	if len(sl) == 0 {
+		return 0
+	}
+	sort.Float64s(sl)
+	return sl[int(0.98*float64(len(sl)-1))] / arcminRad
 }

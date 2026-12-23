@@ -146,7 +146,7 @@ function AZFormTabs()
 
         ["sec", "Keratokonus"],
         ["chk", "aktiv", "cornea.keratoconus.enable"],
-        ["pop", "Stadium (Amsler-Krumeich)", "cornea.keratoconus.stage", [[0, "manuell (Details)"], [1, "1 – Kmax ≈ 48 dpt"], [2, "2 – Kmax ≈ 52 dpt, ≥ 400 µm"], [3, "3 – Kmax ≈ 54,5 dpt, 300–400 µm"], [4, "4 – Kmax ≈ 57 dpt, ≈ 300 µm"]]],
+        ["pop", "Stadium (Amsler-Krumeich)", "cornea.keratoconus.stage", [[0, "manuell (Details)"], [1, "1 – Kmax ≈ 48 dpt"], [2, "2 – Kmax ≈ 52 dpt, ≥ 400 µm"], [3, "3 – Kmax ≈ 54,5 dpt, 300–400 µm"], [4, "4 – Kmax ≈ 57 dpt, ≈ 260 µm"]]],
         ["num", "Kmax (dpt, 0 = aus Stadium)", "cornea.keratoconus.kmaxD"],
         ["num", "dünnste Pachymetrie (µm, 0 = aus Kmax)", "cornea.keratoconus.minPachyUm"],
         ["num", "Konus x (mm, + = rechts)", "cornea.keratoconus.x"],

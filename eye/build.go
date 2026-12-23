@@ -54,6 +54,7 @@ type BuildOpts struct {
 
 // Build erzeugt das optische System.
 func Build(c Config, o BuildOpts) (*Model, error) {
+	orig := c // unverändert, für die Biometrie (sonst gingen abgeleitete Befunde doppelt ein)
 	derived := deriveDiseases(&c)
 	m := &Model{Cfg: c}
 	for _, n := range derived {
@@ -765,7 +766,7 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 			}
 			if ic.HaigisPos && (ic.Const.A0 != 0 || ic.Const.A1 != 0) {
 				// physikalische Lage aus der Haigis-ELP der gewählten Linse (präoperative Biometrie des Modells)
-				pos, d, acdB := HaigisPosition(c, ic.Const)
+				pos, d, acdB := HaigisPosition(orig, ic.Const)
 				ic.PositionMm = pos
 				m.note("IOL-Position aus Haigis-Konstanten (%s): d = %.2f mm bei VKT %.2f mm, AL %.2f mm → Vorderscheitel %.2f mm",
 					ic.Const.Source, d, acdB, c.Eye.AxialLength, pos)
@@ -978,18 +979,49 @@ func erfinv(x float64) float64 {
 // raygetracte Stärke der Haigis-Stärke entspricht (siehe Test).
 const HaigisOffsetMm = -0.23
 
-// PreopBiometry: präoperative Biometrie des Modells: AL, VKT (Epithel bis phake Linse, mm) und mittleres K (dpt, 1,3375).
+// PreopBiometry: Biometrie des Modells, wie sie ein Gerät vor der Kataraktoperation misst: AL ab Hornhautscheitel,
+// VKT (Epithel bis phake Linse, mm) und mittleres K (dpt, 1,3375). K stammt von der tatsächlichen Vorderfläche in der
+// Ringzone Ø 2,5 mm, also samt Transplantat, Konus, Abtrag, Karte oder gezeichnetem Befund. c ist die unveränderte
+// Konfiguration (vor deriveDiseases).
 func PreopBiometry(c Config) (al, acd, k float64) {
-	cc := c.Cornea
 	aq := c.Eye.ACD
 	if aq <= 0 {
 		aq = 3.05
 	}
-	// nach LASIK/PRK/SMILE misst das Keratometer die abgeflachte Zone und die dünnere Hornhaut
-	// (der Scheitel liegt um den zentralen Abtrag tiefer: gemessene Achslänge entsprechend kürzer)
-	k, cct := refractiveK(cc)
-	acd = aq + (cc.TearUm+cct)/1000
-	return c.Eye.AxialLength - (cc.CCTUm-cct)/1000, acd, k
+	cc := c.Cornea
+	bare := c
+	bare.Lens.Type = "navarro"
+	bare.Lens.Cataract.Enable = false
+	bare.AddOn.Enable, bare.PCO.Enable = false, false
+	bare.View.AccommodationD = 0
+	m, err := Build(bare, BuildOpts{BareEye: true, IrisR: 100})
+	var front, back *optics.Surface
+	if err == nil {
+		for _, s := range m.Sys.Surfaces {
+			switch s.Tag {
+			case "tear":
+				front = s
+			case "endo":
+				back = s
+			}
+		}
+	}
+	if front == nil || back == nil {
+		k, cct := refractiveK(cc)
+		return c.Eye.AxialLength - (cc.CCTUm-cct)/1000, aq + (cc.TearUm+cct)/1000, k
+	}
+	// Abweichung von der gesunden Grundform auf dem Messring → Krümmungsänderung
+	base := optics.ToricBiconic(cc.AntRFlat, cc.AntRSteep, cc.AntAxis, cc.AntQ)
+	const rr, n = 1.25, 16
+	z0 := front.Z(0, 0)
+	dc := 0.0
+	for i := 0; i < n; i++ {
+		th := 2 * math.Pi * float64(i) / n
+		x, y := rr*math.Cos(th), rr*math.Sin(th)
+		dc += 2 * (front.Z(x, y) - z0 - base.Sag(x, y)) / (rr * rr) / n
+	}
+	k = 337.5 * ((1/cc.AntRFlat+1/cc.AntRSteep)/2 + dc)
+	return c.Eye.AxialLength - z0, aq + back.Z(0, 0) - z0, k
 }
 
 // HaigisPosition: Vorderscheitel der IOL aus der Haigis-ELP.

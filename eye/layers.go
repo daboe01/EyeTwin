@@ -8,6 +8,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"sort"
+	"strings"
 
 	"augenzwilling/optics"
 )
@@ -229,13 +231,12 @@ func applyLayerMaps(m *Model, maps []LayerMap, ls map[string]layerSurfaces) erro
 		}
 	}
 	if len(counts) > 0 {
-		s := ""
+		var parts []string
 		for k, v := range counts {
-			if s != "" {
-				s += ", "
-			}
-			s += fmt.Sprintf("%s (%d)", k, v)
+			parts = append(parts, fmt.Sprintf("%s (%d)", k, v))
 		}
+		sort.Strings(parts)
+		s := strings.Join(parts, ", ")
 		m.note("Gezeichnete Hornhautbefunde (Editor/Karten): %s", s)
 	}
 	return nil
