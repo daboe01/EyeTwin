@@ -166,8 +166,9 @@ func TestPrintedOCT(t *testing.T) {
 // TestLensBackCaliper: Liegt die hintere Messlinie des Geräts im Glaskörper, zählt die sichtbare Linsenrückfläche. In einer
 // sehr dichten Linse, deren Signal nach hinten allmählich verblasst, bleibt die Gerätelinie gültig.
 func TestLensBackCaliper(t *testing.T) {
-	for i, nuc := range []float64{0.3, 0.45, 0.6} {
-		g, w := printOCT(0.55, 3.2, 4.4, nuc, 0.68, true, int64(i))
+	for i, nuc := range []float64{0.3, 0.45, 0.6, 0.4} {
+		cct := []float64{0.55, 0.6, 0.65, 0.4}[i] // dünne Hornhaut: Verhältnis Linse zu Hornhaut wird mit falscher Linie sehr groß
+		g, w := printOCT(cct, 3.2, 4.4, nuc, 0.68, true, int64(i))
 		clean := AnalyzeAnteriorOCT(g, 0.05, 0.5)
 		x1, x2 := int(w[3]), int(w[3])+80 // Linie 2 mm weiter hinten, dazu schwache Glaskörperstruktur
 		for y := 0; y < g.H; y++ {

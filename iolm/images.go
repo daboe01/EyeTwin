@@ -226,7 +226,7 @@ func eraseLines(g *Gray, cols []int) *Gray {
 // plausibleSegments prüft Hornhaut- und Linsengrenzen über Größenverhältnisse (Hornhautdicke : VKT : Linsendicke).
 func plausibleSegments(c0, c1, l0, l1 int) bool {
 	cct, acd, lt := float64(c1-c0), float64(l0-c0), float64(l1-l0)
-	return cct > 3 && acd/cct > 2.5 && acd/cct < 12 && lt/cct > 3.5 && lt/cct < 15 && lt/acd > 0.6 && lt/acd < 3.5
+	return cct > 3 && acd/cct > 2.5 && acd/cct < 12 && lt/cct > 3.5 && lt/cct < 24 && lt/acd > 0.6 && lt/acd < 3.5
 }
 
 // AnalyzeAnteriorOCT segmentiert Hornhaut und Linse im horizontalen Vorderabschnitts-Scan (IOLMaster 700) und
@@ -294,7 +294,8 @@ func AnalyzeAnteriorOCT(gIn *Gray, d0, d1 float64) LensDensity {
 	// 1. Messlinien des Geräts
 	for i := 0; i+3 < len(res.Calipers) && res.Source == ""; i++ {
 		c := res.Calipers[i : i+4]
-		if plausibleSegments(c[0], c[1], c[2], c[3]) {
+		// Die Netzhautlinie ganz rechts ist keine Linsenlinie, und die Hornhaut nimmt nur wenige Prozent der Bildbreite ein
+		if c[1]-c[0] < g.W/18 && c[3] < g.W*6/10 && plausibleSegments(c[0], c[1], c[2], c[3]) {
 			res.CorneaX, res.CorneaX1, res.LensX0, res.LensX1 = c[0], c[1], c[2], c[3]
 			res.Source = "Messlinien"
 		}
@@ -357,6 +358,13 @@ func AnalyzeAnteriorOCT(gIn *Gray, d0, d1 float64) LensDensity {
 	// Die hintere Messlinie des Geräts liegt manchmal nicht auf der Linsenrückfläche, sondern auf Strukturen im vorderen
 	// Glaskörper. Deshalb wird sie am Signal geprüft: Die Linse endet dort, wo es über längere Strecke auf Glaskörperniveau fällt.
 	res.LensDev = res.LensX1
+	if res.Source == "Signal" { // Gerätelinien unvollständig erkannt: hintere Linsenlinie = letzte Linie vor der Netzhaut
+		for _, c := range res.Calipers {
+			if c > (res.LensX0+res.LensX1)/2 && c < g.W*6/10 && math.Abs(float64(c-res.LensX1)) > 0.02*float64(g.W) {
+				res.LensDev = c
+			}
+		}
+	}
 	if e := lensEnd(ps, res.LensX0, res.LensX1, bg); res.Source == "Messlinien" && e > 0 && math.Abs(float64(e-res.LensX1)) > 0.02*float64(g.W) {
 		res.LensX1 = e
 		res.Source = "Messlinien, Linsenrückfläche aus dem Signal"
