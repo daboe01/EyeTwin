@@ -197,7 +197,7 @@ func main() {
 						warns = append(warns, fmt.Sprintf("Vorderabschnitts-OCT: Segmentgrenzen passen nicht zu den gedruckten Messwerten (Abweichung %.0f %%)", 100*dev))
 					}
 				}
-				if !v.OK {
+				if !v.OK && bio.Status != "pseudophak" && bio.Status != "aphak" {
 					warns = append(warns, "Vorderabschnitts-OCT: "+v.Note)
 				}
 			} else {

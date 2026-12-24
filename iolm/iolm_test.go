@@ -263,3 +263,25 @@ Status: phak`)
 		t.Errorf("Zielrefraktion als Refraktion gelesen: %+v", v)
 	}
 }
+
+// TestPseudophakicOCT: ohne natürliche Linse bleibt die Hornhaut auswertbar.
+func TestPseudophakicOCT(t *testing.T) {
+	for _, cal := range []bool{true, false} {
+		g, w := printOCT(0.55, 3.2, 4.5, 0.4, 0.7, cal, 5)
+		// Linse durch eine dünne IOL ersetzen, übrige Messlinien entfernen
+		for y := 0; y < g.H; y++ {
+			for x := int(w[1]) + 25; x < g.W; x++ {
+				v := 0.98
+				if x > 220 && x < 226 && y > 70 && y < 162 {
+					v = 0.2
+				}
+				g.V[y*g.W+x] = v
+			}
+		}
+		r := AnalyzeAnteriorOCT(g, 0.05, 0.5)
+		t.Logf("%+v", r)
+		if r.OK || !r.CorneaOK || math.Abs(r.Cornea-0.7) > 0.08 || math.Abs(float64(r.CorneaX)-w[0]) > 5 {
+			t.Errorf("Messlinien=%v: Linse %v, Hornhaut %v %.2f", cal, r.OK, r.CorneaOK, r.Cornea)
+		}
+	}
+}

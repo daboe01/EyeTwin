@@ -149,6 +149,8 @@ type LensDensity struct {
 	AntCortex float64 `json:"antCortex"`
 	PostZone  float64 `json:"postZone"` // hintere Rinde/Kapsel
 
+	CorneaOK bool `json:"corneaOk"` // Hornhaut auswertbar, auch ohne natürliche Linse (pseudophak, linsenlos)
+
 	Overlay string `json:"overlay"`
 	Note    string `json:"note"`
 }
@@ -295,6 +297,30 @@ func AnalyzeAnteriorOCT(gIn *Gray, d0, d1 float64) LensDensity {
 			res.Source = "Messlinien"
 		}
 	}
+	// Hornhaut allein: genügt bei Pseudophakie und Aphakie. Messlinien, falls sie zur ersten Signalregion passen.
+	if res.Source == "" && len(wide) > 0 {
+		a, b := wide[0].a, wide[0].b
+		if c := res.Calipers; len(c) >= 2 && math.Abs(float64(c[0]-a)) < 0.02*float64(g.W) && c[1]-c[0] > 3 && c[1]-c[0] < g.W/12 {
+			a, b = c[0], c[1]
+		}
+		if n := b - a; n > 3 && n < g.W/12 && b+4*n < g.W {
+			m := func(x0, x1 float64) float64 {
+				t, k := 0.0, 0.0
+				for x := int(x0); x <= int(x1); x++ {
+					t += prof[x]
+					k++
+				}
+				return t / k
+			}
+			f := float64(n)
+			res.CorneaX, res.CorneaX1 = a, b
+			res.Aqueous = m(float64(b)+f, float64(b)+3*f)
+			res.Cornea = m(float64(a)+0.2*f, float64(a)+0.9*f) - res.Aqueous
+			res.CorneaAnt = m(float64(a)+0.15*f, float64(a)+0.4*f) - res.Aqueous
+			res.CorneaPos = m(float64(a)+0.7*f, float64(a)+0.95*f) - res.Aqueous
+			res.CorneaOK = res.Cornea > 0.02
+		}
+	}
 	// 2. Signalprofil: Hornhaut = erste Region, Linse = breiteste Region dahinter
 	if res.Source == "" {
 		if len(wide) < 2 {
@@ -342,7 +368,7 @@ func AnalyzeAnteriorOCT(gIn *Gray, d0, d1 float64) LensDensity {
 	}
 	res.Index = res.NucAbs / res.Cornea
 	res.Nuclear = math.Max(0, math.Min(1, (res.Index-d0)/(d1-d0)))
-	res.OK = true
+	res.OK, res.CorneaOK = true, true
 	o := overlay(gIn)
 	for _, x := range []int{res.CorneaX, res.CorneaX1} {
 		vline(o, x, color.RGBA{37, 125, 224, 255})
