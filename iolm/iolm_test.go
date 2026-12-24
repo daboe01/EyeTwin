@@ -195,3 +195,71 @@ func TestFovea(t *testing.T) {
 		t.Fatalf("gesund %+.2f/%.2f, Ödem %+.2f/%.2f", n.PitRel, n.DarkFrac, m.PitRel, m.DarkFrac)
 	}
 }
+
+// TestPrintLayouts: Beschriftungen der deutschen Ausdrucke von IOLMaster 700 und 500 (erfundene Werte).
+func TestPrintLayouts(t *testing.T) {
+	near := func(name string, got, want float64) {
+		if math.Abs(got-want) > 0.01 {
+			t.Errorf("%s: %.3f statt %.3f", name, got, want)
+		}
+	}
+	a := ParseBiometry(`OS links
+LS: Phak GS: Glaskörper
+Ref: -3,25 dpt -1,25 dpt @ 170° VA: 0,50
+LVC: Unbehandelt LVC-Modus: -
+Ziel Ref.: -0,25 dpt SIA: +0,00 dpt @ 0°
+AL: 25,10 mm SD: 8 µm WzW: 12,1 mm Ix: +0,3 mm Iy: -0,1 mm
+ZHD: 561 µm SD: 4 µm P: 3,7 mm CW-Chord: 0,2 mm @ 223°
+VKT: 3,61 mm SD: 6 µm
+LD: 4,12 mm SD: 12 µm
+R: 7,90 mm SD: 1 µm TR: 7,88 mm SD: 2 µm
+R1: 8,00 mm @ 1° TR1: 7,98 mm @ 0°
+R2: 7,80 mm @ 91° TR2: 7,79 mm @ 90°
+ΔK: -1,08 dpt @ 1°`)
+	near("700 AL", a.AL, 25.10)
+	near("700 ACD", a.ACD, 3.61)
+	near("700 LT", a.LT, 4.12)
+	near("700 CCT", a.CCT, 561)
+	near("700 WTW", a.WTW, 12.1)
+	near("700 K1", a.K1, 337.5/8.00)
+	near("700 Achse 2", a.K2Axis, 91)
+	near("700 TK2", a.TK2, 337.5/7.79)
+	near("700 Pupille", a.Pupil, 3.7)
+	near("700 Ref", a.RefSph, -3.25)
+	near("700 Ziel", a.Target, -0.25)
+	near("700 Visus", a.Visus, 0.5)
+	if a.Status != "phak" || a.LVC != "keine" || a.Device != "700" {
+		t.Errorf("700: %+v", a)
+	}
+	b := ParseBiometry(`OS links
+phak
+Komp. AL: 22.91 mm (SNR = 150.1)
+AL SNR AL SNR
+22.95 mm 2.9
+MW: 7.95/7.75 mm SD: 0.00 mm
+R1: 7.95 mm x 92° 41.76 dpt
+R2: 7.75 mm x 2° 42.84 dpt
+VKT: 2.71 mm
+WZW : 11.6 mm Pup: 2.4 mm
+AL: 22.91 mm (SNR = 150.1)
+R1: 7.95 mm / 41.76 dpt x 92°
+Ref: 2.25 dpt -1.50 dpt x 85°
+Visus: 0.6
+Status: phak`)
+	near("500 AL", b.AL, 22.91)
+	near("500 ACD", b.ACD, 2.71)
+	near("500 K2", b.K2, 337.5/7.75)
+	near("500 Achse", b.K1Axis, 92)
+	near("500 WTW", b.WTW, 11.6)
+	near("500 Ref", b.RefSph, 2.25)
+	near("500 Visus", b.Visus, 0.6)
+	if b.Device != "500" || b.Status != "phak" || b.LT != 0 || b.CCT != 0 {
+		t.Errorf("500: %+v", b)
+	}
+	if _, ax, ok := findK("R1: 7.95 mm / 41.76 dpt x 92°", `R1`); !ok || ax != 92 {
+		t.Errorf("Achse hinter dpt: %v", ax)
+	}
+	if v := ParseBiometry("Ref: --- Ziel Ref.: -2,50 dpt"); v.HasRef || v.Target != -2.5 {
+		t.Errorf("Zielrefraktion als Refraktion gelesen: %+v", v)
+	}
+}

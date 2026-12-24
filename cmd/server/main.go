@@ -181,6 +181,9 @@ func main() {
 		bio := cols[eyeSel]
 		bio.Eye = eyeSel
 		out["biometry"] = cols
+		if bio.Device == "500" {
+			warns = append(warns, "IOLMaster 500: Der Ausdruck enthält kein OCT von Hornhaut und Linse sowie keine Linsen- und Hornhautdicke; diese Werte bleiben unverändert")
+		}
 		out["eye"] = eyeSel
 		var ld *iolm.LensDensity
 		if req.Anterior != "" {

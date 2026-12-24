@@ -83,6 +83,8 @@ Streuung und Absorption.
 - **37 Beispielfälle**, darunter Vergleichspaare (Fuchs vor/nach DMEK, LASIK ohne/mit Makrostriae, Keratokonus mit
   Brille, formstabiler und weicher Linse, torische IOL ausgerichtet/verdreht).
 - **Handbuch** mit Bildschirmfotos und vollständiger Parameterreferenz, die aus der laufenden Anwendung erzeugt wird.
+- **IOLMaster 700 und 500:** Beide Ausdrucke werden erkannt, auch mit Radien statt Dioptrien und getrennten Seiten je Auge.
+  Der IOLMaster 500 liefert nur Biometrie, kein OCT der Linse.
 - **IOLMaster-Ausdruck segmentieren:** Hornhaut, Linse (Rinde, Kern, hintere Zone) und Fovea werden im invertierten
   Druckbild erkannt, bevorzugt über die Messlinien des Geräts, und gegen die gedruckten Messwerte geprüft.
 - **Fixation:** Prismatische Ablenkung durch dezentrierte Befunde wird wie beim echten Auge durch die
@@ -204,7 +206,7 @@ Streuung, Absorption und Punkte wirken als dünne Phasen- bzw. Amplitudenschirme
 
 ## IOLMaster-Import (Reiter „IOLMaster“)
 
-Der Import nutzt den IOLMaster-700-Ausdruck **physikalisch**, also anders als der
+Der Import nutzt den IOLMaster-700-Ausdruck (eingeschränkt auch IOLMaster 500) **physikalisch**, also anders als der
 ML-Ansatz von Arens et al. (JMIR AI 2026), der die drei Kontrollbilder als Merkmalsvektoren verwendet:
 
 | Quelle | Nutzung im Modell |

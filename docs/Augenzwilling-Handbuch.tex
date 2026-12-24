@@ -1369,7 +1369,7 @@ vorzuziehen.
 \chapter{IOLMaster-Import}\label{kap:iolmaster}
 
 \section{Prinzip}
-Der Import nutzt den Ausdruck des IOLMaster 700 \emph{physikalisch}, also anders als der Ansatz mit
+Der Import nutzt den Ausdruck des IOLMaster 700 (eingeschränkt auch des IOLMaster 500) \emph{physikalisch}, also anders als der Ansatz mit
 maschinellem Lernen von Arens et al.\ (2026), in dem die drei Kontrollbilder als Merkmalsvektoren dienen:
 
 \begin{longtable}{L{3.6cm}L{11.0cm}}
@@ -1437,15 +1437,37 @@ Achse. Zur Kontrolle wird der Maßstab aus den gedruckten Werten für ACD und LT
 Hornhaut (Fuchs-Dystrophie) ist der Bezug auf das Hornhautsignal irreführend, weil der Index dann zu klein wird
 (Tests \texttt{TestPrintedOCT}, \texttt{TestFovea}).
 
+\section{IOLMaster 700 und 500}
+Beide Geräte werden an der Beschriftung erkannt. Große Überschriften \enquote{OD} und \enquote{OS} bestimmen, welcher Teil
+welcher Seite zu welchem Auge gehört: zwei Spalten (IOL-Berechnung), eine Seite je Auge (Analyse) oder untereinander.
+Name und Hinweise im Kopf werden nicht ausgewertet.
+
+\begin{center}
+\begin{tabular}{L{6.2cm}cc}
+\toprule
+\textbf{Angabe} & \textbf{IOLMaster 700} & \textbf{IOLMaster 500}\\
+\midrule
+Achslänge, Hornhautradien, Vorderkammertiefe, Weiß-zu-Weiß & ja & ja\\
+Hornhautdicke, Linsendicke & ja & nein\\
+Rückfläche der Hornhaut (TK) & je nach Version & nein\\
+OCT von Hornhaut, Linse und Fovea & ja & nein\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Mit einem Ausdruck des IOLMaster 500 lässt sich die Linsentrübung deshalb \emph{nicht} aus dem Bericht ableiten; das Programm weist darauf
+hin und lässt Linsen- und Hornhautdicke unverändert. Die Hornhautwerte werden aus den Radien (mm) gelesen, weil die gedruckten
+Dioptrien vom eingestellten Keratometerindex (1,3375 oder 1,332) abhängen (Test \texttt{TestPrintLayouts}).
+
 \section{Erkannte Schreibweisen}
-Der Textparser erkennt u.\,a.\ \texttt{AL: 23,77 mm}, \texttt{ACD: 3,25 mm}, \texttt{LT: 4,41 mm},
-\texttt{CCT: 553 µm}, \texttt{WTW: 11,9 mm} (auch WZW, Weiß-zu-Weiß), \texttt{K1: 42,65 D @ 6°} (auch als Radius in mm),
-\texttt{TK1}/\texttt{TK2}, \texttt{LS: Phak}/\texttt{Pseudophak}, \texttt{Ref: -1,25 D / -0,50 D @ 90°}
+Der Textparser erkennt u.\,a.\ \texttt{AL: 23,77 mm}, \texttt{ACD: 3,25 mm} (auch VKT), \texttt{LT: 4,41 mm} (auch LD),
+\texttt{CCT: 553 µm} (auch ZHD), \texttt{WTW: 11,9 mm} (auch WZW, Weiß-zu-Weiß), \texttt{K1: 42,65 D @ 6°} (auch \texttt{R1: 7,91 mm @ 6°}),
+\texttt{TK1}/\texttt{TK2} (auch TR1/TR2), \texttt{LS: Phak}/\texttt{Pseudophak}, \texttt{Ref: -1,25 D / -0,50 D @ 90°}
 sowie die Augenbezeichnungen OD/OS, rechts/links.
 
 \begin{achtung}[Validierungsstand]
 Der Import wurde mit einem \emph{synthetischen} Testausdruck (\texttt{testdata/}) entwickelt. Die Segmentierung wurde zusätzlich an \emph{einem} echten, veröffentlichten Bild (Arens et al.\ 2026, Abbildung~1) geprüft.
-Layout, Bildaufteilung und Beschriftung echter Ausdrucke hängen von Geräte- und Softwareversion ab und
+Der Seitenaufbau beider Geräte wurde nach Bildschirmfotos deutscher Ausdrucke nachgebaut, nicht an Originaldateien getestet. Layout, Bildaufteilung und Beschriftung hängen von Geräte- und Softwareversion ab und
 müssen an anonymisierten Berichten geprüft werden. Der Linsendichte-Index stammt aus komprimierten
 PDF-Bildern und ist uneinheitlich skaliert; $d_0$ und $d_1$ sind nicht kalibriert; im echten Bild lag der Index bei 0,58 und damit über $d_1$, der Kerngrad wäre also zu hoch. Beide müssen
 an eigenen Daten kalibriert werden (z.\,B.\ LOCS III, Visus).

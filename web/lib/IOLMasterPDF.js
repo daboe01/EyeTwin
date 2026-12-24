@@ -1,6 +1,7 @@
 /*
- * IOLMasterPDF.js – liest einen IOLMaster-700-Ausdruck (PDF) im Browser (pdf.js):
- *  - Text je Seite, getrennt in linke/rechte Spalte (rechtes/linkes Auge)
+ * IOLMasterPDF.js – liest einen Ausdruck von IOLMaster 700 oder 500 (PDF) im Browser (pdf.js):
+ *  - Text je Auge: Die großen Beschriftungen „OD" und „OS" bestimmen, welcher Teil welcher Seite zu welchem Auge
+ *    gehört (zwei Spalten, eine Seite je Auge oder untereinander). Alles oberhalb (Name, Hinweise) bleibt außen vor.
  *  - eingebettete Bilder mit Lage auf der Seite (aus der Transformationsmatrix)
  *  - gerenderte Seite (zum manuellen Zuschneiden, falls Bilder zusammengesetzt sind)
  * Alles bleibt lokal im Browser bzw. auf dem eigenen Server.
@@ -18,20 +19,40 @@
     function apply(m, x, y) { return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }
 
     function linesOf(items, filter) {
-        var rows = {};
-        items.forEach(function (it) {
-            if (!filter(it)) return;
-            var y = Math.round(it.transform[5] / 3) * 3;
-            (rows[y] = rows[y] || []).push(it);
+        var rows = [], cur = null;
+        items.filter(filter).sort(function (a, b) { return b.transform[5] - a.transform[5]; }).forEach(function (it) {
+            if (!cur || cur.y - it.transform[5] > 3) rows.push(cur = { y: it.transform[5], items: [] });
+            cur.items.push(it);
         });
-        return Object.keys(rows).map(Number).sort(function (a, b) { return b - a; }).map(function (y) {
-            return rows[y].sort(function (a, b) { return a.transform[4] - b.transform[4]; }).map(function (i) { return i.str; }).join(" ");
+        return rows.map(function (r) {
+            return r.items.sort(function (a, b) { return a.transform[4] - b.transform[4]; }).map(function (i) { return i.str; }).join(" ");
         }).join("\n");
     }
 
     function score(t) {
-        var m = t.match(/\b(AL|ACD|LT|CCT|WTW|K1|K2)\b/g);
+        var m = t.match(/\b(AL|ACD|VKT|LT|LD|CCT|ZHD|WTW|WzW|WZW|K1|K2|R1|R2)\s*:/g);
         return m ? m.length : 0;
+    }
+
+    // Bereiche der Augen auf einer Seite aus den großen Beschriftungen OD/OS. Rückgabe: Funktion (x, y von oben) → "OD" | "OS" | ""
+    function eyeRegions(items, W, H) {
+        var big = [];
+        items.forEach(function (i) {
+            var h = Math.abs(i.transform[3]) || i.height || 0, s = i.str.trim();
+            if ((s === "OD" || s === "OS") && h >= 14) big.push({ eye: s, x: i.transform[4], top: H - i.transform[5] - 1.2 * h });
+        });
+        var od = big.filter(function (b) { return b.eye === "OD"; })[0], os = big.filter(function (b) { return b.eye === "OS"; })[0];
+        if (!od && !os) return null;
+        if (!od || !os) {
+            var one = od || os;
+            return function (x, y) { return y >= one.top ? one.eye : ""; };
+        }
+        if (Math.abs(od.top - os.top) > 40) {   // untereinander
+            var up = od.top < os.top ? od : os, lo = up === od ? os : od;
+            return function (x, y) { return y >= lo.top - 6 ? lo.eye : y >= up.top - 6 ? up.eye : ""; };
+        }
+        var left = od.x < os.x ? od : os, right = left === od ? os : od;
+        return function (x, y) { return y < Math.min(od.top, os.top) ? "" : (x < W / 2 ? left.eye : right.eye); };
     }
 
     async function readPage(doc, n) {
@@ -47,6 +68,13 @@
             images: []
         };
         res.score = score(res.text);
+        var eye = eyeRegions(tc.items, vp1.width, vp1.height);
+        res.eyes = !!eye;
+        if (eye) {
+            var part = function (e) { return linesOf(tc.items, function (i) { return eye(i.transform[4], vp1.height - i.transform[5]) === e; }); };
+            res.textLeft = part("OD");
+            res.textRight = part("OS");
+        }
         // rendern
         var scale = 2.5;
         var vp = page.getViewport({ scale: scale });
@@ -86,7 +114,7 @@
                     median: g[g.length >> 1],
                     dataUrl: c2.toDataURL("image/png"), w: w, h: h,
                     x: x0 / canvas.width, y: y0 / canvas.height, rw: w / canvas.width, rh: h / canvas.height,
-                    side: (x0 + w / 2) < canvas.width / 2 ? "links" : "rechts", page: n
+                    side: ((eye && eye((x0 + w / 2) / scale, (y0 + h / 2) / scale)) || ((x0 + w / 2) < canvas.width / 2 ? "OD" : "OS")) === "OD" ? "links" : "rechts", page: n
                 });
             }
         }
@@ -112,7 +140,15 @@
                 var best = 0;
                 pages.forEach(function (p, i) { if (p.score > pages[best].score) best = i; });
                 pages.forEach(function (p) { p.images.forEach(function (im) { im.role = guessRole(im); }); });
-                return { pages: pages, best: best, numPages: doc.numPages };
+                // Augen auf getrennten Seiten (Analyse-Seiten des IOLMaster 700): Text beider Augen zusammenführen, Bildseiten zuerst
+                var withEyes = pages.filter(function (p) { return p.eyes; });
+                var order = withEyes.slice().sort(function (a, b) {
+                    var f = function (p) { return p.images.some(function (i) { return i.role === "anterior"; }) ? 0 : 1; };
+                    return f(a) - f(b) || a.page - b.page;
+                });
+                var join = function (k) { return order.map(function (p) { return p[k]; }).filter(function (t) { return score(t) > 0; }).join("\n"); };
+                return { pages: pages, best: best, numPages: doc.numPages,
+                         textLeft: order.length ? join("textLeft") : pages[best].textLeft, textRight: order.length ? join("textRight") : pages[best].textRight };
             })().then(function (r) { callback(null, r); }, function (e) { callback(String(e), null); });
         },
         // Ausschnitt (Anteile 0..1) eines Bildes erzeugen

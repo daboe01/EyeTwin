@@ -1690,7 +1690,7 @@ var AZLabelFont = nil;
     var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 1040, 1120)];
     var y = 10;
 
-    var intro = [CPTextField labelWithTitle:@"IOLMaster-700-Ausdruck (PDF) oder einzelne Kontrollbilder laden. Biometrie wird aus dem Text gelesen; das Vorderabschnitts-OCT liefert einen Linsendichte-Index (→ Kernkatarakt), das Frontalbild den Pupillendurchmesser (Maßstab über WTW). Das Makula-OCT liefert nur Hinweise (Foveamulde, signalarme Areale). Bildzuordnung und Zuschnitt werden im Browser gespeichert."];
+    var intro = [CPTextField labelWithTitle:@"Ausdruck von IOLMaster 700 oder 500 (PDF) oder einzelne Kontrollbilder laden. Biometrie wird aus dem Text gelesen; das Vorderabschnitts-OCT liefert einen Linsendichte-Index (→ Kernkatarakt), das Frontalbild den Pupillendurchmesser (Maßstab über WTW). Das Makula-OCT liefert nur Hinweise (Foveamulde, signalarme Areale). Bildzuordnung und Zuschnitt werden im Browser gespeichert."];
     [intro setLineBreakMode:CPLineBreakByWordWrapping];
     [intro setFrame:CGRectMake(10, y, 1010, 54)];
     [intro setTextColor:[CPColor colorWithHexString:@"444444"]];
@@ -1850,7 +1850,7 @@ var AZLabelFont = nil;
             [me _iolmFillSources];
             var p = pdf.pages[pdf.best];
             [me setStatus:@"PDF gelesen: " + pdf.numPages + " Seite(n); Biometrie auf Seite " + p.page + ", " + p.images.length + " Bild(er) gefunden."];
-            [iolmReport setString:"Text der Biometrieseite (links | rechts):\n\n" + p.textLeft + "\n\n────────\n\n" + p.textRight];
+            [iolmReport setString:"Gelesener Text (OD | OS):\n\n" + pdf.textLeft + "\n\n────────\n\n" + pdf.textRight];
             AZFlush();
         });
     });
@@ -1885,7 +1885,7 @@ var AZLabelFont = nil;
             if (saved[key] && saved[key] === src[i].title) sel = i + 1;
         if (!sel)
             for (var i = 0; i < src.length; i++)
-                if (src[i].role === key && src[i].side === side && src[i].page === pdf.pages[pdf.best].page) { sel = i + 1; break; }
+                if (src[i].role === key && src[i].side === side) { sel = i + 1; break; }
         [pop selectItemAtIndex:sel];
         R.srcData = sel ? src[sel - 1].dataUrl : null;
         [self _iolmUpdateCrop:R];
@@ -1944,7 +1944,7 @@ var AZLabelFont = nil;
 {
     if (busy || !config) return;
     [self _pushFormsIntoConfig];
-    var p = iolm.pdf ? iolm.pdf.pages[iolm.pdf.best] : null;
+    var p = iolm.pdf || null;
     var num = function(f) { var v = parseFloat([f stringValue].replace(",", ".")); return isNaN(v) ? null : v; };
     var chk = function(k) { var on = [iolmChecks[k] state] === CPOnState; AZStore("chk." + k, on); return on; };
     var d0 = num(iolmD0), d1 = num(iolmD1);
