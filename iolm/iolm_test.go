@@ -285,3 +285,57 @@ func TestPseudophakicOCT(t *testing.T) {
 		}
 	}
 }
+
+// TestDrawnCircles: Pupille und Limbus aus den Kreisen, die der IOLMaster 700 selbst einzeichnet, auch bei weiter
+// Pupille, Lid über dem oberen Rand und LED-Reflexen; ohne Kreise greift die Kantensuche.
+func TestDrawnCircles(t *testing.T) {
+	draw := func(rp, rl, lid float64, rings bool, seed int64) *Gray {
+		W, H := 880, 660
+		cx, cy, lx, ly := 450.0, 330.0, 444.0, 325.0
+		rng := rand.New(rand.NewSource(seed))
+		g := &Gray{W: W, H: H, V: make([]float64, W*H)}
+		for y := 0; y < H; y++ {
+			for x := 0; x < W; x++ {
+				fx, fy := float64(x), float64(y)
+				q, l := math.Hypot(fx-cx, fy-cy), math.Hypot(fx-lx, fy-ly)
+				v := 0.7
+				if l < rl {
+					v = 0.42
+				}
+				if q < rp {
+					v = 0.24
+				}
+				if fy < lid { // Oberlid
+					v = 0.8
+				}
+				v += 0.012 * rng.NormFloat64()
+				if rings {
+					ang := math.Abs(math.Atan2(fy-ly, fx-lx))
+					if math.Abs(q-rp) < 1.2 || (math.Abs(l-rl) < 1.2 && (ang < math.Pi/4 || ang > 3*math.Pi/4)) {
+						v = 0.94
+					}
+				}
+				for k := 0; k < 6; k++ {
+					a := float64(k) * math.Pi / 3
+					if math.Hypot(fx-cx-50*math.Cos(a), fy-cy+20-50*math.Sin(a)) < 6 {
+						v = 1
+					}
+				}
+				g.V[y*W+x] = math.Max(0, math.Min(1, v))
+			}
+		}
+		return g
+	}
+	for i, c := range []struct{ rp, rl, lid float64 }{{70, 270, 0}, {150, 275, 90}, {200, 280, 170}, {215, 300, 200}} {
+		r := AnalyzeFrontal(draw(c.rp, c.rl, c.lid, true, int64(i)), 12)
+		if !r.OK || r.Source != "Gerätekreise" || math.Abs(r.PupilPx-2*c.rp) > 5 || math.Abs(r.LimbusPx-2*c.rl) > 6 {
+			t.Errorf("r=%.0f/%.0f Lid %.0f: %s Pupille %.0f Limbus %.0f (%s)", c.rp, c.rl, c.lid, r.Source, r.PupilPx, r.LimbusPx, r.Note)
+		}
+	}
+	for _, rp := range []float64{70, 190} {
+		r := AnalyzeFrontal(draw(rp, 275, 0, false, 7), 12)
+		if !r.OK || r.Source != "Bildkanten" || math.Abs(r.PupilPx-2*rp) > 0.1*2*rp {
+			t.Errorf("ohne Kreise r=%.0f: %+v", rp, r.Note)
+		}
+	}
+}

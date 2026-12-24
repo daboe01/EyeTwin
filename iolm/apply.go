@@ -71,6 +71,9 @@ func Apply(c eye.Config, b Biometry, ld *LensDensity, pr *PupilResult, o ApplyOp
 		if pr.PupilMm > 1 && pr.PupilMm < 9.5 {
 			c.View.PupilMm = math.Round(pr.PupilMm*10) / 10
 			add("Pupille aus Frontalbild: %.1f mm", c.View.PupilMm)
+			if pr.PupilMm > 6 {
+				warn = append(warn, fmt.Sprintf("Pupille %.1f mm: vermutlich medikamentös erweitert. Für eine Visusvorhersage besser etwa 3 mm eintragen", pr.PupilMm))
+			}
 		} else {
 			warn = append(warn, fmt.Sprintf("Pupillendurchmesser aus Frontalbild unplausibel (%.1f mm) – nicht übernommen", pr.PupilMm))
 		}

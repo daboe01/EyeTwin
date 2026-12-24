@@ -13,6 +13,7 @@ import (
 	_ "image/jpeg"
 	"image/png"
 	"math"
+	"math/rand"
 	"sort"
 	"strings"
 )
@@ -587,8 +588,164 @@ type PupilResult struct {
 	Cy       float64 `json:"cy"`
 	Width    int     `json:"width"`
 	Height   int     `json:"height"`
+	Source   string  `json:"source"` // "Gerätekreise" | "Bildkanten"
 	Overlay  string  `json:"overlay"`
 	Note     string  `json:"note"`
+}
+
+type ringFit struct{ cx, cy, r, cover float64 }
+
+// drawnCircles sucht die weißen Kreise, die der IOLMaster 700 selbst in das Frontalbild zeichnet: Pupille (voller Kreis,
+// oben oft vom Lid überstrahlt) und Limbus (zwei seitliche Bögen von ±45°). Rückgabe in Pixeln des Originalbildes.
+func drawnCircles(gIn *Gray) (pupil, limbus ringFit, okP, okL bool) {
+	// Rechenbild mit höchstens 520 px Breite; Maximum statt Mittel, damit dünne Linien erhalten bleiben
+	f := 1
+	for gIn.W/f > 520 {
+		f++
+	}
+	W, H := gIn.W/f, gIn.H/f
+	g := &Gray{W: W, H: H, V: make([]float64, W*H)}
+	for y := 0; y < H; y++ {
+		for x := 0; x < W; x++ {
+			m := 0.0
+			for dy := 0; dy < f; dy++ {
+				for dx := 0; dx < f; dx++ {
+					m = math.Max(m, gIn.V[(y*f+dy)*gIn.W+x*f+dx])
+				}
+			}
+			g.V[y*W+x] = m
+		}
+	}
+	// helle, dünne Linien: heller als beide Nachbarn in waagrechter oder senkrechter Richtung
+	d := 3
+	mask := make([]bool, W*H)
+	var px, py []float64
+	for y := d + 1; y < H-d-1; y++ {
+		for x := d + 1; x < W-d-1; x++ {
+			v := g.V[y*W+x]
+			if v < 0.55 {
+				continue
+			}
+			h := v - math.Max(g.V[y*W+x-d], g.V[y*W+x+d])
+			w := v - math.Max(g.V[(y-d)*W+x], g.V[(y+d)*W+x])
+			if math.Max(h, w) > 0.05 {
+				mask[y*W+x] = true
+				px, py = append(px, float64(x)), append(py, float64(y))
+			}
+		}
+	}
+	if len(px) < 60 {
+		return
+	}
+	hit := func(cx, cy, r, ang float64) (in, on bool) {
+		x, y := int(math.Round(cx+r*math.Cos(ang))), int(math.Round(cy+r*math.Sin(ang)))
+		if x < d+2 || y < d+2 || x >= W-d-2 || y >= H-d-2 {
+			return false, false
+		}
+		return true, mask[y*W+x] || mask[y*W+x-1] || mask[y*W+x+1] || mask[(y-1)*W+x] || mask[(y+1)*W+x]
+	}
+	// Anteil getroffener Winkel; außerhalb des Bildes zählt als nicht getroffen
+	cover := func(cx, cy, r float64, angs []float64) float64 {
+		n := 0
+		for _, a := range angs {
+			if _, on := hit(cx, cy, r, a); on {
+				n++
+			}
+		}
+		return float64(n) / float64(len(angs))
+	}
+	mk := func(lo, hi, step float64) (o []float64) {
+		for a := lo; a <= hi; a += step {
+			o = append(o, a*math.Pi/180)
+		}
+		return
+	}
+	full, coarse := mk(0, 358, 2), mk(0, 345, 15)
+	right, left := mk(-40, 40, 2), mk(140, 220, 2)
+	rng := rand.New(rand.NewSource(1))
+	circle3 := func(use []int) (cx, cy, r float64, ok bool) {
+		a, b, c := use[rng.Intn(len(use))], use[rng.Intn(len(use))], use[rng.Intn(len(use))]
+		x1, y1, x2, y2, x3, y3 := px[a], py[a], px[b], py[b], px[c], py[c]
+		D := 2 * (x1*(y2-y3) + x2*(y3-y1) + x3*(y1-y2))
+		if math.Abs(D) < 200 {
+			return 0, 0, 0, false
+		}
+		s1, s2, s3 := x1*x1+y1*y1, x2*x2+y2*y2, x3*x3+y3*y3
+		cx = (s1*(y2-y3) + s2*(y3-y1) + s3*(y1-y2)) / D
+		cy = (s1*(x3-x2) + s2*(x1-x3) + s3*(x2-x1)) / D
+		r = math.Hypot(x1-cx, y1-cy)
+		return cx, cy, r, cx > 0.2*float64(W) && cx < 0.8*float64(W) && cy > 0.2*float64(H) && cy < 0.8*float64(H)
+	}
+	refine := func(c ringFit, score func(x, y, r float64) float64) ringFit {
+		for step := 1.0; step >= 0.25; step /= 2 {
+			for better := true; better; {
+				better = false
+				for _, q := range [][3]float64{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}} {
+					x, y, r := c.cx+step*q[0], c.cy+step*q[1], c.r+step*q[2]
+					if s := score(x, y, r); s > c.cover+1e-9 {
+						c, better = ringFit{x, y, r, s}, true
+					}
+				}
+			}
+		}
+		// Mitte des Plateaus gleicher Trefferzahl im Radius
+		lo, hi := c.r, c.r
+		for score(c.cx, c.cy, lo-0.25) >= c.cover-0.02 {
+			lo -= 0.25
+		}
+		for score(c.cx, c.cy, hi+0.25) >= c.cover-0.02 {
+			hi += 0.25
+		}
+		c.r = (lo + hi) / 2
+		return c
+	}
+	all := make([]int, len(px))
+	for i := range all {
+		all[i] = i
+	}
+	for it := 0; it < 60000; it++ {
+		cx, cy, r, ok := circle3(all)
+		if !ok || r < 0.04*float64(H) || r > 0.48*float64(H) || cover(cx, cy, r, coarse) < 0.45 {
+			continue
+		}
+		if s := cover(cx, cy, r, full); s > pupil.cover {
+			pupil = ringFit{cx, cy, r, s}
+		}
+	}
+	if pupil.cover > 0 {
+		pupil = refine(pupil, func(x, y, r float64) float64 { return cover(x, y, r, full) })
+	}
+	// Ein gezeichneter Kreis hebt sich von den Nachbarradien ab; Rauschen und Wimpern tun das nicht
+	side := func(c ringFit, score func(x, y, r float64) float64) float64 {
+		return c.cover - math.Max(score(c.cx, c.cy, c.r-5), score(c.cx, c.cy, c.r+5))
+	}
+	okP = pupil.cover >= 0.6 && side(pupil, func(x, y, r float64) float64 { return cover(x, y, r, full) }) > 0.35
+	if okP {
+		// Limbus: annähernd gleiche Mitte, beide seitlichen Bögen
+		arcs := func(x, y, r float64) float64 { return math.Min(cover(x, y, r, right), cover(x, y, r, left)) }
+		var out []int
+		for i := range px {
+			if q := math.Hypot(px[i]-pupil.cx, py[i]-pupil.cy); q > 1.12*pupil.r && q < 0.62*float64(W) && math.Abs(py[i]-pupil.cy) < 0.8*q {
+				out = append(out, i)
+			}
+		}
+		for it := 0; len(out) > 40 && it < 60000; it++ {
+			cx, cy, r, ok := circle3(out)
+			if !ok || r < 1.12*pupil.r || r < 0.2*float64(H) || r > 0.55*float64(W) || math.Hypot(cx-pupil.cx, cy-pupil.cy) > 0.25*r {
+				continue
+			}
+			if s := arcs(cx, cy, r); s > limbus.cover {
+				limbus = ringFit{cx, cy, r, s}
+			}
+		}
+		if limbus.cover > 0 {
+			limbus = refine(limbus, arcs)
+		}
+		okL = limbus.cover >= 0.5 && side(limbus, arcs) > 0.3
+	}
+	k := float64(f)
+	up := func(c ringFit) ringFit { return ringFit{(c.cx + 0.5) * k, (c.cy + 0.5) * k, c.r * k, c.cover} }
+	return up(pupil), up(limbus), okP, okL
 }
 
 // AnalyzeFrontal findet Pupille (dunkle Scheibe, LED-Reflexe ignoriert) und Limbus; Maßstab über WTW.
@@ -596,6 +753,18 @@ func AnalyzeFrontal(g *Gray, wtw float64) PupilResult {
 	res := PupilResult{}
 	if wtw <= 0 {
 		wtw = 11.8
+	}
+	if p, l, okP, okL := drawnCircles(g); okP && okL {
+		mm := wtw / (2 * l.r)
+		res.OK, res.Source = true, "Gerätekreise"
+		res.PupilPx, res.LimbusPx, res.MmPerPx, res.PupilMm = 2*p.r, 2*l.r, mm, 2*p.r*mm
+		res.Cx, res.Cy, res.Width, res.Height = p.cx, p.cy, g.W, g.H
+		o := overlay(g)
+		circle(o, p.cx, p.cy, p.r, color.RGBA{244, 114, 48, 255})
+		circle(o, l.cx, l.cy, l.r, color.RGBA{37, 125, 224, 255})
+		res.Overlay = pngURL(o)
+		res.Note = fmt.Sprintf("Vom Gerät eingezeichnete Kreise: Pupille Ø %.0f px, Limbus Ø %.0f px → %.3f mm/px (WTW %.1f mm)", 2*p.r, 2*l.r, mm, wtw)
+		return res
 	}
 	// geglättetes Bild
 	b := &Gray{W: g.W, H: g.H, V: make([]float64, len(g.V))}
@@ -629,6 +798,16 @@ func AnalyzeFrontal(g *Gray, wtw float64) PupilResult {
 		}
 	}
 	iris := percentile(ring, 0.5)
+	if iris-dark < 0.12 { // weite Pupille: der Ring lag noch in der Pupille
+		ring = ring[:0]
+		for a := 0; a < 72; a++ {
+			ang := float64(a) * math.Pi / 36
+			for r := g.H * 3 / 10; r < g.H*2/5; r++ {
+				ring = append(ring, b.atf(float64(sx)+float64(r)*math.Cos(ang), float64(sy)+float64(r)*math.Sin(ang)))
+			}
+		}
+		iris = percentile(ring, 0.5)
+	}
 	thr := dark + 0.5*(iris-dark)
 	cx, cy := float64(sx), float64(sy)
 	var rp float64
@@ -695,7 +874,7 @@ func AnalyzeFrontal(g *Gray, wtw float64) PupilResult {
 		return res
 	}
 	mm := wtw / (2 * rl)
-	res.OK = true
+	res.OK, res.Source = true, "Bildkanten"
 	res.PupilPx, res.LimbusPx, res.MmPerPx = 2*rp, 2*rl, mm
 	res.PupilMm = 2 * rp * mm
 	res.Cx, res.Cy, res.Width, res.Height = cx, cy, g.W, g.H

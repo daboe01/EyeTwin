@@ -1437,6 +1437,11 @@ Achse. Zur Kontrolle wird der Maßstab aus den gedruckten Werten für ACD und LT
 Hornhaut (Fuchs-Dystrophie) ist der Bezug auf das Hornhautsignal irreführend, weil der Index dann zu klein wird
 (Tests \texttt{TestPrintedOCT}, \texttt{TestFovea}).
 
+\textbf{Pupille und Limbus:} Der IOLMaster 700 zeichnet beide weiß in das Frontalbild ein, die Pupille als Kreis, den Limbus als zwei
+seitliche Bögen. Diese Kreise werden übernommen, auch wenn das Oberlid sie teilweise überstrahlt. Fehlen sie, sucht das Programm die
+Bildkanten; das ist bei weiter Pupille und verdecktem Limbus weniger zuverlässig (Test \texttt{TestDrawnCircles}). Bei einer Pupille über
+\SI{6}{mm} erscheint der Hinweis, dass sie vermutlich medikamentös erweitert ist.
+
 \section{IOLMaster 700 und 500}
 Beide Geräte werden an der Beschriftung erkannt. Große Überschriften \enquote{OD} und \enquote{OS} bestimmen, welcher Teil
 welcher Seite zu welchem Auge gehört: zwei Spalten (IOL-Berechnung), eine Seite je Auge (Analyse) oder untereinander.
