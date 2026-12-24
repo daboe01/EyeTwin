@@ -125,138 +125,428 @@ func pngURL(img image.Image) string {
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
 }
 
-// LensDensity ist das Ergebnis der Vorderabschnitts-OCT-Auswertung.
+// LensDensity ist das Ergebnis der Vorderabschnitts-OCT-Auswertung (Hornhaut und Linse).
+// Alle Dichten sind Grauwerte 0..1 über dem Kammerwasser (Signal hell gerechnet, auch wenn der Ausdruck invertiert ist).
 type LensDensity struct {
-	OK      bool    `json:"ok"`
-	Index   float64 `json:"index"`   // (I_Kern - I_Kammerwasser) / (I_Hornhaut - I_Kammerwasser)
-	Nuclear float64 `json:"nuclear"` // abgeleiteter Schweregrad 0..1
-	CorneaX int     `json:"corneaX"`
-	LensX0  int     `json:"lensX0"`
-	LensX1  int     `json:"lensX1"`
-	Overlay string  `json:"overlay"`
-	Note    string  `json:"note"`
+	OK       bool    `json:"ok"`
+	Index    float64 `json:"index"`   // (I_Kern - I_Kammerwasser) / (I_Hornhaut - I_Kammerwasser)
+	Nuclear  float64 `json:"nuclear"` // abgeleiteter Schweregrad 0..1
+	Inverted bool    `json:"inverted"`
+	Calipers []int   `json:"calipers"` // senkrechte Messlinien des Geräts (Pixel)
+	Source   string  `json:"source"`   // "Messlinien" | "Signal"
+
+	CorneaX  int `json:"corneaX"`  // Hornhautvorderfläche
+	CorneaX1 int `json:"corneaX1"` // Hornhautrückfläche
+	LensX0   int `json:"lensX0"`
+	LensX1   int `json:"lensX1"`
+	AxisY    int `json:"axisY"`
+
+	Aqueous   float64 `json:"aqueous"`
+	Cornea    float64 `json:"cornea"`    // Hornhaut, ganze Dicke
+	CorneaAnt float64 `json:"corneaAnt"` // vorderes Drittel
+	CorneaPos float64 `json:"corneaPost"`
+	NucAbs    float64 `json:"nucAbs"` // Linsenkern, nicht auf die Hornhaut bezogen (für trübe Hornhaut)
+	AntCortex float64 `json:"antCortex"`
+	PostZone  float64 `json:"postZone"` // hintere Rinde/Kapsel
+
+	Overlay string `json:"overlay"`
+	Note    string `json:"note"`
 }
 
-// AnalyzeAnteriorOCT schätzt die Kerndichte aus dem horizontalen Vorderabschnitts-Scan.
-// Annahme (IOLMaster 700): Strahlrichtung horizontal, Hornhaut auf der helleren Seite des Profils,
-// Linse als ausgedehnte Region erhöhter Rückstreuung. d0/d1: Kalibrierung Index → Schweregrad.
-func AnalyzeAnteriorOCT(g *Gray, d0, d1 float64) LensDensity {
-	res := LensDensity{}
-	// Zeilen mit horizontalen Artefaktlinien (Messstrahl/Fixierlinie) ausschließen
-	rowMean := make([]float64, g.H)
-	for y := 0; y < g.H; y++ {
-		s := 0.0
-		for x := 0; x < g.W; x++ {
-			s += g.V[y*g.W+x]
+// invert liefert das Bild mit hellem Signal auf dunklem Grund. Der Ausdruck des IOLMaster 700 zeigt die
+// OCT-Bilder invertiert (Signal dunkel auf Weiß).
+func normalizePolarity(g *Gray) (*Gray, bool) {
+	if percentile(g.V, 0.5) <= 0.5 {
+		return g, false
+	}
+	n := &Gray{W: g.W, H: g.H, V: make([]float64, len(g.V))}
+	for i, v := range g.V {
+		n.V[i] = 1 - v
+	}
+	return n, true
+}
+
+// findLines sucht dünne, durchgehende Linien (Messlinien des Geräts): Auch die dunkelsten Bildpunkte der Linie
+// sind heller als die Nachbarschaft. vertical: Spalten, sonst Zeilen. Rückgabe: Linienmitten.
+func findLines(g *Gray, vertical bool) []int {
+	n, m := g.W, g.H
+	if !vertical {
+		n, m = g.H, g.W
+	}
+	q := make([]float64, n)
+	buf := make([]float64, m)
+	for i := 0; i < n; i++ {
+		for k := 0; k < m; k++ {
+			if vertical {
+				buf[k] = g.V[k*g.W+i]
+			} else {
+				buf[k] = g.V[i*g.W+k]
+			}
 		}
-		rowMean[y] = s / float64(g.W)
+		q[i] = percentile(buf, 0.15)
 	}
-	med := percentile(rowMean, 0.5)
-	mad := 0.0
-	for _, v := range rowMean {
-		mad += math.Abs(v - med)
+	var out []int
+	for i := 4; i < n-4; i++ {
+		nb := math.Max(math.Min(q[i-4], q[i-3]), math.Min(q[i+3], q[i+4]))
+		if q[i]-nb > 0.25 && q[i] >= q[i-1] && q[i] > q[i+1] {
+			if len(out) == 0 || i-out[len(out)-1] > 3 {
+				out = append(out, i)
+			}
+		}
 	}
-	mad /= float64(len(rowMean))
+	return out
+}
+
+// eraseColumns ersetzt Messlinien durch die Umgebung, damit sie die Dichten nicht verfälschen.
+func eraseLines(g *Gray, cols []int) *Gray {
+	n := &Gray{W: g.W, H: g.H, V: append([]float64(nil), g.V...)}
+	for _, c := range cols {
+		for x := c - 1; x <= c+1; x++ {
+			for y := 0; y < g.H; y++ {
+				a, b := c-3, c+3
+				if a < 0 {
+					a = b
+				}
+				if b >= g.W {
+					b = a
+				}
+				if x >= 0 && x < g.W {
+					n.V[y*g.W+x] = 0.5 * (g.V[y*g.W+a] + g.V[y*g.W+b])
+				}
+			}
+		}
+	}
+	return n
+}
+
+// plausibleSegments prüft Hornhaut- und Linsengrenzen über Größenverhältnisse (Hornhautdicke : VKT : Linsendicke).
+func plausibleSegments(c0, c1, l0, l1 int) bool {
+	cct, acd, lt := float64(c1-c0), float64(l0-c0), float64(l1-l0)
+	return cct > 3 && acd/cct > 2.5 && acd/cct < 12 && lt/cct > 3.5 && lt/cct < 15 && lt/acd > 0.6 && lt/acd < 3.5
+}
+
+// AnalyzeAnteriorOCT segmentiert Hornhaut und Linse im horizontalen Vorderabschnitts-Scan (IOLMaster 700) und
+// bestimmt deren Rückstreuung. Bevorzugt werden die Messlinien des Geräts (Hornhaut vorn/hinten, Linse vorn/hinten);
+// fehlen sie, entscheidet das Signalprofil. d0/d1: Kalibrierung Index → Schweregrad.
+func AnalyzeAnteriorOCT(gIn *Gray, d0, d1 float64) LensDensity {
+	res := LensDensity{Calipers: []int{}}
+	raw, inv := normalizePolarity(gIn)
+	res.Inverted = inv
+	res.Calipers = append(res.Calipers, findLines(raw, true)...)
+	g := eraseLines(raw, res.Calipers)
+	// optische Achse: waagrechte Mess-/Fixierlinie, sonst Bildmitte
+	axis := g.H / 2
+	for _, y := range findLines(raw, false) {
+		if y > g.H/4 && y < g.H*3/4 {
+			axis = y
+			break
+		}
+	}
+	res.AxisY = axis
+	// Zeilenband beiderseits der Achse: Abstand zur Linie (Reflexstreifen) und zur Iris
 	var rows []int
-	for y := g.H / 5; y < g.H*4/5; y++ {
-		if rowMean[y] < med+3*mad+0.02 {
-			rows = append(rows, y)
+	lo, hi := int(math.Max(4, 0.05*float64(g.H))), int(math.Max(10, 0.14*float64(g.H)))
+	for d := lo; d <= hi; d++ {
+		for _, y := range []int{axis - d, axis + d} {
+			if y >= 0 && y < g.H {
+				rows = append(rows, y)
+			}
 		}
-	}
-	if len(rows) < 5 {
-		res.Note = "zu wenige auswertbare Zeilen"
-		return res
 	}
 	prof := make([]float64, g.W)
-	col := make([]float64, len(rows))
 	for x := 0; x < g.W; x++ {
-		for i, y := range rows {
-			col[i] = g.V[y*g.W+x]
+		for _, y := range rows {
+			prof[x] += g.V[y*g.W+x] / float64(len(rows))
 		}
-		prof[x] = percentile(col, 0.5)
 	}
-	ps := smooth1(prof, 2)
+	ps := smooth1(prof, 1)
 	bg := percentile(ps, 0.10)
-	mx := percentile(ps, 0.995)
+	mx := percentile(ps, 0.99)
 	if mx-bg < 0.05 {
 		res.Note = "Bild ohne ausreichenden Kontrast"
 		return res
 	}
-	// Hornhaut: erstes deutliches Maximum vom Rand mit der hellsten Spitze her
-	thrC := bg + 0.45*(mx-bg)
-	cx := -1
-	for x := 0; x < g.W; x++ {
-		if ps[x] > thrC {
-			cx = x
-			for x+1 < g.W && ps[x+1] >= ps[x] {
-				x++
-				cx = x
+	// Regionen über dem Hintergrund (Bildrand ausgenommen)
+	thr := bg + math.Max(0.03, 0.10*(mx-bg))
+	type seg struct{ a, b int }
+	var segs []seg
+	gap := g.W / 80
+	for x := 3; x < g.W-3; x++ {
+		if ps[x] <= thr {
+			continue
+		}
+		if n := len(segs); n > 0 && x-segs[n-1].b <= gap {
+			segs[n-1].b = x
+		} else {
+			segs = append(segs, seg{x, x})
+		}
+	}
+	var wide []seg
+	for _, s := range segs {
+		if s.b-s.a >= 4 {
+			wide = append(wide, s)
+		}
+	}
+	// 1. Messlinien des Geräts
+	for i := 0; i+3 < len(res.Calipers) && res.Source == ""; i++ {
+		c := res.Calipers[i : i+4]
+		if plausibleSegments(c[0], c[1], c[2], c[3]) {
+			res.CorneaX, res.CorneaX1, res.LensX0, res.LensX1 = c[0], c[1], c[2], c[3]
+			res.Source = "Messlinien"
+		}
+	}
+	// 2. Signalprofil: Hornhaut = erste Region, Linse = breiteste Region dahinter
+	if res.Source == "" {
+		if len(wide) < 2 {
+			res.Note = "Hornhaut und Linse nicht eindeutig abgrenzbar"
+			return res
+		}
+		best := wide[1]
+		for _, s := range wide[1:] {
+			if s.b-s.a > best.b-best.a {
+				best = s
 			}
-			break
 		}
+		if best.b-best.a < g.W/12 {
+			res.Note = "Linse nicht eindeutig abgrenzbar"
+			return res
+		}
+		res.CorneaX, res.CorneaX1, res.LensX0, res.LensX1 = wide[0].a, wide[0].b, best.a, best.b
+		res.Source = "Signal"
 	}
-	if cx < 0 {
-		res.Note = "Hornhaut nicht gefunden"
+	zone := func(a, b, f0, f1 float64) float64 {
+		x0, x1 := int(math.Round(a+f0*(b-a))), int(math.Round(a+f1*(b-a)))
+		if x1 <= x0 {
+			x1 = x0 + 1
+		}
+		s, n := 0.0, 0.0
+		for x := x0; x < x1 && x < g.W; x++ {
+			s += prof[x]
+			n++
+		}
+		return s / n
+	}
+	c0, c1, l0, l1 := float64(res.CorneaX), float64(res.CorneaX1), float64(res.LensX0), float64(res.LensX1)
+	aq := zone(c1, l0, 0.3, 0.7)
+	res.Aqueous = aq
+	// außerhalb der Achse ist die Hornhaut nach hinten gekrümmt: Rand der Zone meiden
+	res.Cornea = zone(c0, c1, 0.2, 0.9) - aq
+	res.CorneaAnt = zone(c0, c1, 0.15, 0.4) - aq
+	res.CorneaPos = zone(c0, c1, 0.7, 0.95) - aq
+	res.NucAbs = zone(l0, l1, 0.3, 0.7) - aq
+	res.AntCortex = zone(l0, l1, 0.05, 0.2) - aq
+	res.PostZone = zone(l0, l1, 0.85, 0.97) - aq
+	if res.Cornea <= 0.02 {
+		res.Note = "ungültige Intensitäten (kein Hornhautsignal)"
 		return res
 	}
-	iCornea := ps[cx]
-	// Linse: längste zusammenhängende Region oberhalb bg + 0.12·(mx-bg) hinter der Hornhaut
-	thrL := bg + 0.12*(mx-bg)
-	bestA, bestB := -1, -1
-	start := -1
-	// zunächst Hornhautregion verlassen
-	x := cx
-	for x < g.W && ps[x] > thrL {
-		x++
-	}
-	cEnd := x
-	for ; x <= g.W; x++ {
-		in := x < g.W && ps[x] > thrL
-		if in && start < 0 {
-			start = x
-		}
-		if !in && start >= 0 {
-			if x-start > bestB-bestA {
-				bestA, bestB = start, x-1
-			}
-			start = -1
-		}
-	}
-	if bestA < 0 || bestB-bestA < g.W/12 {
-		res.Note = "Linse nicht eindeutig abgrenzbar"
-		return res
-	}
-	aq := bg
-	if bestA-cEnd > 3 {
-		aq = percentile(ps[cEnd:bestA], 0.5)
-	}
-	n0 := bestA + (bestB-bestA)/4
-	n1 := bestB - (bestB-bestA)/4
-	sum := 0.0
-	for x := n0; x <= n1; x++ {
-		sum += ps[x]
-	}
-	iNuc := sum / float64(n1-n0+1)
-	den := iCornea - aq
-	if den <= 0 {
-		res.Note = "ungültige Intensitäten"
-		return res
-	}
-	res.Index = (iNuc - aq) / den
+	res.Index = res.NucAbs / res.Cornea
 	res.Nuclear = math.Max(0, math.Min(1, (res.Index-d0)/(d1-d0)))
-	res.CorneaX, res.LensX0, res.LensX1 = cx, bestA, bestB
 	res.OK = true
-	o := overlay(g)
-	vline(o, cx, color.RGBA{37, 125, 224, 255})
-	vline(o, bestA, color.RGBA{0, 184, 148, 255})
-	vline(o, bestB, color.RGBA{0, 184, 148, 255})
-	for y := 0; y < g.H; y += 6 {
-		for x := n0; x <= n1; x++ {
-			o.SetRGBA(x, y, color.RGBA{244, 114, 48, 255})
+	o := overlay(gIn)
+	for _, x := range []int{res.CorneaX, res.CorneaX1} {
+		vline(o, x, color.RGBA{37, 125, 224, 255})
+	}
+	for _, x := range []int{res.LensX0, res.LensX1} {
+		vline(o, x, color.RGBA{0, 184, 148, 255})
+	}
+	for _, y := range []int{axis - hi, axis - lo, axis + lo, axis + hi} {
+		for x := int(l0 + 0.3*(l1-l0)); x <= int(l0+0.7*(l1-l0)); x++ {
+			if y >= 0 && y < g.H {
+				o.SetRGBA(x, y, color.RGBA{244, 114, 48, 255})
+			}
 		}
 	}
 	res.Overlay = pngURL(o)
-	res.Note = fmt.Sprintf("Hornhaut bei x=%d, Linse x=%d…%d; Kernsignal %.2f relativ zur Hornhaut", cx, bestA, bestB, res.Index)
+	res.Note = fmt.Sprintf("%s: Hornhaut x=%d…%d, Linse x=%d…%d; Kernsignal %.2f relativ zur Hornhaut", res.Source, res.CorneaX, res.CorneaX1, res.LensX0, res.LensX1, res.Index)
+	return res
+}
+
+// ScaleCheck vergleicht die Segmentgrenzen mit den gedruckten Messwerten: Der Maßstab (mm/px) aus VKT und
+// Linsendicke muss übereinstimmen. Rückgabe: Maßstab, relative Abweichung, Hornhautdicke aus dem Bild (µm).
+func (l LensDensity) ScaleCheck(b Biometry) (mmPerPx, dev, cctUm float64, ok bool) {
+	if !l.OK || b.ACD <= 1 || b.LT <= 1 {
+		return 0, 0, 0, false
+	}
+	acd, lt := float64(l.LensX0-l.CorneaX), float64(l.LensX1-l.LensX0)
+	mmPerPx = (b.ACD + b.LT) / (acd + lt)
+	dev = math.Abs(b.ACD/acd-b.LT/lt) / mmPerPx
+	return mmPerPx, dev, 1000 * mmPerPx * float64(l.CorneaX1-l.CorneaX), true
+}
+
+// FoveaResult: Kennwerte des Fixations-OCT (kurzer Foveascan). Nur Hinweise, keine Diagnostik; Längen relativ
+// zur Netzhautdicke, weil der Ausdruck keinen Maßstab trägt.
+type FoveaResult struct {
+	OK       bool    `json:"ok"`
+	ThickPx  float64 `json:"thickPx"`  // mittlere Dicke ILM–RPE
+	PitRel   float64 `json:"pitRel"`   // Foveamulde: 1 − Dicke zentral / Dicke am Rand (≤ 0: Mulde fehlt)
+	DarkFrac float64 `json:"darkFrac"` // Anteil signalarmer Bildpunkte in der Netzhaut (Zysten, Flüssigkeit)
+	RPERough float64 `json:"rpeRough"` // Unruhe des RPE (SD zur Parabel, relativ zur Dicke)
+	Contrast float64 `json:"contrast"` // Signal Netzhaut − Glaskörper
+	Inverted bool    `json:"inverted"`
+	Overlay  string  `json:"overlay"`
+	Note     string  `json:"note"`
+}
+
+// AnalyzeFovea segmentiert innere Grenzmembran und RPE im Fixationsbild.
+func AnalyzeFovea(gIn *Gray) FoveaResult {
+	res := FoveaResult{}
+	raw, inv := normalizePolarity(gIn)
+	res.Inverted = inv
+	W, H := raw.W, raw.H
+	if W < 40 || H < 60 {
+		res.Note = "Bild zu klein"
+		return res
+	}
+	// glätten (Speckle): 9 × 3 Pixel
+	b := &Gray{W: W, H: H, V: make([]float64, W*H)}
+	for y := 0; y < H; y++ {
+		for x := 0; x < W; x++ {
+			s := 0.0
+			for dy := -1; dy <= 1; dy++ {
+				for dx := -4; dx <= 4; dx++ {
+					s += raw.at(x+dx, y+dy)
+				}
+			}
+			b.V[y*W+x] = s / 27
+		}
+	}
+	// RPE: hellste Zeile je Spalte, stetig verfolgt ab der hellsten Zeile des ganzen Bildes
+	rowMean := make([]float64, H)
+	for y := range rowMean {
+		for x := 0; x < W; x++ {
+			rowMean[y] += b.V[y*W+x] / float64(W)
+		}
+	}
+	y0 := 0
+	for y := 3; y < H-3; y++ {
+		if rowMean[y] > rowMean[y0] {
+			y0 = y
+		}
+	}
+	vit := percentile(rowMean[:int(math.Max(4, 0.6*float64(y0)))], 0.5)
+	peak := rowMean[y0]
+	res.Contrast = peak - vit
+	if y0 < H/8 || res.Contrast < 0.12 {
+		res.Note = "Netzhaut nicht erkennbar"
+		return res
+	}
+	rpe, ilm := make([]float64, W), make([]float64, W)
+	track := func(x, from int) int {
+		best, bv := from, -1.0
+		for y := from - 5; y <= from+5; y++ {
+			if y > 1 && y < H-1 && b.V[y*W+x]-0.004*math.Abs(float64(y-from)) > bv {
+				bv, best = b.V[y*W+x]-0.004*math.Abs(float64(y-from)), y
+			}
+		}
+		return best
+	}
+	mid := W / 2
+	start := y0
+	for y := y0 - H/8; y <= y0+H/8; y++ {
+		if y > 1 && y < H-1 && b.V[y*W+mid] > b.V[start*W+mid] {
+			start = y
+		}
+	}
+	cur := start
+	for x := mid; x < W; x++ {
+		cur = track(x, cur)
+		rpe[x] = float64(cur)
+	}
+	cur = start
+	for x := mid; x >= 0; x-- {
+		cur = track(x, cur)
+		rpe[x] = float64(cur)
+	}
+	rpe = smooth1(rpe, 3)
+	thr := vit + 0.35*(peak-vit)
+	for x := 0; x < W; x++ {
+		// von oben: erster Punkt, ab dem das Signal über 4 Zeilen anhält
+		y := 1
+		for ; y < int(rpe[x])-1; y++ {
+			n := 0
+			for k := 0; k < 4; k++ {
+				if b.at(x, y+k) > thr {
+					n++
+				}
+			}
+			if n == 4 {
+				break
+			}
+		}
+		ilm[x] = float64(y)
+	}
+	ilm = smooth1(ilm, 4)
+	th := make([]float64, W)
+	for x := range th {
+		th[x] = rpe[x] - ilm[x]
+		res.ThickPx += th[x] / float64(W)
+	}
+	if res.ThickPx < 4 {
+		res.Note = "Netzhautdicke nicht messbar"
+		return res
+	}
+	m := W / 20
+	edge := 0.5 * (percentile(th[m:m+W/8], 0.5) + percentile(th[W-m-W/8:W-m], 0.5))
+	cen := edge
+	for x := W * 3 / 10; x < W*7/10; x++ {
+		if v := percentile(th[x-3:x+4], 0.5); v < cen {
+			cen = v
+		}
+	}
+	res.PitRel = 1 - cen/edge
+	// signalarme Areale zwischen ILM und RPE
+	var in []float64
+	for x := m; x < W-m; x++ {
+		for y := int(ilm[x]) + 3; y < int(rpe[x])-3; y++ {
+			in = append(in, b.V[y*W+x])
+		}
+	}
+	if len(in) > 0 {
+		n := 0
+		for _, v := range in {
+			if v < vit+0.2*(peak-vit) {
+				n++
+			}
+		}
+		res.DarkFrac = float64(n) / float64(len(in))
+	}
+	// RPE gegen Parabel
+	var s [5]float64
+	var t [3]float64
+	for x := m; x < W-m; x++ {
+		u := 2*float64(x)/float64(W) - 1
+		p := 1.0
+		for k := 0; k < 5; k++ {
+			s[k] += p
+			if k < 3 {
+				t[k] += p * rpe[x]
+			}
+			p *= u
+		}
+	}
+	det := func(a, b, c, d, e, f, g, h, i float64) float64 { return a*(e*i-f*h) - b*(d*i-f*g) + c*(d*h-e*g) }
+	if D := det(s[0], s[1], s[2], s[1], s[2], s[3], s[2], s[3], s[4]); math.Abs(D) > 1e-9 {
+		a := det(t[0], s[1], s[2], t[1], s[2], s[3], t[2], s[3], s[4]) / D
+		bb := det(s[0], t[0], s[2], s[1], t[1], s[3], s[2], t[2], s[4]) / D
+		c := det(s[0], s[1], t[0], s[1], s[2], t[1], s[2], s[3], t[2]) / D
+		q, n := 0.0, 0.0
+		for x := m; x < W-m; x++ {
+			u := 2*float64(x)/float64(W) - 1
+			r := rpe[x] - (a + bb*u + c*u*u)
+			q += r * r
+			n++
+		}
+		res.RPERough = math.Sqrt(q/n) / res.ThickPx
+	}
+	res.OK = true
+	o := overlay(gIn)
+	for x := 0; x < W; x++ {
+		o.SetRGBA(x, int(ilm[x]), color.RGBA{37, 125, 224, 255})
+		o.SetRGBA(x, int(rpe[x]), color.RGBA{244, 114, 48, 255})
+	}
+	res.Overlay = pngURL(o)
+	res.Note = fmt.Sprintf("Netzhaut %.0f px dick, Foveamulde %.0f %%, signalarm %.0f %%", res.ThickPx, 100*res.PitRel, 100*res.DarkFrac)
 	return res
 }
 
@@ -304,7 +594,6 @@ func AnalyzeFrontal(g *Gray, wtw float64) PupilResult {
 		}
 	}
 	dark := best
-	led := percentile(g.V, 0.995)
 	// Iris-Referenz: Median eines Rings um den Startpunkt
 	var ring []float64
 	for a := 0; a < 72; a++ {
@@ -317,25 +606,25 @@ func AnalyzeFrontal(g *Gray, wtw float64) PupilResult {
 	thr := dark + 0.5*(iris-dark)
 	cx, cy := float64(sx), float64(sy)
 	var rp float64
-	for it := 0; it < 3; it++ {
+	for it := 0; it < 6; it++ {
 		var radii []float64
 		var ex, ey float64
 		for a := 0; a < 90; a++ {
 			ang := float64(a) * 2 * math.Pi / 90
-			// Rand = erster Punkt, ab dem 8 von 9 Folgepunkten heller als die Schwelle sind
-			// (kurze LED-Reflexe in der Pupille werden so übersprungen)
+			// Rand = erster Punkt, ab dem es über eine längere Strecke hell bleibt. LED-Reflexe in der Pupille
+			// werden übersprungen, weil dahinter wieder dunkle Pupille folgt.
+			run := math.Max(9, float64(g.H)/12)
 			for r := 1.0; r < float64(g.H)/2; r++ {
-				if v0 := g.atf(cx+r*math.Cos(ang), cy+r*math.Sin(ang)); v0 <= thr {
+				if g.atf(cx+r*math.Cos(ang), cy+r*math.Sin(ang)) <= thr {
 					continue
 				}
-				above := 0
-				for k := 0.0; k < 9; k++ {
-					v := g.atf(cx+(r+k)*math.Cos(ang), cy+(r+k)*math.Sin(ang))
-					if v > thr && v < 0.8*led+0.2*iris {
+				above := 0.0
+				for k := 0.0; k < run; k++ {
+					if b.atf(cx+(r+k)*math.Cos(ang), cy+(r+k)*math.Sin(ang)) > thr {
 						above++
 					}
 				}
-				if above >= 8 {
+				if above >= 0.9*run {
 					rr := r - 0.25
 					radii = append(radii, rr)
 					ex += cx + rr*math.Cos(ang)

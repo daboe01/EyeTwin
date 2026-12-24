@@ -188,6 +188,12 @@ func main() {
 				v := iolm.AnalyzeAnteriorOCT(g, req.D0, req.D1)
 				ld = &v
 				out["lens"] = v
+				if s, dev, cct, ok := v.ScaleCheck(bio); ok {
+					out["octScale"] = map[string]float64{"mmPerPx": s, "deviation": dev, "cctUm": cct}
+					if dev > 0.1 {
+						warns = append(warns, fmt.Sprintf("Vorderabschnitts-OCT: Segmentgrenzen passen nicht zu den gedruckten Messwerten (Abweichung %.0f %%)", 100*dev))
+					}
+				}
 				if !v.OK {
 					warns = append(warns, "Vorderabschnitts-OCT: "+v.Note)
 				}
@@ -228,7 +234,13 @@ func main() {
 			}
 		}
 		if req.Fovea != "" {
-			out["foveaNote"] = "Das Makula-OCT wird nur angezeigt: retinale Veränderungen sind nicht Teil des optischen Modells und begrenzen den Visus zusätzlich."
+			note := "Retinale Veränderungen sind nicht Teil des optischen Modells und begrenzen den Visus zusätzlich."
+			if g, err := iolm.DecodeGray(req.Fovea); err == nil {
+				v := iolm.AnalyzeFovea(g)
+				out["foveaScan"] = v
+				note = v.Note + ". " + note
+			}
+			out["foveaNote"] = note
 		}
 		out["config"] = cfg
 		out["changes"] = changes

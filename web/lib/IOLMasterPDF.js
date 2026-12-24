@@ -75,7 +75,15 @@
                 var c2 = document.createElement("canvas");
                 c2.width = w; c2.height = h;
                 c2.getContext("2d").drawImage(canvas, x0, y0, w, h, 0, 0, w, h);
+                // Median-Helligkeit: das Keratometriebild ist fast weiß mit dunklen Punkten
+                var c3 = document.createElement("canvas");
+                c3.width = c3.height = 40;
+                c3.getContext("2d").drawImage(c2, 0, 0, 40, 40);
+                var px = c3.getContext("2d").getImageData(0, 0, 40, 40).data, g = [];
+                for (var q = 0; q < px.length; q += 4) g.push(px[q]);
+                g.sort(function (u, v) { return u - v; });
                 res.images.push({
+                    median: g[g.length >> 1],
                     dataUrl: c2.toDataURL("image/png"), w: w, h: h,
                     x: x0 / canvas.width, y: y0 / canvas.height, rw: w / canvas.width, rh: h / canvas.height,
                     side: (x0 + w / 2) < canvas.width / 2 ? "links" : "rechts", page: n
@@ -90,7 +98,7 @@
         var a = img.w / img.h;
         if (a > 2.0) return "anterior";
         if (a < 0.85) return "fovea";
-        return "frontal";
+        return img.median > 215 ? "keratometrie" : "frontal";
     }
 
     window.AZPdf = {

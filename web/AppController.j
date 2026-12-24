@@ -1690,7 +1690,7 @@ var AZLabelFont = nil;
     var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 1040, 1120)];
     var y = 10;
 
-    var intro = [CPTextField labelWithTitle:@"IOLMaster-700-Ausdruck (PDF) oder einzelne Kontrollbilder laden. Biometrie wird aus dem Text gelesen; das Vorderabschnitts-OCT liefert einen Linsendichte-Index (→ Kernkatarakt), das Frontalbild den Pupillendurchmesser (Maßstab über WTW). Das Makula-OCT wird nur angezeigt. Bildzuordnung und Zuschnitt werden im Browser gespeichert."];
+    var intro = [CPTextField labelWithTitle:@"IOLMaster-700-Ausdruck (PDF) oder einzelne Kontrollbilder laden. Biometrie wird aus dem Text gelesen; das Vorderabschnitts-OCT liefert einen Linsendichte-Index (→ Kernkatarakt), das Frontalbild den Pupillendurchmesser (Maßstab über WTW). Das Makula-OCT liefert nur Hinweise (Foveamulde, signalarme Areale). Bildzuordnung und Zuschnitt werden im Browser gespeichert."];
     [intro setLineBreakMode:CPLineBreakByWordWrapping];
     [intro setFrame:CGRectMake(10, y, 1010, 54)];
     [intro setTextColor:[CPColor colorWithHexString:@"444444"]];
@@ -1999,7 +1999,7 @@ var AZLabelFont = nil;
     if (r.pupil)
         setOv("frontal", r.pupil.overlay, r.pupil.ok ? ("Pupille " + AZFmt(r.pupil.pupilMm, 2) + " mm\n" + r.pupil.note) : r.pupil.note);
     if (r.foveaNote)
-        setOv("fovea", iolmRoles.fovea.data, r.foveaNote);
+        setOv("fovea", (r.foveaScan && r.foveaScan.ok) ? r.foveaScan.overlay : iolmRoles.fovea.data, r.foveaNote);
     var t = "Biometrie (aus PDF-Text):\n";
     var keys = [["al", "AL (mm)", 2], ["acd", "ACD (mm)", 2], ["lt", "LT (mm)", 2], ["cct", "CCT (µm)", 0], ["wtw", "WTW (mm)", 1], ["k1", "K1 (dpt)", 2], ["k1Axis", "K1 Achse", 0], ["k2", "K2 (dpt)", 2], ["k2Axis", "K2 Achse", 0], ["tk1", "TK1 (dpt)", 2], ["tk2", "TK2 (dpt)", 2]];
     var od = r.biometry && r.biometry.OD, os = r.biometry && r.biometry.OS;

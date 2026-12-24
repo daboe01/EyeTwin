@@ -1376,9 +1376,9 @@ maschinellem Lernen von Arens et al.\ (2026), in dem die drei Kontrollbilder als
 \toprule
 \textbf{Quelle} & \textbf{Verwendung im Modell}\\\midrule\endhead
 PDF-Text & AL, ACD, LT, CCT, WTW, K1/K2 mit Achsen, Linsenstatus (LS), Refraktion (Ref) $\rightarrow$ Geometrie\\
-Vorderabschnitts-OCT & Rückstreuung des Linsenkerns relativ zu Hornhaut und Kammerwasser $\rightarrow$ Linsendichte-Index $\rightarrow$ Kernkatarakt\\
+Vorderabschnitts-OCT & Grenzen von Hornhaut und Linse, Rückstreuung von Hornhaut, vorderer Rinde, Kern und hinterer Zone; Kern relativ zur Hornhaut $\rightarrow$ Linsendichte-Index $\rightarrow$ Kernkatarakt\\
 Frontalbild & Pupillenrand (LED-Reflexe werden übersprungen) und Limbus; Maßstab über WTW $\rightarrow$ Pupillendurchmesser\\
-Makula-OCT & nur Anzeige; retinale Pathologie ist nicht Teil des optischen Modells\\
+Makula-OCT & innere Grenzmembran und RPE, Foveamulde und signalarme Areale als Hinweis; retinale Pathologie ist nicht Teil des optischen Modells\\
 Refraktion & optional: Kalibrierung der Linsenbrechkraft, sodass das Modell die gemessene Refraktion reproduziert\\
 \bottomrule
 \end{longtable}
@@ -1391,7 +1391,7 @@ extrahierte Text und die zugeschnittenen Bilder (lokal).
   \item Im Reiter \ui{Auge} \ui{IOLMaster-Ausdruck importieren \dots} wählen, dann \ui{PDF-Ausdruck laden \dots} wählen.
   \item Die Seite mit den meisten Biometriebegriffen wird erkannt; ihr Text erscheint unten (links/rechts getrennt).
   \item Für jede der drei Bildrollen wird automatisch ein eingebettetes Bild vorgeschlagen
-        (breit $\rightarrow$ OCT, hoch $\rightarrow$ Makula, sonst Frontalbild; Spalte links/rechts $\rightarrow$ Auge).
+        (breit $\rightarrow$ OCT, hoch $\rightarrow$ Makula, sonst Frontalbild, das fast weiße Keratometriebild ausgenommen; Spalte links/rechts $\rightarrow$ Auge).
         Bei Bedarf im Auswahlfeld ein anderes Bild oder \enquote{Seite (ganz)} wählen und mit
         \ui{x von/bis}, \ui{y von/bis} (Prozent) zuschneiden. Alternativ über \ui{Bilddatei \dots} ein
         einzelnes Bild laden.
@@ -1428,6 +1428,15 @@ Layout genügt die Einrichtung einmal.
         Brunescence $= 0{,}7\,N$.
 \end{itemize}
 
+\section{Segmentierung}
+Der Ausdruck zeigt die OCT-Bilder \emph{invertiert} (Signal dunkel auf Weiß); die Polarität wird automatisch erkannt.
+Die senkrechten Messlinien des Geräts markieren Hornhautvorder- und -rückfläche sowie Linsenvorder- und -rückfläche. Sie
+werden bevorzugt verwendet, wenn die Abstände zueinander passen; sonst entscheidet das Signalprofil neben der optischen
+Achse. Zur Kontrolle wird der Maßstab aus den gedruckten Werten für ACD und LT verglichen; weichen beide um mehr als
+10\,\% voneinander ab, erscheint eine Warnung. Neben dem Index gibt es die \emph{absolute} Kerndichte: Bei trüber
+Hornhaut (Fuchs-Dystrophie) ist der Bezug auf das Hornhautsignal irreführend, weil der Index dann zu klein wird
+(Tests \texttt{TestPrintedOCT}, \texttt{TestFovea}).
+
 \section{Erkannte Schreibweisen}
 Der Textparser erkennt u.\,a.\ \texttt{AL: 23,77 mm}, \texttt{ACD: 3,25 mm}, \texttt{LT: 4,41 mm},
 \texttt{CCT: 553 µm}, \texttt{WTW: 11,9 mm} (auch WZW, Weiß-zu-Weiß), \texttt{K1: 42,65 D @ 6°} (auch als Radius in mm),
@@ -1435,11 +1444,11 @@ Der Textparser erkennt u.\,a.\ \texttt{AL: 23,77 mm}, \texttt{ACD: 3,25 mm}, \te
 sowie die Augenbezeichnungen OD/OS, rechts/links.
 
 \begin{achtung}[Validierungsstand]
-Der Import wurde nur mit einem \emph{synthetischen} Testausdruck (\texttt{testdata/}) entwickelt.
+Der Import wurde mit einem \emph{synthetischen} Testausdruck (\texttt{testdata/}) entwickelt. Die Segmentierung wurde zusätzlich an \emph{einem} echten, veröffentlichten Bild (Arens et al.\ 2026, Abbildung~1) geprüft.
 Layout, Bildaufteilung und Beschriftung echter Ausdrucke hängen von Geräte- und Softwareversion ab und
 müssen an anonymisierten Berichten geprüft werden. Der Linsendichte-Index stammt aus komprimierten
-PDF-Bildern und ist uneinheitlich skaliert; $d_0$ und $d_1$ sollten an eigenen Daten (z.\,B.\ LOCS III,
-Visus) kalibriert werden.
+PDF-Bildern und ist uneinheitlich skaliert; $d_0$ und $d_1$ sind nicht kalibriert; im echten Bild lag der Index bei 0,58 und damit über $d_1$, der Kerngrad wäre also zu hoch. Beide müssen
+an eigenen Daten kalibriert werden (z.\,B.\ LOCS III, Visus).
 \end{achtung}
 
 % =====================================================================================
@@ -1686,7 +1695,7 @@ IOLMaster-Bildanalyse (synthetisch) & Pupille 3,12\,mm (Soll 3,15\,mm); OCT-Inde
         deshalb unterschätzt.
   \item \textbf{IOL-Geometrie:} Radien und Mittendicke folgen aus Brechkraft, Index und Formfaktor, nicht aus
         Herstellerdaten.
-  \item \textbf{IOLMaster-Import:} nur mit synthetischen Daten geprüft (Kapitel~\ref{kap:iolmaster}).
+  \item \textbf{IOLMaster-Import:} mit synthetischen Daten und einem echten Bild geprüft (Kapitel~\ref{kap:iolmaster}).
   \item \textbf{Editor:} Karten liegen in der Aufsicht (kein freies 3D-Volumen); die Tiefe einer Trübung innerhalb des
         Stromas ist optisch nahezu ohne Bedeutung. Die Werte der Befund-Vorlagen sind Startwerte.
 \end{itemize}
@@ -1767,7 +1776,7 @@ IOL-Designs im Schlüssel \cfg{design}: \texttt{monofocal}, \texttt{diff\_bifoca
 \texttt{optics} & Vektoren, Flächen (Bikonik, Karten, Überblendung), Medien (Cauchy, GRIN), Raytracing, Zufallsfelder, Guttae\\
 \texttt{eye} & Konfiguration und Standardwerte, Modellaufbau, IOL-Designs, Katarakt, Kartenimport\\
 \texttt{sim} & Pupillen, Wellenfront, PSF, Faltung, Zernike, Refraktion, MTF, Visus, Defokuskurve, SVG-Grafiken, Tests\\
-\texttt{iolm} & IOLMaster: Textparser, OCT-Linsendichte, Pupillen-/Limbuserkennung, Übernahme\\
+\texttt{iolm} & IOLMaster: Textparser, Segmentierung von Hornhaut, Linse und Fovea, Pupillen-/Limbuserkennung, Übernahme\\
 \texttt{iolcon} & IOLCon-XML und hinterlegte Linsen\\
 \texttt{cornoct} & Hornhaut-OCT: Segmentierung, Brechungskorrektur, Dickenkarte\\
 \texttt{docs/werkzeuge} & \texttt{abbildungen.py} (Bildschirmfotos) und \texttt{handbuch\_daten.py} (Tabellen dieses Handbuchs aus der laufenden Anwendung)\\

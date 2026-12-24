@@ -3,7 +3,7 @@
 
 // Package iolm liest IOLMaster-700-Ausdrucke (Text + Kontrollbilder) und überführt sie physikalisch
 // in das Augenmodell: Biometrie → Geometrie, Vorderabschnitts-OCT → Linsentrübung,
-// Frontalbild → Pupillendurchmesser. Das Makula-OCT wird nur angezeigt.
+// Frontalbild → Pupillendurchmesser, Fixations-OCT → Kennwerte der Fovea (nur Hinweise).
 package iolm
 
 import (

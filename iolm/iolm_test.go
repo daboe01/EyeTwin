@@ -82,3 +82,116 @@ func TestOCT(t *testing.T) {
 		t.Logf("Kern %.2f → Index %.3f Grad %.2f ok=%v %s", nuc, r.Index, r.Nuclear, r.OK, r.Note)
 	}
 }
+
+// printOCT bildet den Ausdruck des IOLMaster 700 nach: Signal dunkel auf Weiß, Messlinien, Achsenreflex, Iris.
+func printOCT(cct, acd, lt, nuc, cornea float64, calipers bool, seed int64) (*Gray, [4]float64) {
+	W, H, px := 1187, 232, 40.0
+	rng := rand.New(rand.NewSource(seed))
+	c0 := 44.0
+	c1, l0 := c0+cct*px, c0+acd*px
+	l1 := l0 + lt*px
+	g := &Gray{W: W, H: H, V: make([]float64, W*H)}
+	for y := 0; y < H; y++ {
+		dy := float64(y) - float64(H)/2
+		for x := 0; x < W; x++ {
+			fx, v := float64(x), 0.02*math.Abs(rng.NormFloat64())
+			b := dy * dy / 420
+			if fx >= c0+b && fx < c1+b {
+				v = cornea + 0.05*rng.NormFloat64()
+			}
+			if fx >= l0+b/2 && fx < l1-b/3 && math.Abs(dy) < 46 {
+				u := (fx - l0) / (l1 - l0)
+				v = nuc
+				if u < 0.22 {
+					v = 0.7
+				} else if u > 0.86 {
+					v = 0.42
+				}
+				v += 0.05 * rng.NormFloat64()
+			}
+			if math.Abs(fx-l0) < 9 && math.Abs(dy) > 46 && math.Abs(dy) < 90 {
+				v = 0.95 // Iris
+			}
+			if math.Abs(dy) < 1.5 {
+				v = math.Max(v, 0.9)
+			}
+			if calipers {
+				for _, c := range []float64{c0, c1, l0, l1, 1008} {
+					if x == int(c) {
+						v = math.Max(v, 0.78)
+					}
+				}
+			}
+			g.V[y*W+x] = 1 - math.Max(0, math.Min(1, v))
+		}
+	}
+	return g, [4]float64{c0, c1, l0, l1}
+}
+
+// TestPrintedOCT: Segmentierung im Stil des echten Ausdrucks (invertiert), mit und ohne Messlinien.
+func TestPrintedOCT(t *testing.T) {
+	for _, cal := range []bool{true, false} {
+		last := -1.0
+		for i, nuc := range []float64{0.15, 0.3, 0.45, 0.6} {
+			g, w := printOCT(0.55, 3.2, 4.5, nuc, 0.68, cal, int64(i))
+			r := AnalyzeAnteriorOCT(g, 0.05, 0.5)
+			if !r.OK || !r.Inverted {
+				t.Fatalf("nicht erkannt: %s", r.Note)
+			}
+			for k, v := range []int{r.CorneaX, r.CorneaX1, r.LensX0, r.LensX1} {
+				if math.Abs(float64(v)-w[k]) > 5 {
+					t.Errorf("Messlinien=%v Grenze %d: %d statt %.0f", cal, k, v, w[k])
+				}
+			}
+			if math.Abs(r.NucAbs-nuc) > 0.04 || r.NucAbs <= last {
+				t.Errorf("Kerndichte %.2f statt %.2f", r.NucAbs, nuc)
+			}
+			last = r.NucAbs
+			_, dev, cct, ok := r.ScaleCheck(Biometry{ACD: 3.2, LT: 4.5})
+			if !ok || dev > 0.05 || math.Abs(cct-550) > 90 {
+				t.Errorf("Maßstab: Abweichung %.3f, CCT %.0f", dev, cct)
+			}
+			t.Logf("Messlinien=%v Kern %.2f → %.3f, CCT %.0f µm (%s)", cal, nuc, r.NucAbs, cct, r.Source)
+		}
+	}
+	// trübe Hornhaut: der auf die Hornhaut bezogene Index sinkt, die absolute Dichte bleibt
+	a, _ := printOCT(0.55, 3.2, 4.5, 0.4, 0.5, true, 9)
+	b, _ := printOCT(0.55, 3.2, 4.5, 0.4, 0.85, true, 9)
+	ra, rb := AnalyzeAnteriorOCT(a, 0.05, 0.5), AnalyzeAnteriorOCT(b, 0.05, 0.5)
+	if ra.Index <= rb.Index || math.Abs(ra.NucAbs-rb.NucAbs) > 0.02 {
+		t.Errorf("Bezug auf die Hornhaut: Index %.2f/%.2f, absolut %.2f/%.2f", ra.Index, rb.Index, ra.NucAbs, rb.NucAbs)
+	}
+}
+
+// TestFovea: Mulde erkannt, fehlende Mulde und Zyste unterscheidbar.
+func TestFovea(t *testing.T) {
+	mk := func(pit float64, cyst bool) *Gray {
+		W, H := 166, 320
+		rng := rand.New(rand.NewSource(4))
+		g := &Gray{W: W, H: H, V: make([]float64, W*H)}
+		for y := 0; y < H; y++ {
+			for x := 0; x < W; x++ {
+				u := 2*float64(x)/float64(W) - 1
+				v, fy := 0.05, float64(y)
+				switch ilm := 122 + pit*math.Exp(-u*u/0.25); {
+				case fy >= 166:
+					v = math.Max(0.1, 0.55*math.Exp(-(fy-166)/60))
+				case fy >= 155:
+					v = 0.92
+				case fy > ilm:
+					v = 0.5
+				}
+				if cyst && math.Pow((float64(x)-83)/25, 2)+math.Pow((fy-138)/9, 2) < 1 {
+					v = 0.06
+				}
+				g.V[y*W+x] = 1 - math.Max(0, math.Min(1, v+0.04*rng.NormFloat64()))
+			}
+		}
+		return g
+	}
+	n, m := AnalyzeFovea(mk(12, false)), AnalyzeFovea(mk(-8, true))
+	t.Logf("gesund: %s; Ödem: %s", n.Note, m.Note)
+	if !n.OK || !m.OK || n.PitRel < 0.12 || m.PitRel > 0.08 || n.DarkFrac > 0.02 || m.DarkFrac < 0.1 {
+		t.Fatalf("gesund %+.2f/%.2f, Ödem %+.2f/%.2f", n.PitRel, n.DarkFrac, m.PitRel, m.DarkFrac)
+	}
+}

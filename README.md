@@ -83,6 +83,8 @@ Streuung und Absorption.
 - **37 Beispielfälle**, darunter Vergleichspaare (Fuchs vor/nach DMEK, LASIK ohne/mit Makrostriae, Keratokonus mit
   Brille, formstabiler und weicher Linse, torische IOL ausgerichtet/verdreht).
 - **Handbuch** mit Bildschirmfotos und vollständiger Parameterreferenz, die aus der laufenden Anwendung erzeugt wird.
+- **IOLMaster-Ausdruck segmentieren:** Hornhaut, Linse (Rinde, Kern, hintere Zone) und Fovea werden im invertierten
+  Druckbild erkannt, bevorzugt über die Messlinien des Geräts, und gegen die gedruckten Messwerte geprüft.
 - **Fixation:** Prismatische Ablenkung durch dezentrierte Befunde wird wie beim echten Auge durch die
   Fixation ausgeglichen.
 

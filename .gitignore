@@ -10,3 +10,5 @@ docs/*.fdb_latexmk
 docs/*.xdv
 # System
 .DS_Store
+# Studienskripte und -daten bleiben lokal (öffentliches Repository)
+studie/
