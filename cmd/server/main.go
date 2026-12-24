@@ -147,7 +147,7 @@ func main() {
 			fail(w, err)
 			return
 		}
-		out := map[string]interface{}{}
+		out := map[string]interface{}{"analysis": 2} // Stand der Bildauswertung (2: Linsenrückfläche am Signal geprüft)
 		var warns []string
 		// Biometrie je Spalte; Zuordnung OD/OS über Beschriftung, sonst links = OD
 		cols := map[string]iolm.Biometry{}
@@ -195,6 +195,13 @@ func main() {
 					out["octScale"] = map[string]float64{"mmPerPx": s, "deviation": dev, "cctUm": cct}
 					if dev > 0.1 {
 						warns = append(warns, fmt.Sprintf("Vorderabschnitts-OCT: Segmentgrenzen passen nicht zu den gedruckten Messwerten (Abweichung %.0f %%)", 100*dev))
+					}
+				}
+				if lt, wrong, ok := v.LensThickness(bio); ok {
+					out["octLens"] = map[string]interface{}{"thickMm": lt, "deviceWrong": wrong}
+					if wrong && bio.LT > 0 {
+						warns = append(warns, fmt.Sprintf("Die hintere Linsenlinie des IOLMaster liegt nicht auf der Linsenrückfläche (gedruckte Linsendicke %.2f mm, im Bild %.2f mm). Verwendet wird der Wert aus dem Bild; IOL-Formeln, die mit der Linsendicke rechnen, bitte prüfen", bio.LT, lt))
+						bio.LT = math.Round(lt*100) / 100
 					}
 				}
 				if !v.OK && bio.Status != "pseudophak" && bio.Status != "aphak" {

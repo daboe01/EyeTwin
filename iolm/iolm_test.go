@@ -163,6 +163,45 @@ func TestPrintedOCT(t *testing.T) {
 	}
 }
 
+// TestLensBackCaliper: Liegt die hintere Messlinie des Geräts im Glaskörper, zählt die sichtbare Linsenrückfläche. In einer
+// sehr dichten Linse, deren Signal nach hinten allmählich verblasst, bleibt die Gerätelinie gültig.
+func TestLensBackCaliper(t *testing.T) {
+	for i, nuc := range []float64{0.3, 0.45, 0.6} {
+		g, w := printOCT(0.55, 3.2, 4.4, nuc, 0.68, true, int64(i))
+		clean := AnalyzeAnteriorOCT(g, 0.05, 0.5)
+		x1, x2 := int(w[3]), int(w[3])+80 // Linie 2 mm weiter hinten, dazu schwache Glaskörperstruktur
+		for y := 0; y < g.H; y++ {
+			g.V[y*g.W+x1] = g.V[y*g.W+x1+4]
+			g.V[y*g.W+x2] = 0.2
+			if y%3 == 0 {
+				g.V[y*g.W+x2-6] = 0.8
+			}
+		}
+		r := AnalyzeAnteriorOCT(g, 0.05, 0.5)
+		if !r.OK || math.Abs(float64(r.LensX1)-w[3]) > 6 || math.Abs(float64(r.LensDev-x2)) > 3 {
+			t.Fatalf("Rückfläche %d statt %.0f, Gerät %d statt %d", r.LensX1, w[3], r.LensDev, x2)
+		}
+		if math.Abs(r.NucAbs-clean.NucAbs) > 0.03 || math.Abs(r.PostZone-clean.PostZone) > 0.06 {
+			t.Errorf("Dichten: Kern %.2f/%.2f, hinten %.2f/%.2f", r.NucAbs, clean.NucAbs, r.PostZone, clean.PostZone)
+		}
+		lt, wrong, ok := r.LensThickness(Biometry{ACD: 3.2, LT: 6.4})
+		if !ok || !wrong || math.Abs(lt-4.4) > 0.2 {
+			t.Errorf("Linsendicke %.2f, Geräteabweichung %v", lt, wrong)
+		}
+	}
+	g, w := printOCT(0.55, 3.2, 5, 0.7, 0.68, true, 5)
+	for y := 0; y < g.H; y++ {
+		for x := int(w[2]) + 20; x < int(w[3]); x++ { // Abschwächung nach hinten bis fast auf null
+			if v := &g.V[y*g.W+x]; math.Abs(float64(y)-float64(g.H)/2) > 2 {
+				*v = 1 - (1-*v)*math.Exp(-float64(x-int(w[2])-20)/45)
+			}
+		}
+	}
+	if r := AnalyzeAnteriorOCT(g, 0.05, 0.5); !r.OK || r.LensX1 != r.LensDev || math.Abs(float64(r.LensX1)-w[3]) > 5 {
+		t.Errorf("dichte Linse: Rückfläche %d (Gerät %d) statt %.0f", r.LensX1, r.LensDev, w[3])
+	}
+}
+
 // TestFovea: Mulde erkannt, fehlende Mulde und Zyste unterscheidbar.
 func TestFovea(t *testing.T) {
 	mk := func(pit float64, cyst bool) *Gray {

@@ -1437,6 +1437,12 @@ Achse. Zur Kontrolle wird der Maßstab aus den gedruckten Werten für ACD und LT
 Hornhaut (Fuchs-Dystrophie) ist der Bezug auf das Hornhautsignal irreführend, weil der Index dann zu klein wird
 (Tests \texttt{TestPrintedOCT}, \texttt{TestFovea}).
 
+\textbf{Hintere Linsenlinie:} In manchen Ausdrucken liegt die hintere Messlinie des Geräts nicht auf der Linsenrückfläche, sondern
+an schwachen Strukturen im vorderen Glaskörper; die gedruckte Linsendicke ist dann um etwa \SI{2}{mm} zu groß. Das Programm
+prüft die Linie deshalb am Signal: Fällt es davor scharf auf Glaskörperniveau, gilt diese Kante, die Linsendicke wird aus dem Bild
+übernommen, und eine Warnung erscheint. Verblasst das Signal nur allmählich wie in sehr dichten Linsen, bleibt die Gerätelinie
+gültig (Test \texttt{TestLensBackCaliper}). Der Hinweis ist auch für IOL-Formeln wichtig, die mit der Linsendicke rechnen.
+
 \textbf{Pupille und Limbus:} Der IOLMaster 700 zeichnet beide weiß in das Frontalbild ein, die Pupille als Kreis, den Limbus als zwei
 seitliche Bögen. Diese Kreise werden übernommen, auch wenn das Oberlid sie teilweise überstrahlt. Fehlen sie, sucht das Programm die
 Bildkanten; das ist bei weiter Pupille und verdecktem Limbus weniger zuverlässig (Test \texttt{TestDrawnCircles}). Bei einer Pupille über

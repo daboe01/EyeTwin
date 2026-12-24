@@ -141,6 +141,7 @@ type LensDensity struct {
 	LensX0   int `json:"lensX0"`
 	LensX1   int `json:"lensX1"`
 	AxisY    int `json:"axisY"`
+	LensDev  int `json:"lensX1Device"` // Linsenrückfläche laut Messlinie des Geräts; weicht LensX1 davon ab, war die Linie falsch gesetzt
 
 	Aqueous   float64 `json:"aqueous"`
 	Cornea    float64 `json:"cornea"`    // Hornhaut, ganze Dicke
@@ -353,6 +354,13 @@ func AnalyzeAnteriorOCT(gIn *Gray, d0, d1 float64) LensDensity {
 		}
 		return s / n
 	}
+	// Die hintere Messlinie des Geräts liegt manchmal nicht auf der Linsenrückfläche, sondern auf Strukturen im vorderen
+	// Glaskörper. Deshalb wird sie am Signal geprüft: Die Linse endet dort, wo es über längere Strecke auf Glaskörperniveau fällt.
+	res.LensDev = res.LensX1
+	if e := lensEnd(ps, res.LensX0, res.LensX1, bg); res.Source == "Messlinien" && e > 0 && math.Abs(float64(e-res.LensX1)) > 0.02*float64(g.W) {
+		res.LensX1 = e
+		res.Source = "Messlinien, Linsenrückfläche aus dem Signal"
+	}
 	c0, c1, l0, l1 := float64(res.CorneaX), float64(res.CorneaX1), float64(res.LensX0), float64(res.LensX1)
 	aq := zone(c1, l0, 0.3, 0.7)
 	res.Aqueous = aq
@@ -389,13 +397,68 @@ func AnalyzeAnteriorOCT(gIn *Gray, d0, d1 float64) LensDensity {
 	return res
 }
 
+func mean(v []float64) float64 {
+	s := 0.0
+	for _, x := range v {
+		s += x
+	}
+	return s / math.Max(1, float64(len(v)))
+}
+
+// lensEnd sucht die Linsenrückfläche im Signalprofil ab der Vorderfläche l0. Rückgabe 0: kein klares Ende gefunden.
+func lensEnd(p []float64, l0, l1 int, bg float64) int {
+	W := len(p)
+	// typisches Linsensignal: Median des vorderen Teils, der sicher in der Linse liegt
+	a, b := l0+(l1-l0)/20, l0+(l1-l0)/2
+	if b-a < 5 || b >= W {
+		return 0
+	}
+	ref := percentile(p[a:b], 0.5) - bg
+	if ref < 0.05 {
+		return 0
+	}
+	thr, need := bg+0.3*ref, W*2/100
+	end, run := 0, 0
+	for x := a; x < W-3 && x < l0+W/3; x++ {
+		if p[x] > thr {
+			end, run = x, 0
+			continue
+		}
+		if run++; run >= need {
+			break
+		}
+	}
+	if run < need || float64(end-l0) < 0.4*float64(l1-l0) {
+		return 0
+	}
+	// Scharfe Kante verlangen: In sehr dichten Linsen verblasst das Signal nach hinten allmählich, dann gilt die Gerätelinie.
+	k := W * 2 / 100
+	if mean(p[end-k:end+1])-bg < 0.5*ref {
+		return 0
+	}
+	// Zwischen Kante und Gerätelinie darf kein Linsengewebe mehr folgen
+	if l1-end > 2*k && percentile(p[end+k/2:l1-k/2], 0.5)-bg > 0.2*ref {
+		return 0
+	}
+	return end + 1
+}
+
+// LensThickness: Linsendicke aus dem Bild (mm), Maßstab aus der gedruckten Vorderkammertiefe. deviceWrong: Die Messlinie
+// des Geräts und damit die gedruckte Linsendicke passen nicht zur sichtbaren Linse.
+func (l LensDensity) LensThickness(b Biometry) (mm float64, deviceWrong, ok bool) {
+	if !l.OK || b.ACD <= 1 || l.LensX0 <= l.CorneaX {
+		return 0, false, false
+	}
+	return b.ACD / float64(l.LensX0-l.CorneaX) * float64(l.LensX1-l.LensX0), l.LensDev != l.LensX1, true
+}
+
 // ScaleCheck vergleicht die Segmentgrenzen mit den gedruckten Messwerten: Der Maßstab (mm/px) aus VKT und
 // Linsendicke muss übereinstimmen. Rückgabe: Maßstab, relative Abweichung, Hornhautdicke aus dem Bild (µm).
 func (l LensDensity) ScaleCheck(b Biometry) (mmPerPx, dev, cctUm float64, ok bool) {
 	if !l.OK || b.ACD <= 1 || b.LT <= 1 {
 		return 0, 0, 0, false
 	}
-	acd, lt := float64(l.LensX0-l.CorneaX), float64(l.LensX1-l.LensX0)
+	acd, lt := float64(l.LensX0-l.CorneaX), float64(l.LensDev-l.LensX0) // gedruckt ist der Wert der Gerätelinie
 	mmPerPx = (b.ACD + b.LT) / (acd + lt)
 	dev = math.Abs(b.ACD/acd-b.LT/lt) / mmPerPx
 	return mmPerPx, dev, 1000 * mmPerPx * float64(l.CorneaX1-l.CorneaX), true
