@@ -151,7 +151,13 @@ func ParseBiometry(text string) Biometry {
 		}
 		b.HasRef = true
 	}
-	if m := regexp.MustCompile(`(?im)(?:(?:LS|Linsenstatus|Lens status|Status)\s*[:=]?\s*|^\s*)(pseudo[a-zä]*|aphak[a-z]*|phak[a-z]*|IOL\b)`).FindStringSubmatch(t); m != nil {
+	// Linsenstatus: das beschriftete Feld zählt; ohne Beschriftung nur eine Zeile, die mit dem Wort beginnt. Ein bloßes
+	// „IOL" am Zeilenanfang ist die Überschrift der IOL-Tabelle und kein Linsenstatus.
+	for _, re := range []string{`(?im)\b(?:LS|Linsenstatus|Lens status|Status)\s*[:=]?\s*(pseudo[a-zä]*|aphak[a-z]*|phak[a-z]*|IOL\b)`, `(?im)^\s*(pseudophak[a-z]*|aphak[a-z]*|phak[a-z]*)\s*$`} {
+		m := regexp.MustCompile(re).FindStringSubmatch(t)
+		if m == nil {
+			continue
+		}
 		v := strings.ToLower(m[1])
 		switch {
 		case strings.HasPrefix(v, "pseudo") || v == "iol":
@@ -161,6 +167,7 @@ func ParseBiometry(text string) Biometry {
 		case strings.HasPrefix(v, "phak"):
 			b.Status = "phak"
 		}
+		break
 	}
 	return b
 }

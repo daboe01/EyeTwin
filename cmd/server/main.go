@@ -147,7 +147,7 @@ func main() {
 			fail(w, err)
 			return
 		}
-		out := map[string]interface{}{"analysis": 2} // Stand der Bildauswertung (2: Linsenrückfläche am Signal geprüft)
+		out := map[string]interface{}{"analysis": 3} // Stand der Auswertung (2: Linsenrückfläche am Signal geprüft, 3: Linsenstatus nicht mehr aus der IOL-Tabelle)
 		var warns []string
 		// Biometrie je Spalte; Zuordnung OD/OS über Beschriftung, sonst links = OD
 		cols := map[string]iolm.Biometry{}
@@ -190,6 +190,12 @@ func main() {
 			if g, err := iolm.DecodeGray(req.Anterior); err == nil {
 				v := iolm.AnalyzeAnteriorOCT(g, req.D0, req.D1)
 				ld = &v
+				if (bio.Status == "pseudophak" || bio.Status == "aphak") && v.OK && bio.LT > 2.5 {
+					// Eine Kunstlinse ist höchstens etwa 1,5 mm dick: Bild und Messwert zeigen die eigene Linse
+					warns = append(warns, fmt.Sprintf("Linsenstatus im Ausdruck: %s, gemessen wurde aber eine eigene Linse von %.2f mm. Verwendet wird „phak“", bio.Status, bio.LT))
+					bio.Status = "phak"
+					cols[eyeSel] = bio
+				}
 				out["lens"] = v
 				if s, dev, cct, ok := v.ScaleCheck(bio); ok {
 					out["octScale"] = map[string]float64{"mmPerPx": s, "deviation": dev, "cctUm": cct}

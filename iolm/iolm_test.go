@@ -326,6 +326,21 @@ func TestPseudophakicOCT(t *testing.T) {
 	}
 }
 
+// TestLensStatus: „IOL" als Tabellenüberschrift ist kein Linsenstatus.
+func TestLensStatus(t *testing.T) {
+	for _, c := range []struct{ txt, want string }{
+		{"OD\nIOL (dpt) Ref (dpt)\n+21,00 -1,03\nLS: Phak\nAL: 23,50 mm\nLD: 4,50 mm", "phak"},
+		{"OD\nIOL (dpt) Ref (dpt)\n+21,00 -1,03\nAL: 23,50 mm", ""},
+		{"OD\nLS: Pseudophak Acryl\nAL: 23,50 mm\nLD: 0,80 mm", "pseudophak"},
+		{"OD\nLS: Aphak\nAL: 23,50 mm", "aphak"},
+		{"OD\nPseudophak\nAL: 23,50 mm", "pseudophak"},
+	} {
+		if b := ParseBiometry(c.txt); b.Status != c.want {
+			t.Errorf("%q: %q statt %q", c.txt, b.Status, c.want)
+		}
+	}
+}
+
 // TestDrawnCircles: Pupille und Limbus aus den Kreisen, die der IOLMaster 700 selbst einzeichnet, auch bei weiter
 // Pupille, Lid über dem oberen Rand und LED-Reflexen; ohne Kreise greift die Kantensuche.
 func TestDrawnCircles(t *testing.T) {
