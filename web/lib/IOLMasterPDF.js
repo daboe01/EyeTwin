@@ -151,6 +151,22 @@
                          textLeft: order.length ? join("textLeft") : pages[best].textLeft, textRight: order.length ? join("textRight") : pages[best].textRight };
             })().then(function (r) { callback(null, r); }, function (e) { callback(String(e), null); });
         },
+        // Seiten als Bilder mit etwa 2600 Punkten Breite (Pentacam-Ausdruck)
+        pageImages: function (arrayBuffer, callback) {
+            if (!window.pdfjsLib) { callback("pdf.js nicht geladen", null); return; }
+            (async function () {
+                var doc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise, out = [];
+                for (var n = 1; n <= Math.min(doc.numPages, 6); n++) {
+                    var page = await doc.getPage(n);
+                    var vp = page.getViewport({ scale: 2600 / page.getViewport({ scale: 1 }).width });
+                    var c = document.createElement("canvas");
+                    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+                    await page.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise;
+                    out.push(c.toDataURL("image/png"));
+                }
+                return out;
+            })().then(function (r) { callback(null, r); }, function (e) { callback(String(e), null); });
+        },
         // Ausschnitt (Anteile 0..1) eines Bildes erzeugen
         crop: function (dataUrl, x0, x1, y0, y1, callback) {
             var img = new Image();

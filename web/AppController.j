@@ -403,6 +403,7 @@ var AZLabelFont = nil;
     JSObject        iolmChecks;
     JSObject        iolmRoles;
     CPTextView      iolmReport;
+    JSObject        penta;          // Pentacam-Ausdruck: Bedienelemente und letztes Ergebnis
 
     // Hornhaut-Editor
     JSObject        ed;
@@ -2683,6 +2684,11 @@ var AZLabelFont = nil;
     var i1 = [[CPTabViewItem alloc] initWithIdentifier:"topo"];
     [i1 setLabel:@"Topographie-/Tomographiekarten (CSV)"];
     [i1 setView:topo];
+
+    var i0 = [[CPTabViewItem alloc] initWithIdentifier:"penta"];
+    [i0 setLabel:@"Pentacam-Ausdruck (Bild, PDF)"];
+    [i0 setView:[self _buildPentacamTab:inner]];
+    [tv addTabViewItem:i0];
     [tv addTabViewItem:i1];
 
     var i2 = [[CPTabViewItem alloc] initWithIdentifier:"oct"];
@@ -2690,6 +2696,156 @@ var AZLabelFont = nil;
     [i2 setView:[self _buildOCTTab:inner]];
     [tv addTabViewItem:i2];
     return tv;
+}
+
+// Pentacam-Ausdruck „4 Maps Refractive": Farbkarten zurückrechnen, prüfen, übernehmen
+- (CPView)_buildPentacamTab:(CGRect)f
+{
+    penta = { result: null, images: [], page: 0, name: "", views: [] };
+    var sv = [[CPScrollView alloc] initWithFrame:f];
+    [sv setAutoresizingMask:CPViewWidthSizable | CPViewHeightSizable];
+    [sv setAutohidesScrollers:YES];
+    var doc = [[CPView alloc] initWithFrame:CGRectMake(0, 0, 1040, 900)], me = self, y = 10;
+    var text = function(t, x, w, h, color)
+    {
+        var l = [CPTextField labelWithTitle:t];
+        [l setLineBreakMode:CPLineBreakByWordWrapping];
+        [l setFrame:CGRectMake(x, y, w, h)];
+        if (color) [l setTextColor:[CPColor colorWithHexString:color]];
+        [doc addSubview:l];
+        return l;
+    };
+    text("Ausdruck „4 Maps Refractive“ bzw. „4 Farbdarstellungen Refraktiv“ als Bild oder PDF laden. Die Farben der Höhen- und Dickenkarte werden über die mitgedruckte Farbskala in µm zurückgerechnet und an den aufgedruckten Zahlen geprüft. Übernommen werden Vorderfläche und Dicke; daraus folgt die Rückfläche. Das Bild geht nur an das eigene Programm und wird nicht gespeichert.", 10, 1010, 54, "444444");
+    y += 62;
+    var btn = function(t, x, w, sel)
+    {
+        var b = [[CPButton alloc] initWithFrame:CGRectMake(x, y, w, 26)];
+        [b setTitle:t];
+        [b setTarget:me];
+        [b setAction:sel];
+        [doc addSubview:b];
+        return b;
+    };
+    btn("Ausdruck laden …", 10, 150, @selector(pentaLoad:));
+    var l = [CPTextField labelWithTitle:@"BFS-Radius vorn (mm, leer = aus dem Bild):"];
+    [l setFrameOrigin:CGPointMake(178, y + 5)];
+    [l sizeToFit];
+    [doc addSubview:l];
+    penta.bfs = [[CPTextField alloc] initWithFrame:CGRectMake(184 + CGRectGetWidth([l frame]), y, 60, 26)];
+    [penta.bfs setEditable:YES];
+    [penta.bfs setBezeled:YES];
+    [penta.bfs setTarget:self];
+    [penta.bfs setAction:@selector(pentaRead:)];
+    [doc addSubview:penta.bfs];
+    penta.apply = btn("Übernehmen & simulieren", 560, 200, @selector(pentaApply:));
+    [penta.apply setEnabled:NO];
+    y += 38;
+    penta.state = text("Noch kein Ausdruck geladen.", 10, 1010, 20, "1b3a5c");
+    [penta.state setFont:[CPFont boldSystemFontOfSize:13.0]];
+    y += 30;
+    for (var i = 0; i < 3; i++)
+    {
+        var x = 10 + i * 345, iv = [[CPImageView alloc] initWithFrame:CGRectMake(x, y + 24, 330, 162)];
+        [iv setImageScaling:CPImageScaleProportionallyDown];
+        [doc addSubview:iv];
+        var t = text(["Vorderfläche (Höhe)", "Dicke", "Rückfläche (nur zur Kontrolle)"][i], x, 330, 20);
+        [t setFont:[CPFont boldSystemFontOfSize:13.0]];
+        y += 190;
+        var info = text("", x, 330, 66, "444444");
+        [info setVerticalAlignment:CPTopVerticalTextAlignment];
+        y -= 190;
+        penta.views.push({ image: iv, info: info });
+    }
+    y += 264;
+    penta.report = text("", 10, 1010, 420);
+    [penta.report setVerticalAlignment:CPTopVerticalTextAlignment];
+    [doc setFrameSize:CGSizeMake(1040, y + 440)];
+    [sv setDocumentView:doc];
+    return sv;
+}
+
+- (void)pentaLoad:(id)sender
+{
+    var me = self;
+    AZPickFile("image/png,image/jpeg,application/pdf,.pdf,.bmp", "buffer", function(buf, name)
+    {
+        var got = function(err, images)
+        {
+            if (err || !images || !images.length)
+            {
+                [penta.state setStringValue:"Datei konnte nicht gelesen werden" + (err ? ": " + err : "")];
+                AZFlush();
+                return;
+            }
+            penta.images = images;
+            penta.page = 0;
+            [penta.bfs setStringValue:""];
+            [me pentaRead:nil];
+        };
+        [penta.state setStringValue:"Lese den Ausdruck …"];
+        AZFlush();
+        if (/\.pdf$/i.test(name)) { AZPdf.pageImages(buf, got); return; }
+        var url = URL.createObjectURL(new Blob([buf]));
+        AZToPNG(url, function(png) { URL.revokeObjectURL(url); got(png ? null : "kein Bild", png ? [png] : null); });
+    });
+}
+
+- (void)pentaRead:(id)sender
+{
+    if (!penta.images.length) return;
+    var me = self, v = parseFloat([penta.bfs stringValue].replace(",", "."));
+    [penta.apply setEnabled:NO];
+    [penta.state setStringValue:"Werte die Karten aus …"];
+    AZPost("api/pentacam", { image: penta.images[penta.page], bfsMm: isNaN(v) ? 0 : v }, function(r) { [me _pentaShow:r]; }, function(e)
+    {
+        // mehrseitige PDF: die Karten stehen nicht immer auf der ersten Seite
+        if (penta.page + 1 < penta.images.length) { penta.page++; [me pentaRead:nil]; return; }
+        penta.result = null;
+        for (var i = 0; i < 3; i++) { [penta.views[i].image setImage:nil]; [penta.views[i].info setStringValue:""]; }
+        [penta.report setStringValue:""];
+        [penta.state setStringValue:"Nicht lesbar: " + e];
+        AZFlush();
+    });
+}
+
+- (void)_pentaShow:(JSObject)r
+{
+    penta.result = r;
+    var maps = [r.front, r.thick, r.back];
+    for (var i = 0; i < 3; i++)
+    {
+        var m = maps[i];
+        [penta.views[i].image setImage:m.preview ? [[CPImage alloc] initWithContentsOfFile:m.preview size:CGSizeMake(490, 240)] : nil];
+        [penta.views[i].info setStringValue:(m.ok ? "links Original, rechts zurückgerechnet\n" + AZFmt(m.stepUm, 1) + " µm je Farbstufe; " + m.numbers + " von " + m.checked + " gelesenen Zahlen passen, Streuung " + AZFmt(m.devUm, 1) + " µm" : "nicht verwendbar: " + m.reason)];
+    }
+    if (r.bfsMm) [penta.bfs setStringValue:AZFmt(r.bfsMm, 2)];
+    [penta.apply setEnabled:r.front.ok];
+    [penta.state setStringValue:r.front.ok ? (r.thick.ok ? "Vorderfläche und Dicke gelesen. Bitte Original und Rückrechnung vergleichen, dann übernehmen." : "Nur die Vorderfläche ist verwendbar. Dicke und Rückfläche des Modells bleiben unverändert.") : "Die Vorderfläche ist nicht verwendbar, es wird nichts übernommen."];
+    var t = (r.warnings || []).map(function(w) { return "⚠ " + w; }).concat((r.signs || []).map(function(s) { return s.name + ": " + s.value; }));
+    t.push("", "Grenzen: Feine Narben und Epithelunregelmäßigkeiten enthält der Ausdruck nicht. Außerhalb von 4,3 mm Radius gilt der Randwert. Bei stark unregelmäßiger Hornhaut ist der CSV-Export des Pentacam genauer.");
+    [penta.report setStringValue:t.join("\n")];
+    AZFlush();
+}
+
+- (void)pentaApply:(id)sender
+{
+    var r = penta.result;
+    if (!r || !r.front.ok || busy || !config) return;
+    [self _pushFormsIntoConfig];
+    var c = config.cornea, M = c.maps;
+    M.anterior = { enable: true, csv: r.front.csv, kind: "elevation_bfs", units: "um", bfsR: r.bfsMm, step: 0.1, invert: false };
+    M.posterior.enable = false;
+    M.pachy.enable = r.thick.ok;
+    if (r.thick.ok)
+    {
+        M.pachy = { enable: true, csv: r.thick.csv, kind: "thickness", units: "um", bfsR: 0, step: 0.1, invert: false };
+        if (c.fuchs.enable) c.fuchs.measuredCctUm = Math.round(r.apexUm);
+    }
+    c.keratoconus.enable = false;
+    [self _pullConfigIntoForms];
+    [self closeTool:nil];
+    [self setStatus:@"Pentacam-Karten übernommen – simuliere …"];
+    [self simulate:nil];
 }
 
 - (void)_showTool:(CPString)name

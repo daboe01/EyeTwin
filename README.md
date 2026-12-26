@@ -55,6 +55,9 @@ Streuung und Absorption.
 - **Messdaten importieren:** Topographie-, Pachymetrie- und Epithelkarten (CSV) sowie **Hornhaut-OCT-Schnitte**
   (z. B. Tomey CASIA). Diese werden automatisch segmentiert und als Dickenkarte in den Hornhaut-Editor
   übernommen, etwa die Lentikelform nach DSAEK.
+- **Pentacam-Ausdruck einlesen:** Der Ausdruck „4 Maps Refractive“ als Bild oder PDF genügt. Die Farbkarten werden über
+  die mitgedruckte Skala in µm zurückgerechnet, an den aufgedruckten Zahlen geprüft und als Vorderfläche und Dicke
+  übernommen. Karten, die über die Skala hinauslaufen oder nicht stimmig sind, werden mit Begründung abgelehnt.
 - **Hornhaut-Editor:** Narben, Infiltrate, Leukome, Falten, Ektasien und andere Befunde lassen sich je Schicht
   einzeichnen. Vorlagen kombinieren Streuung, Absorption und Dicke; ein Foto der Hornhaut kann als
   Hintergrund dienen.
@@ -260,6 +263,7 @@ eye/          Konfiguration, Modellaufbau, IOL-Designs, Katarakt, Kartenimport, 
 sim/          Pupillen, Wellenfront, PSF/FFT, Faltung, Zernike, Refraktion, MTF, Defokuskurve, SVG-Grafiken
 iolm/         IOLMaster: Textparser, OCT-Linsendichte, Pupillen-/Limbuserkennung, Übernahme
 iolcon/       IOLCon-Schnittstelle: XML-Parser, Abbildung auf das IOL-Modell
+penta/        Pentacam-Ausdruck: Farbkarten, Ziffern, Glättung, Kontrollen
 cornoct/      Hornhaut-OCT: Segmentierung von Vorder-/Rückfläche, Dickenprofil, Stufenerkennung
 fft/          Radix-2-FFT (parallel)
 web/          Cappuccino-Oberfläche (AppController.j, FormSpec.j, Presets.j, lib/IOLMasterPDF.js, lib/CorneaEditor.js, pdf.js)

@@ -105,7 +105,7 @@ function AZFormTabs()
 
     var corneaRows = [
         ["sec", "Messdaten"],
-        ["btn", "Messdaten importieren (Topographie-Karten, OCT) …", "openCorneaOCT:"],
+        ["btn", "Messdaten importieren (Pentacam, Karten, OCT) …", "openCorneaOCT:"],
         ["sec", "Keratometrie und Pachymetrie (gesunde Grundform)"],
         ["num", "Vorderfläche Radius flach (mm)", "cornea.antRFlat"],
         ["num", "Vorderfläche Radius steil (mm)", "cornea.antRSteep"],

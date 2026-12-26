@@ -5,9 +5,14 @@
 package main
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"log"
 	"math"
@@ -17,6 +22,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"augenzwilling/cornoct"
@@ -24,6 +30,7 @@ import (
 	"augenzwilling/iolcon"
 	"augenzwilling/iolm"
 	"augenzwilling/optics"
+	"augenzwilling/penta"
 	"augenzwilling/sim"
 )
 
@@ -262,6 +269,38 @@ func main() {
 		out["changes"] = changes
 		out["warnings"] = warns
 		writeJSON(w, out)
+	})
+	mux.HandleFunc("/api/pentacam", func(w http.ResponseWriter, r *http.Request) {
+		// Ausdruck „4 Maps Refractive" (Bild) → Höhen- und Dickenkarten
+		req := struct {
+			Image string `json:"image"`
+			penta.Options
+		}{}
+		if err := decodeConfig(r, &req); err != nil {
+			fail(w, err)
+			return
+		}
+		data, err := base64.StdEncoding.DecodeString(req.Image[strings.Index(req.Image, ",")+1:])
+		if err != nil {
+			fail(w, fmt.Errorf("Bild nicht lesbar: %v", err))
+			return
+		}
+		cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+		if err != nil || cfg.Width*cfg.Height > 60e6 {
+			fail(w, fmt.Errorf("Bild nicht lesbar oder zu groß (erwartet PNG oder JPEG bis 60 Megapunkte)"))
+			return
+		}
+		img, _, err := image.Decode(bytes.NewReader(data))
+		if err != nil {
+			fail(w, fmt.Errorf("Bild nicht lesbar: %v", err))
+			return
+		}
+		res, err := penta.Read(img, req.Options)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, res)
 	})
 	mux.HandleFunc("/api/maptogrid", func(w http.ResponseWriter, r *http.Request) {
 		// CSV-Karte auf das Raster des Editors abtasten

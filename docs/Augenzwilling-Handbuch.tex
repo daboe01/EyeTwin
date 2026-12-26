@@ -142,7 +142,7 @@ alle Daten (auch IOLMaster-Ausdrucke) bleiben auf dem eigenen Rechner.
 \texttt{start-macos-linux.sh} & Startskript macOS/Linux, wählt das passende Programm\\
 \texttt{web/} & Oberfläche (Cappuccino 1.3.1, pdf.js)\\
 \texttt{cmd/server/} & Quelltext des Servers\\
-\texttt{optics/}, \texttt{eye/}, \texttt{sim/}, \texttt{iolm/}, \texttt{iolcon/}, \texttt{cornoct/}, \texttt{fft/} & Quelltext der Rechenkerne\\
+\texttt{optics/}, \texttt{eye/}, \texttt{sim/}, \texttt{iolm/}, \texttt{iolcon/}, \texttt{cornoct/}, \texttt{penta/}, \texttt{fft/} & Quelltext der Rechenkerne\\
 \texttt{testdata/} & synthetischer Biometrie-Testausdruck und sein Generator\\
 \texttt{README.md} & Kurzbeschreibung\\
 \bottomrule
@@ -228,7 +228,7 @@ Prozessorkerne.
     \ui{Netzhautbild}, \ui{Vorlage}, \ui{PSF/Wellenfront}, \ui{MTF/Zernike}, \ui{Defokuskurve},
     \ui{Schnittbild}, \ui{Kennzahlen}.
   \item[Eingabewerkzeuge]
-    Der \ui{Hornhaut-Editor} wird im Reiter \ui{Erkrankungen}, \ui{Messdaten importieren} (Topographiekarten, OCT) im Reiter \ui{Hornhaut}
+    Der \ui{Hornhaut-Editor} wird im Reiter \ui{Erkrankungen}, \ui{Messdaten importieren} (Pentacam, Topographiekarten, OCT) im Reiter \ui{Hornhaut}
     und der \ui{IOLMaster}-Import im Reiter \ui{Auge} geöffnet. Sie nutzen die ganze Fensterbreite;
     oben führt \ui{Zurück zu den Ergebnissen} zurück; \ui{Simulieren} in der Kopfleiste rechnet und zeigt die
     Ergebnisse. Gezeichnete Befunde gehen ein, solange im Editor \ui{Befunde in Simulation verwenden} angehakt
@@ -322,7 +322,7 @@ n Kammerwasser / Glaskörper & 1,3374 / 1,336 & Brechungsindizes (bei 587,6\,nm)
 
 \section{Reiter \enquote{Hornhaut}}
 
-Der Reiter enthält oben \enquote{Messdaten} mit \ui{Messdaten importieren (Topographie-Karten, OCT)}, darunter die gesunde Grundform (Keratometrie, Asphärizität,
+Der Reiter enthält oben \enquote{Messdaten} mit \ui{Messdaten importieren (Pentacam, Karten, OCT)}, darunter die gesunde Grundform (Keratometrie, Asphärizität,
 Pachymetrie) sowie Schichtdicken und Brechzahlen. Die Krankheitsbilder stehen im eigenen Reiter
 \ui{Erkrankungen} (Abschnitt~\ref{sec:krankheitsbilder}).
 
@@ -397,6 +397,38 @@ Eine importierte Vorderflächenkarte ersetzt den synthetischen Keratokonus an de
 \ui{Beispielkarte (Keratokonus) laden} lädt eine synthetische Höhenkarte (rel.\ BFS \SI{7.60}{mm}) und
 zeigt das erwartete Format. Sie eignet sich zum Ausprobieren der Importfunktion.
 \end{hinweis}
+
+\subsection{Pentacam-Ausdruck einlesen}\label{sec:pentacam}
+Liegen keine Rohdaten vor, genügt der Ausdruck \enquote{4 Maps Refractive} (deutsch \enquote{4 Farbdarstellungen
+Refraktiv}) als Bild (PNG, JPEG, BMP) oder PDF: \ui{Messdaten importieren} im Reiter \ui{Hornhaut}, Unterreiter
+\enquote{Pentacam-Ausdruck}, \ui{Ausdruck laden \dots}. Das Bild muss gerade und vollständig sein, möglichst ab 1600 Punkten Breite.
+
+\textbf{So wird gelesen.} Das Programm sucht die vier runden Karten und liest die Farbfolge der mitgedruckten Skala
+(61 Stufen). Jeder Bildpunkt erhält die nächstliegende Farbstufe. Wie viele µm eine Stufe bedeutet, ergibt sich aus
+den bis zu 27 aufgedruckten Zahlen je Karte. Durch die Stufenwerte wird eine glatte Fläche gelegt (Zernike-Polynome bis Ordnung 10,
+bei gröberer Höhenskala bis 8 oder 6). Der Radius der Bezugskugel (BFS) wird aus der Überschrift der Karte gelesen und lässt sich von Hand ändern.
+
+\textbf{Was übernommen wird.} Vorderfläche und Dicke; die Rückfläche folgt daraus. Die gedruckte Höhenkarte der
+Rückfläche dient nur zur Kontrolle, weil sie bei fortgeschrittener Ektasie oft über die Skala ($\pm$\SI{75}{\micro m})
+hinausläuft. Ist nur die Vorderfläche lesbar, bleiben Dicke und Rückfläche des Modells unverändert. Ein eingeschalteter
+Keratokonus aus dem Reiter \ui{Erkrankungen} wird beim Übernehmen ausgeschaltet.
+
+\textbf{Kontrolle.} Original und Rückrechnung stehen nebeneinander und müssen sich gleichen. Abgelehnt wird eine Karte mit Begründung, wenn Farben
+und Zahlen nicht zusammenpassen, wenn mehr als 10\,\% der Fläche im Umkreis von \SI{2.5}{mm} jenseits der Skala liegen oder wenn gedruckte
+Einzelwerte (mittlerer Radius, Dicke am Scheitel) widersprechen. Hat das Gerät die Aufnahme selbst beanstandet (Feld QS gelb oder rot),
+erscheint eine Warnung.
+
+\textbf{Genauigkeit.} An künstlichen Ausdrucken mit bekannter Form und Kegeln bis \SI{60}{\micro m} Höhe beträgt der Fehler der Vorderfläche unter
+\SI{0.4}{\micro m}, der der Dicke unter \SI{1}{\micro m} RMS (\texttt{TestSynthetic}). Der simulierte Visus ändert sich durch das Einlesen um höchstens
+0,05\,logMAR; er fällt eher etwas zu gut aus, weil geglättet wird (\texttt{TestVision}). Von zwölf echten Ausdrucken bei Keratokonus oder
+unregelmäßiger Hornhaut waren sieben vollständig und zwei nur in der Vorderfläche lesbar. Bei den lesbaren wich die mittlere Brechkraft
+der Vorderfläche höchstens \SI{0.9}{dpt} von der gedruckten ab.
+
+\begin{achtung}
+Der Import macht das Modell anschaulicher, er belegt keine bessere Vorhersage des Visus. Feine Narben und
+Epithelunregelmäßigkeiten enthält der Ausdruck nicht; außerhalb von \SI{4.3}{mm} Radius gilt der Randwert. Bei stark
+unregelmäßiger Hornhaut ist der CSV-Export des Pentacam genauer. Nicht zur Planung von Behandlungen.
+\end{achtung}
 
 \section{Reiter \enquote{Erkrankungen}}
 Oben führt ein Knopf in den Hornhaut-Editor für umschriebene Befunde (Narben, Infiltrate, Leukome,
@@ -1749,6 +1781,7 @@ IOLMaster-Bildanalyse (synthetisch) & Pupille 3,12\,mm (Soll 3,15\,mm); OCT-Inde
 \texttt{GET /api/iolcon/online} & Linsenkatalog von iolcon.org (mit lokalem Zwischenspeicher)\\
 \texttt{POST /api/iolcon/parse} & IOLCon-XML $\rightarrow$ Linsenliste\\
 \texttt{POST /api/iolmaster} & Text, Bilder und Optionen $\rightarrow$ angepasste Konfiguration und Befunde\\
+\texttt{POST /api/pentacam} & Pentacam-Ausdruck (Bild) $\rightarrow$ Höhen- und Dickenkarte, Kennzahlen\\
 \texttt{POST /api/maptogrid} & CSV-Karte $\rightarrow$ Editorraster (base64, float32)\\
 \texttt{POST /api/corneaoct} & OCT-Schnitte segmentieren $\rightarrow$ Dickendifferenzkarte, Profile, Überlagerungen\\
 \bottomrule
@@ -1811,6 +1844,7 @@ IOL-Designs im Schlüssel \cfg{design}: \texttt{monofocal}, \texttt{diff\_bifoca
 \texttt{sim} & Pupillen, Wellenfront, PSF, Faltung, Zernike, Refraktion, MTF, Visus, Defokuskurve, SVG-Grafiken, Tests\\
 \texttt{iolm} & IOLMaster: Textparser, Segmentierung von Hornhaut, Linse und Fovea, Pupillen-/Limbuserkennung, Übernahme\\
 \texttt{iolcon} & IOLCon-XML und hinterlegte Linsen\\
+\texttt{penta} & Pentacam-Ausdruck: Farbkarten, Ziffern, Glättung, Kontrollen\\
 \texttt{cornoct} & Hornhaut-OCT: Segmentierung, Brechungskorrektur, Dickenkarte\\
 \texttt{docs/werkzeuge} & \texttt{abbildungen.py} (Bildschirmfotos) und \texttt{handbuch\_daten.py} (Tabellen dieses Handbuchs aus der laufenden Anwendung)\\
 \texttt{fft} & parallele Radix-2-FFT\\
