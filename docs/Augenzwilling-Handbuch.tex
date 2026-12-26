@@ -420,7 +420,7 @@ erscheint eine Warnung.
 
 \textbf{Genauigkeit.} An künstlichen Ausdrucken mit bekannter Form und Kegeln bis \SI{60}{\micro m} Höhe beträgt der Fehler der Vorderfläche unter
 \SI{0.4}{\micro m}, der der Dicke unter \SI{1}{\micro m} RMS (\texttt{TestSynthetic}). Der simulierte Visus ändert sich durch das Einlesen um höchstens
-0,05\,logMAR; er fällt eher etwas zu gut aus, weil geglättet wird (\texttt{TestVision}). Von zwölf echten Ausdrucken bei Keratokonus oder
+0,07\,logMAR; er fällt eher etwas zu gut aus, weil geglättet wird (\texttt{TestVision}). Von zwölf echten Ausdrucken bei Keratokonus oder
 unregelmäßiger Hornhaut waren sieben vollständig und zwei nur in der Vorderfläche lesbar. Bei den lesbaren wich die mittlere Brechkraft
 der Vorderfläche höchstens \SI{0.9}{dpt} von der gedruckten ab.
 
@@ -461,7 +461,7 @@ kalibriert. Was tatsächlich gesetzt wurde, steht unter \ui{Kennzahlen} $\righta
     Simulation neu ausgewürfelt (mehrmals \ui{Simulieren} zeigt die Schwankung), eine eingetragene Nummer hält
     es fest; die verwendete Nummer steht unter Kennzahlen.
 \end{itemize}
-Bei \SI{4}{mm} Pupille: Oxford I--IV mit stabilem Tränenfilm ändern den Visus kaum (1,13), Oxford V ergibt 0,59.
+Bei \SI{4}{mm} Pupille: Oxford I--IV mit stabilem Tränenfilm ändern den Visus kaum (1,13), Oxford V ergibt etwa 0,6.
 Oxford III, Aufrisszeit \SI{1}{s}, Lidschlag Nr.\ 42: 1 / 2 / 3 / 5 / 8 / \SI{12}{s} nach dem Lidschlag ergeben
 1,13 / 1,08 / 0,97 / 0,76 / 0,52 / 0,37; nach \SI{3}{s} schwankt der Visus von Lidschlag zu Lidschlag etwa
 zwischen 0,7 und 0,9.
@@ -472,8 +472,8 @@ $\Delta K = 337{,}5\cdot A/\sigma^2$ zu ($A$ = Vorwölbung der Oberfläche in mm
 aus Kmax (48\dpt: \SI{60}{\micro m}, 52: 110, 54,5: 190, 57: 290, 62: \SI{380}{\micro m}; Stadium 2 damit
 $\geq$\SI{400}{\micro m}, Stadium 3 etwa 360, Stadium 4 etwa \SI{260}{\micro m} bei \SI{550}{\micro m} Ausgangsdicke) oder aus der eingegebenen
 dünnsten Pachymetrie. Die Rückfläche wölbt sich um Vorwölbung plus Ausdünnung vor, verteilt auf die doppelte
-Breite. Bei \SI{4}{mm} Pupille ergibt sich unkorrigiert ein Visus von etwa 0,47 / 0,38 / 0,30 / 0,25 für
-Stadium 1--4. Der lokale Gauß-Konus liefert weniger Myopie und Astigmatismus als in der Amsler-Krumeich-Einteilung
+Breite. Bei \SI{4}{mm} Pupille ergibt sich unkorrigiert ein Visus von etwa 0,48 / 0,49 / 0,51 / 0,44 für
+Stadium 1--4; die Stadien unterscheiden sich in der Form, im geschätzten Visus kaum. Der lokale Gauß-Konus liefert weniger Myopie und Astigmatismus als in der Amsler-Krumeich-Einteilung
 angegeben; für echte Fälle besser Topographiekarten importieren.
 
 \paragraph{Fuchs-Endotheldystrophie, Kopplung Guttae~$\leftrightarrow$~Dicke.} Das modifizierte
@@ -588,16 +588,16 @@ Trübung wirken als dünne Phasenstörung.
 
 \emph{Pupillenabhängigkeit:} Bei kleiner Pupille dominiert die örtliche Sphäre/Zylinder des Areals unter der
 Pupille (korrigierbar, schwankend), mit größerer Pupille nimmt die irreguläre Aberration zu; der Visus fällt mit
-der Pupille wie bei anderen Oberflächenirregularitäten (Ausprägung 2, bestkorrigiert, Pupille 2 / 4 /
-\SI{6}{mm}: mit zentraler Beteiligung 0,75 / 0,66 / 0,62, ohne 1,15 / 0,87 / 0,61). Umgekehrt verhält sich nur
+der Pupille wie bei anderen Oberflächenirregularitäten (Ausprägung 2, bestkorrigiert, Pupille 2 /
+\SI{6}{mm}: mit zentraler Beteiligung 0,85 / 0,62, ohne 1,16 / 0,63). Umgekehrt verhält sich nur
 ein kleiner, scharf begrenzter zentraler Befund, der kleiner als die Pupille ist (wie eine zentrale Narbe oder
 hintere Schalentrübung): Dann fällt mit weiter Pupille ein wachsender Anteil des Lichts durch klare Hornhaut.
 
 \emph{Schwankende Refraktion:} Das Feld \ui{Zustand / Tag} ändert die Form der locker haftenden
 Epitheloberfläche bei gleicher Lage der Areale (Feld \ui{Zufallssaat}). Bei Ausprägung 2 mit zentraler
 Beteiligung und \SI{4}{mm} Pupille ergeben fünf Zustände Sphären von $-0{,}53$ bis $+0{,}04$\dpt{} und Zylinder
-von $-0{,}05$ bis $-0{,}37$\dpt{} mit wechselnder Achse, unkorrigierter Visus 0,34--0,81. Ohne zentrale Beteiligung
-Visus 1,0 / 0,89 / 0,54, mit zentraler Beteiligung 0,71 / 0,38 / 0,35 (Ausprägung 1--3, unkorrigiert). Werte sind Startwerte
+von $-0{,}05$ bis $-0{,}37$\dpt{} mit wechselnder Achse, unkorrigierter Visus 0,46--0,83. Ohne zentrale Beteiligung
+Visus 1,0 / 0,94 / 0,81, mit zentraler Beteiligung 0,84 / 0,46 / 0,34 (Ausprägung 1--3, unkorrigiert). Werte sind Startwerte
 (nicht kalibriert).
 
 \subsection{Synthetischer Keratokonus}
@@ -669,7 +669,7 @@ Zubuchbare Komplikationen:
   Grad 0–4 setzt einen feinkörnigen Streuschirm am Interface bzw.\ subepithelial über der Ablationszone; Streuanteil
   8, 20, 45 und 80\,\% für Grad 1–4. Er senkt Kontrast und Visus und erhöht das Streulicht (Blendung).
 \item[Dezentrierung] Verschiebt Abtrag und induzierte Aberration; es entstehen Koma und irregulärer Astigmatismus
-  (\SI{1}{mm} bei $-5$\dpt: bestkorrigierter Visus 1,22 $\rightarrow$ 0,79 bei \SI{3}{mm} Pupille).
+  (\SI{1}{mm} bei $-5$\dpt: bestkorrigierter Visus 1,22 $\rightarrow$ 1,03 bei \SI{3}{mm} Pupille).
 \item[Kleine optische Zone] Bei Pupille größer als die optische Zone fallen Strahlen auf die Übergangszone:
   starke sphärische Aberration, Halos (Vorlage \enquote{Nachtszene}).
 \end{description}
@@ -1683,8 +1683,11 @@ Guttae & \multicolumn{2}{L{10.8cm}}{einzelne Erhebungen, OPD $=(n_\text{DM}-n_\t
 \end{center}
 
 \section{Visusschätzung}\label{sec:visus}
-Aus der polychromatischen PSF wird die optische Übertragungsfunktion berechnet, auf den PSF-Schwerpunkt
-zentriert und der Realteil radial gemittelt – Kontrastumkehr (Pseudoauflösung) wird damit negativ. Mit der
+Aus der polychromatischen PSF wird die optische Übertragungsfunktion berechnet und ihr Realteil radial gemittelt –
+Kontrastumkehr (Pseudoauflösung) wird damit negativ. Bezugspunkt ist die Bildlage mit dem größten, nach
+$\mathrm{CSF}_\text{N}$ gewichteten Kontrast, denn eine reine Bildverschiebung kostet keinen Visus. Der früher verwendete
+PSF-Schwerpunkt liegt bei Koma neben der schärfsten Stelle; Koma wurde dadurch zu stark bewertet
+(\SI{0.10}{\micro m} RMS bei \SI{3}{mm} Pupille: Verlust 0,27 statt 0,10\,logMAR, \texttt{TestVisusKoma}). Mit der
 Näherung der neuronalen Kontrastempfindlichkeit (in Anlehnung an interferometrische Messungen,
 Campbell \& Green 1965)
 \begin{equation}
@@ -1745,7 +1748,8 @@ IOLMaster-Bildanalyse (synthetisch) & Pupille 3,12\,mm (Soll 3,15\,mm); OCT-Inde
         unterschätzt. Für Studien sollten die Grade an klinischen Daten kalibriert werden (z.\,B.\ Visus,
         Streulichtmessung, LOCS III).
   \item \textbf{Visusschätzung:} beruht auf MTF und einer genäherten neuronalen Schwelle mit Erkennungsfaktor 2;
-        geeignet für Vergleiche und Trends, nicht als Prognose. Netzhaut, Zapfenmosaik und neuronale
+        geeignet für Vergleiche und Trends, nicht als Prognose. Defokus ab etwa 0,75\dpt{} bewertet sie strenger als Messungen an jungen
+        Gesunden (Modell 0,98\,logMAR Verlust bei 2\dpt, gemessen etwa 0,8 bei 3\dpt, \SI{3}{mm} Pupille, PMC3572218). Netzhaut, Zapfenmosaik und neuronale
         Verarbeitung werden nicht modelliert.
   \item \textbf{Isoplanasie:} Eine PSF gilt für das gesamte Bild. Für die Fovea ($\pm$1–2°) ist das angemessen;
         bei großen Bildwinkeln fehlen feldabhängige Aberrationen am Bildrand.

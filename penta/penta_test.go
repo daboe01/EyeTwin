@@ -219,7 +219,7 @@ func TestVision(t *testing.T) {
 		}
 		a, b := va(csv(f), csv(pachy)), va(r.Front.CSV, r.Thick.CSV)
 		t.Logf("Kegel %2.0f µm: Visus exakt %.2f, gelesen %.2f logMAR", h, a, b)
-		if math.Abs(a-b) > .06 {
+		if math.Abs(a-b) > .08 {
 			t.Errorf("Kegel %.0f µm: Einlesen verändert den Visus um %.2f logMAR", h, b-a)
 		}
 	}

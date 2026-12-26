@@ -865,10 +865,75 @@ func strehlRatio(pu *Pupil) float64 {
 }
 
 // radialMTF: radial gemittelte MTF, horizontale/vertikale Schnitte sowie radial gemittelter
-// Realteil der (auf den PSF-Schwerpunkt zentrierten) OTF – Kontrastumkehr wird negativ.
+// Realteil der auf die schärfste Bildlage (contrastCentre) zentrierten OTF – Kontrastumkehr wird negativ.
 func radialMTF(psf []float64, N int, dth float64) (f, rad, hor, ver []float64) {
 	f, rad, hor, ver, _ = radialOTF(psf, N, dth)
 	return
+}
+
+// contrastCentre: Bezugspunkt der vorzeichenrichtigen MTF. Eine reine Bildverschiebung kostet keinen Visus; bei Koma
+// liegt der Schwerpunkt der Punktbildfunktion aber neben der schärfsten Stelle, und die Verschiebung erschiene als
+// Kontrastverlust. Gesucht wird deshalb der Punkt mit dem größten, nach der neuronalen Empfindlichkeit gewichteten
+// Kontrast; Start am Schwerpunkt und am Maximum. Kontrastumkehr (z. B. bei Defokus) bleibt dabei erhalten.
+func contrastCentre(a []complex128, N int, dc, df, sx, sy float64, psf []float64) (float64, float64) {
+	type pt struct{ fx, fy, re, im float64 }
+	var ps []pt
+	for j := 0; j < N; j++ {
+		fy := j
+		if j > N/2 {
+			fy = j - N
+		}
+		if fy < 0 || float64(fy)*df > 50 { // Halbebene genügt (reelle PSF)
+			continue
+		}
+		for i := 0; i < N; i++ {
+			fx := i
+			if i > N/2 {
+				fx = i - N
+			}
+			r := math.Hypot(float64(fx), float64(fy)) * df
+			if r <= 0 || r > 50 {
+				continue
+			}
+			w := neuralCSF(r) / r / dc
+			ps = append(ps, pt{float64(fx) * 2 * math.Pi / float64(N), float64(fy) * 2 * math.Pi / float64(N), w * real(a[j*N+i]), w * imag(a[j*N+i])})
+		}
+	}
+	val := func(x, y float64) float64 {
+		s := 0.0
+		for _, p := range ps {
+			sn, cs := math.Sincos(p.fx*x + p.fy*y)
+			s += p.re*cs - p.im*sn
+		}
+		return s
+	}
+	climb := func(x, y float64) (float64, float64, float64) {
+		b := val(x, y)
+		for st := 4.0; st > 0.05; st /= 2 {
+			for n, ok := 0, true; ok && n < 40; n++ {
+				ok = false
+				for _, d := range [][2]float64{{st, 0}, {-st, 0}, {0, st}, {0, -st}} {
+					if v := val(x+d[0], y+d[1]); v > b*(1+1e-9) {
+						b, x, y, ok = v, x+d[0], y+d[1], true
+						break
+					}
+				}
+			}
+		}
+		return x, y, b
+	}
+	m := 0
+	for i, v := range psf {
+		if v > psf[m] {
+			m = i
+		}
+	}
+	x1, y1, b1 := climb(sx, sy)
+	x2, y2, b2 := climb(float64(m%N-N/2), float64(m/N-N/2))
+	if b2 > b1*(1+1e-6) {
+		return x2, y2
+	}
+	return x1, y1
 }
 
 func radialOTF(psf []float64, N int, dth float64) (f, rad, hor, ver, signed []float64) {
@@ -893,6 +958,7 @@ func radialOTF(psf []float64, N int, dth float64) (f, rad, hor, ver, signed []fl
 	dc := real(a[0])
 	df := 1 / (float64(N) * dth / 60) // cpd pro Bin
 	nb := int(math.Min(float64(N/2), 80/df))
+	cx, cy = contrastCentre(a, N, dc, df, cx, cy, psf)
 	sum := make([]float64, nb+1)
 	ssum := make([]float64, nb+1)
 	cnt := make([]float64, nb+1)
