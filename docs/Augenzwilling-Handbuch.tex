@@ -760,6 +760,7 @@ Alle Grade reichen von 0 bis 1; die Zuordnung zu optischen Größen ist in Absch
 \toprule
 \textbf{Feld} & \textbf{Bedeutung}\\\midrule\endhead
 Stärke für Zielrefraktion berechnen & Die Brechkraft wird vor jeder Simulation durch Raytracing durch das vollständige Modell (Hornhaut mit Vorder- und Rückfläche, Karten und Befunde, dicke IOL) so bestimmt, dass das paraxiale sphärische Äquivalent (achsnahe Strahlen in zwei senkrechten Meridianen, \SI{555}{nm}, Brillenebene \SI{12}{mm}) der Zielrefraktion entspricht, und auf 0,5\dpt{} gerundet. Pupillenabhängige Anteile (sphärische Aberration, z.\,B.\ nach LASIK) gehen in diese paraxiale Stärke nicht ein. \\
+ & Sind gemessene Karten eingelesen (z.\,B.\ Pentacam), wird statt der achsnahen Strahlen über die zentralen \SI{2}{mm} gemittelt. Direkt an der Mitte würde sonst die Körnung der Karte die Stärke bestimmen: Eine Unebenheit von \SI{0.3}{\micro m} verschob sie im Test um 9\dpt, jetzt um weniger als 0,1\dpt{} (\texttt{TestIOLMitKarte}).\\
  & Mit \ui{Bezug der Stärkenberechnung} = \emph{Wellenfront bei Pupille} wird stattdessen auf das sphärische Äquivalent der Wellenfront (Zernike, minimale RMS) bei der eingestellten Pupille (Standard \SI{3.5}{mm}) gerechnet.\\
  & Beispiel AL \SI{26.2}{mm} nach myoper LASIK um 5,6\dpt: paraxial 19,32\dpt, Wellenfront bei \SI{3}{mm} 18,78\dpt, bei \SI{4.5}{mm} 18,12\dpt. Die abgeflachte Hornhaut hat positive sphärische Aberration, deshalb ist das Auge bei weiterer Pupille myoper. Ohne LASIK unterscheiden sich die Bezüge nur um 0,2–0,4\dpt.\\
  & Welcher Bezug der subjektiven Refraktion am besten entspricht, muss eine Kohortenauswertung zeigen. Mit \ui{IOL-Stärke berechnen →} wird der Wert einmalig in das Feld rechts neben dem Knopf (Brechkraft in dpt) eingetragen; dort lässt er sich auch von Hand ändern.\\
@@ -1704,6 +1705,8 @@ Die IOL-Brechkraft wird mit einem Sekantenverfahren so bestimmt, dass ein paraxi
 ohne Brille/KL) von einem Objekt mit der Vergenz der Zielrefraktion an der Brillenebene auf der Netzhaut
 fokussiert. Das ist ein raygetraceter, keine Regressionsformel; die Genauigkeit hängt von der IOL-Position
 (ELP) ab, die als Vorderscheitelabstand vorgegeben wird.
+Bei eingelesenen Karten ersetzt ein Mittel über 24 Strahlen (0,5, 0,75 und \SI{1}{mm} neben der Achse, acht Richtungen) den
+achsnahen Strahl; dasselbe gilt für die paraxiale Refraktion bei der automatischen Achsenlänge.
 
 % =====================================================================================
 \chapter{Validierung}

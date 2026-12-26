@@ -139,6 +139,11 @@ type MapsCfg struct {
 	Epi       MapCfg `json:"epi"`
 }
 
+// Active: mindestens eine gemessene Karte ist eingeschaltet.
+func (m MapsCfg) Active() bool {
+	return m.Anterior.Enable || m.Posterior.Enable || m.Pachy.Enable || m.Epi.Enable
+}
+
 // ScreenCfg: korrelierter Zufalls-Phasenschirm (Tränenfilmaufriss, Stromatrübung/Haze).
 type ScreenCfg struct {
 	Enable   bool    `json:"enable"`

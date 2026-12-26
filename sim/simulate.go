@@ -109,6 +109,9 @@ func Prepare(c eye.Config) (*Prepared, error) {
 			opts.UseIOLOverride = true
 			opts.IOLPower = p
 			bez := "paraxial"
+			if c.Cornea.Maps.Active() {
+				bez = "zentrale 2 mm, da Karten eingelesen sind"
+			}
 			if c.Lens.IOL.SolveMode == "zernike" {
 				bez = fmt.Sprintf("Wellenfront bei %.1f mm Pupille", math.Max(c.Lens.IOL.SolvePupilMm, 0))
 			}
@@ -1202,10 +1205,28 @@ func SolveIOL(c eye.Config) (float64, error) {
 
 // paraxialRefraction: sphärisches Äquivalent in der Brillenebene (12 mm) aus dem paraxialen Fokus, gemittelt über
 // zwei senkrechte Meridiane (bei Astigmatismus sonst nur ein Hauptschnitt; schräge Achsen mitteln sich ebenso).
+//
+// Bei eingelesenen Karten würde ein Strahl dicht an der Mitte nur die Körnung der Karte messen (eine Unebenheit von
+// 0,1 µm ergibt dort mehrere Dioptrien). Dann mitteln wir über die zentralen 2 mm; gegenüberliegende Strahlen heben
+// dabei eine Verkippung der Fläche auf.
 func paraxialRefraction(m *eye.Model, lam float64) (float64, error) {
+	if m.Cfg.Cornea.Maps.Active() {
+		var sum float64
+		hs := []float64{0.5, 0.75, 1}
+		for _, h := range hs {
+			for a := 0.0; a < 360; a += 45 {
+				v, err := paraxialMeridian(m, lam, a, h)
+				if err != nil {
+					return 0, err
+				}
+				sum += v
+			}
+		}
+		return sum / float64(8*len(hs)), nil
+	}
 	var sum float64
 	for _, ang := range []float64{0, 90} {
-		v, err := paraxialMeridian(m, lam, ang)
+		v, err := paraxialMeridian(m, lam, ang, 0.02)
 		if err != nil {
 			return 0, err
 		}
@@ -1214,12 +1235,11 @@ func paraxialRefraction(m *eye.Model, lam float64) (float64, error) {
 	return sum / 2, nil
 }
 
-// paraxialMeridian: Fernpunktvergenz für einen achsnahen Strahl im Meridian ang (Grad, 90 = vertikal).
-func paraxialMeridian(m *eye.Model, lam, ang float64) (float64, error) {
+// paraxialMeridian: Fernpunktvergenz für einen achsnahen Strahl im Meridian ang (Grad, 90 = vertikal), h mm neben der Achse.
+func paraxialMeridian(m *eye.Model, lam, ang, h float64) (float64, error) {
 	ca, sa := math.Cos(ang*math.Pi/180), math.Sin(ang*math.Pi/180)
 	// Objektvergenz suchen, bei der ein paraxialer Strahl auf der Netzhaut die Achse schneidet
 	g := func(V float64) float64 { // V in dpt, an der Brillenebene (z=-12)
-		h := 0.02
 		var p, d optics.Vec3
 		if math.Abs(V) < 1e-9 {
 			p = optics.Vec3{X: h * ca, Y: h * sa, Z: zStart}
