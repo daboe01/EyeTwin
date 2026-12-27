@@ -491,6 +491,15 @@ Krachmer-Stadium setzt Fläche und Dichte der Guttae und die Zunahme der Pachyme
 \bottomrule
 \end{longtable}
 
+\emph{Guttae ohne Ödem:} Bei normaler Dicke kosten die Guttae der Stadien 4 bis 6 im Modell 0,05 bis
+0,09\,logMAR und erhöhen das Streulicht um 0,2 bis 0,3 log-Einheiten (\SI{3}{mm} Pupille). Patel et al.\ (2022)
+fanden bei pseudophaken Augen mit Guttae, aber ohne tomographische Ödemzeichen, Visus und Streulicht im
+Normbereich; Watanabe et al.\ (2015) fanden bei milder Dystrophie mehr Streulicht mit zunehmender Guttae-Fläche.
+Das Modell liegt dazwischen und ist hier nicht kalibriert. Die Hornhautform ändert sich bei Fuchs-Dystrophie wenig:
+Wacker et al.\ (2015) maßen an der Vorderfläche bei \SI{6}{mm} 0,47\,µm (gesund) gegen 0,66\,µm (fortgeschritten).
+Den Visus mindern vor allem Ödem und Trübung.
+
+
 Die Ödemfolgen wachsen stetig mit der Dickenzunahme $\Delta d$ gegenüber der gesunden Pachymetrie (Feld
 \ui{Pachymetrie zentral}, inklusive Epithel): Stroma-Streuung $S = 0{,}4\,(1-e^{-\Delta d/\SI{150}{\micro m}})$,
 epitheliale Mikrozysten (bis 60/mm², weich einsetzend ab etwa \SI{40}{\micro m}) und Bullae (bis 20/mm², ab etwa
@@ -1698,6 +1707,33 @@ ist die Grenzfrequenz $f_c$ die erste Frequenz, bei der $\operatorname{Re}\,\mat
 Der Bildqualitätsindex der Defokuskurve gewichtet die MTF mit der Kontrastempfindlichkeitsfunktion
 nach Mannos \& Sakrison (1974) und bezieht sie auf das beugungsbegrenzte Auge.
 
+\paragraph{Prüfung an Messdaten.} Cheng et al.\ (2010) haben den Visus mit Sehzeichen gemessen, die für eine
+\SI{5}{mm}-Pupille mit bekannten Abbildungsfehlern gerechnet waren (\SI{556}{nm}, Betrachtung durch \SI{2.5}{mm}). Der
+kleinste Sehwinkel wuchs dort linear mit dem Fehler. Die Schätzung des Zwillings gibt diese Messungen ohne
+Anpassung wieder (\texttt{TestVisusLiteratur}):
+
+\begin{center}
+\begin{tabular}{L{4.6cm}L{3.4cm}L{5.4cm}}
+\toprule
+& \textbf{Zwilling} & \textbf{gemessen}\\\midrule
+ohne Abbildungsfehler & $-0{,}11$\,logMAR & $-0{,}23$ bis $+0{,}04$ (Watson \& Ahumada 2008)\\
+Defokus, je dpt & 5,2\arcmin{} bei 0,5\dpt, 6,0\arcmin{} bei 1\dpt & 4,6\arcmin\\
+sphärische Aberration $Z(4,0)$, je µm & 6,1\arcmin & 3,9\arcmin{} (Buchstaben) bis 7,5\arcmin{} (E-Haken)\\
+Vierblatt $Z(4,4)$, je µm & 0,8\arcmin & 0,5\arcmin\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Bei Defokus über etwa 1\dpt{} ist die Schätzung zu streng (bis etwa 0,2\,logMAR), weil sie an der ersten
+Nullstelle der Übertragungsfunktion endet, Buchstaben aber auch aus gröberen Bildanteilen erkannt werden.
+
+\begin{hinweis}
+Schon \SI{0.1}{\micro m} Abbildungsfehler höherer Ordnung kosten gegenüber einer fehlerfreien Optik etwa
+0,1\,logMAR. Gesunde Hornhäute älterer Menschen haben bei \SI{3}{mm} Pupille etwa so viel. Eine gemessene
+Hornhaut schneidet deshalb auch dann schlechter ab als die glatte Modellhornhaut, wenn sie gesund ist. Wer
+eingelesene Karten beurteilt, sollte mit gemessenen gesunden Hornhäuten vergleichen, nicht mit dem Modellauge.
+\end{hinweis}
+
 \section{Defokuskurve}
 Für jede Vergenz $V$ in der Brillenebene wird $V_\text{EP} = V/(1-dV)$ in die EP-Ebene übertragen und als
 $\Delta\mathrm{OPD} = -V_\text{EP}\,r^2/2$ zur Pupillenfunktion addiert. Es werden 9 Wellenlängen
@@ -1917,6 +1953,10 @@ Alle Felder der Oberfläche in der Reihenfolge der Reiter. Das Skript
       \emph{J Opt Soc Am A} 1985;2:1273--1281. \href{https://doi.org/10.1364/JOSAA.2.001273}{doi:10.1364/JOSAA.2.001273}
 \item Sharma A, Kumar DV, Ghatak AK. Tracing rays through graded-index media: a new method.
       \emph{Appl Opt} 1982;21:984--987. \href{https://doi.org/10.1364/AO.21.000984}{doi:10.1364/AO.21.000984}
+\item Cheng X, Bradley A, Ravikumar S, Thibos LN. Visual impact of Zernike and Seidel forms of monochromatic aberrations.
+      \emph{Optom Vis Sci} 2010;87(5):300--312.\\ \href{https://doi.org/10.1097/OPX.0b013e3181d95217}{doi:10.1097/OPX.0b013e3181d95217}
+\item Patel SV, Hodge DO, Treichel EJ, Baratz KH. Visual function in pseudophakic eyes with Fuchs' endothelial corneal
+      dystrophy. \emph{Am J Ophthalmol} 2022;239:98--107.\\ \href{https://doi.org/10.1016/j.ajo.2022.01.016}{doi:10.1016/j.ajo.2022.01.016}
 \item Thibos LN, Wheeler W, Horner D. Power vectors: an application of Fourier analysis to the description and
       statistical analysis of refractive error. \emph{Optom Vis Sci} 1997;74:367--375.
       \href{https://doi.org/10.1097/00006324-199706000-00019}{doi:10.1097/00006324-199706000-00019}
@@ -1928,6 +1968,12 @@ Alle Felder der Oberfläche in der Reihenfolge der Reiter. Das Skript
       \emph{Encyclopedia of the Eye}. Academic Press 2010.
 \item Vos JJ. On the cause of disability glare and its dependence on glare angle, age and ocular pigmentation.
       \emph{Clin Exp Optom} 2003;86(6):363--370. \href{https://doi.org/10.1111/j.1444-0938.2003.tb03080.x}{doi:10.1111/j.1444-0938.2003.tb03080.x}
+\item Wacker K, McLaren JW, Amin SR, Baratz KH, Patel SV. Corneal high-order aberrations and backscatter in Fuchs'
+      endothelial corneal dystrophy. \emph{Ophthalmology} 2015;122(8):1645--1652. \href{https://doi.org/10.1016/j.ophtha.2015.05.005}{doi:10.1016/j.ophtha.2015.05.005}
+\item Watanabe S, Oie Y, Fujimoto H, et al. Relationship between corneal guttae and quality of vision in patients with
+      mild Fuchs' endothelial corneal dystrophy. \emph{Ophthalmology} 2015;122(10):2103--2109.
+\item Watson AB, Ahumada AJ Jr. Predicting visual acuity from wavefront aberrations. \emph{J Vis} 2008;8(4):17.
+      \href{https://doi.org/10.1167/8.4.17}{doi:10.1167/8.4.17}
 \item Zander D, Grewing V, Glatz A, Lapp T, Maier PC, Reinhard T, Wacker K. Predicting edema resolution after
       Descemet membrane endothelial keratoplasty for Fuchs dystrophy using Scheimpflug tomography.
       \emph{JAMA Ophthalmol} 2021;139(4):423--430. \href{https://doi.org/10.1001/jamaophthalmol.2020.6994}{doi:10.1001/jamaophthalmol.2020.6994}
