@@ -122,6 +122,9 @@ go test -short ./...               # schnelle Tests
 go test ./sim -run 'TestPhysics|TestMultifocal|TestScenarios' -v   # Physik-Plausibilität
 ```
 
+GitHub führt Formatprüfung, `go vet` und die schnellen Tests bei jedem Push auf `main` und bei jedem Pull Request aus
+(`.github/workflows/tests.yml`, Ergebnis unter „Actions“).
+
 Eine eigene Cappuccino-Version (z. B. mit Aristo3) lässt sich einsetzen, indem man
 `web/Frameworks` durch die eigenen Frameworks ersetzt. Der Code nutzt nur
 Standard-AppKit-Klassen.

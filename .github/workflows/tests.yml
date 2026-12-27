@@ -1,0 +1,30 @@
+# Copyright © 2026 Prof. Dr. Daniel Böhringer, Klinik für Augenheilkunde, Universitätsklinikum Freiburg.
+# Alle Rechte vorbehalten. Nur für Forschung sowie Aus- und Weiterbildung, kein Medizinprodukt.
+# Schnelltests bei jedem Push und Pull Request; von Hand startbar unter „Actions“.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  schnelltests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Formatierung
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: Statische Prüfung
+        run: go vet ./...
+      - name: Schnelltests
+        run: go test -short -count=1 -timeout 25m ./...
