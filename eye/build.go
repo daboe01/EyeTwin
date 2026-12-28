@@ -26,6 +26,7 @@ type Model struct {
 	Notes       []string
 	Warnings    []string
 	Cfg         Config
+	CAIRS       *CAIRSResult // Zustand nach CAIRS (nil = kein Eingriff)
 }
 
 func (m *Model) note(f string, a ...interface{}) { m.Notes = append(m.Notes, fmt.Sprintf(f, a...)) }
@@ -113,6 +114,26 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		}
 		return s
 	}
+	// CAIRS: die Form vor dem Eingriff steht in antSag; das Segment verändert Vorder- und Rückfläche
+	var csFront, csBack, csMask optics.SagFunc
+	var csCone coneShape
+	var csAxis, csFrac, csFlat float64
+	cairs := cc.CAIRS
+	if cairs.Enable && (c.Keratoplasty.PK.Enable || c.Keratoplasty.Type == "pk") {
+		cairs.Enable = false
+		m.warn("CAIRS wird bei perforierender Keratoplastik ignoriert (das Transplantat ersetzt die Hornhaut)")
+	}
+	if cairs.Enable {
+		if cc.Maps.Anterior.Enable && cc.Maps.Anterior.CSV != "" {
+			csCone = fitCone(antSag)
+			if csCone.A > 0.002 {
+				m.note("CAIRS: Konus in der Karte bei (%.1f, %.1f) mm, Höhe %.0f µm, Breite σ %.1f mm", csCone.X, csCone.Y, csCone.A*1000, csCone.S)
+			}
+		} else if kc.Enable {
+			csCone = coneShape{kc.AntUm * um * (1 - comp), kc.X, kc.Y, kc.SigmaMm}
+		}
+		csFront, csBack, csMask, csAxis, csFrac, csFlat = cairsEffect(cairs, csCone)
+	}
 	tearUm := cc.TearUm
 	epiUm := cc.EpiUm
 	cct := cc.CCTUm
@@ -158,6 +179,10 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		for _, w := range ws {
 			m.warn("%s", w)
 		}
+	}
+	if cairs.Enable {
+		surfExtra = append(surfExtra, csFront)
+		stromaExtra = append(stromaExtra, csFront)
 	}
 	sTear := &optics.Surface{Name: "Tränenfilm", Group: "Hornhaut", Kind: optics.Refracting, Z0: zTear, Base: antBase, Extra: append([]optics.SagFunc{}, surfExtra...), After: tear, Tag: "tear"}
 	sEpi := &optics.Surface{Name: "Epithel", Group: "Hornhaut", Kind: optics.Refracting, Z0: zEpi, Base: antBase, Extra: append([]optics.SagFunc{}, surfExtra...), After: epi, Tag: "epi"}
@@ -215,11 +240,70 @@ func Build(c Config, o BuildOpts) (*Model, error) {
 		postExtra = []optics.SagFunc{func(x, y float64) float64 { return antSag(x, y) + g.Eval(x, y) - p0 }}
 		m.note("Pachymetriekarte: %s; Rückfläche = Vorderfläche + Dicke (zentral %.0f µm)", note, cct)
 	}
+	if cairs.Enable {
+		zPost += cairs.CentralUm * um * cairs.dose()
+		postExtra = append(postExtra, csBack)
+	}
 	zStromaPost := zPost - (cc.DMUm+cc.EndoUm)*um
 	zDMPost := zPost - cc.EndoUm*um
 	sStromaPost := &optics.Surface{Name: "Stroma/Descemet", Group: "Hornhaut", Kind: optics.Refracting, Z0: zStromaPost, Base: postBase, Extra: append([]optics.SagFunc{}, postExtra...), After: dm, Tag: "stromapost"}
 	sDMPost := &optics.Surface{Name: "Descemet/Endothel", Group: "Hornhaut", Kind: optics.Refracting, Z0: zDMPost, Base: postBase, Extra: append([]optics.SagFunc{}, postExtra...), After: endo, Tag: "dm"}
 	sEndo := &optics.Surface{Name: "Endothel/Kammerwasser", Group: "Hornhaut", Kind: optics.Refracting, Z0: zPost, Base: postBase, Extra: append([]optics.SagFunc{}, postExtra...), After: aq, Tag: "endo"}
+
+	if cairs.Enable {
+		postF := func(x, y float64) float64 {
+			z := postBase.Sag(x, y)
+			for _, f := range postExtra {
+				z += f(x, y)
+			}
+			return z
+		}
+		vorn := func(x, y float64) float64 {
+			z := antBase.Sag(x, y)
+			for _, f := range surfExtra {
+				z += f(x, y)
+			}
+			return z
+		}
+		vorher := func(x, y float64) float64 { return vorn(x, y) - csFront(x, y) }
+		cr := &CAIRSResult{}
+		cr.Before[0], cr.Before[1], cr.Before[2] = Keratometry(vorher)
+		cr.After[0], cr.After[1], cr.After[2] = Keratometry(vorn)
+		cr.Segment = func(y float64) (float64, float64) {
+			w := csMask(0, y)
+			z := zEpi + vorn(0, y) + cairs.DepthUm*um
+			if w < 0.05 {
+				return z, z
+			}
+			// schematisch: volle Segmentdicke, begrenzt durch die Rückfläche (das Wirtsgewebe wird verdrängt)
+			return z, math.Max(z, math.Min(z+cairs.ThickUm*um*math.Sqrt(w), zPost+postF(0, y)-0.08))
+		}
+		m.CAIRS = cr
+		// Hornhautdicke vor dem Eingriff an der dünnsten Stelle des Tunnels
+		pachySeg := math.Inf(1)
+		for r := cairs.InnerMm / 2; r <= cairs.OuterMm/2+0.01; r += 0.25 {
+			for a := -cairs.ArcDeg / 2; a <= cairs.ArcDeg/2; a += 10 {
+				x, y := r*math.Cos((csAxis+a)*math.Pi/180), r*math.Sin((csAxis+a)*math.Pi/180)
+				t := (zPost - cairs.CentralUm*um*cairs.dose() + postF(x, y) - csBack(x, y)) - (zEpi + vorher(x, y))
+				pachySeg = math.Min(pachySeg, t/um)
+			}
+		}
+		ns, ws := cairs.notes(csAxis, csFrac, csFlat, pachySeg, csCone, cr.Before, cr.After)
+		m.Notes = append(m.Notes, ns...)
+		m.Warnings = append(m.Warnings, ws...)
+		if S := hazeScatter(cairs.HazeGrade); S > 0 {
+			a := OPDForScatter(S)
+			scr := cachedField("cairshaze", 12, 15*um, cairs.Seed)
+			sStroma.Phase = append(sStroma.Phase, func(x, y, lam float64) float64 {
+				w := csMask(x, y)
+				if w <= 0 {
+					return 0
+				}
+				return a * w * scr.EvalBilinear(x, y)
+			})
+			m.note("CAIRS: Trübung am Segment Grad %.1f, Streuanteil %.0f %% (nur im Ring, wirkt erst bei weiter Pupille)", cairs.HazeGrade, S*100)
+		}
+	}
 
 	// --- Keratoplastik ---
 	guttaeClear := 0.0 // Radius ohne Guttae (Transplantat)

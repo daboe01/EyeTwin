@@ -376,6 +376,35 @@ func SchematicSVG(pr *Prepared) string {
 			}
 		}
 	}
+	// CAIRS: Querschnitt des Segments im senkrechten Schnitt (nur zu sehen, wenn es den Schnitt kreuzt)
+	if cr := m.CAIRS; cr != nil {
+		label := false
+		for _, sgn := range []float64{-1, 1} {
+			var top, bot []string
+			ay, az := 0.0, 0.0
+			for r := 1.0; r <= 4.5; r += 0.05 {
+				z0, z1 := cr.Segment(sgn * r)
+				if z1 <= z0 {
+					continue
+				}
+				top = append(top, fmt.Sprintf("%.2f,%.2f", X(z0), Y(sgn*r)))
+				bot = append([]string{fmt.Sprintf("%.2f,%.2f", X(z1), Y(sgn*r))}, bot...)
+				if r <= 2.5 {
+					ay, az = sgn*r, 0.5*(z0+z1)
+				}
+			}
+			if len(top) < 3 {
+				continue
+			}
+			fmt.Fprintf(&b, `<polygon points="%s" fill="#e8743b" fill-opacity="0.75" stroke="#c2551c" stroke-width="0.8"><title>CAIRS-Segment</title></polygon>`, strings.Join(append(top, bot...), " "))
+			if !label {
+				label = true
+				ty := Y(sgn * 7.4)
+				fmt.Fprintf(&b, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#c2551c" stroke-width="0.8"/>`, X(az), Y(ay), X(az)-30, ty-sgn*-6)
+				fmt.Fprintf(&b, `<text x="%.1f" y="%.1f" font-size="11" fill="#c2551c" text-anchor="middle" %s>CAIRS-Segment</text>`, X(az)-34, ty+4, font)
+			}
+		}
+	}
 	// Strahlen (555 nm) in der y-z-Ebene
 	for k := -3; k <= 3; k++ {
 		y := pr.Geo.REP * float64(k) / 3 * 0.98

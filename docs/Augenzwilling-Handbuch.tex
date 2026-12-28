@@ -698,7 +698,7 @@ kürzere Achslänge, wie sie ein Biometer nach dem Eingriff misst.
 
 \section{Reiter \enquote{KPL} (Keratoplastik)}
 
-PKP, DSAEK und DMEK haben je einen eigenen aufklappbaren Abschnitt mit Schalter \ui{aktiv} und lassen sich
+PKP, CAIRS (Abschnitt~\ref{sec:cairs}), DSAEK und DMEK haben je einen eigenen aufklappbaren Abschnitt mit Schalter \ui{aktiv} und lassen sich
 kombinieren – etwa DSAEK oder DMEK nach perforierender Keratoplastik. Das hintere Transplantat liegt dann an
 der Rückfläche des PKP-Transplantats; das DSAEK-Interface folgt dieser Fläche. Konfigurationen älterer Versionen
 (ein einziges Verfahren) werden beim Laden übernommen.
@@ -737,6 +737,68 @@ der Rückfläche des PKP-Transplantats; das DSAEK-Interface folgt dieser Fläche
 \item[DMEK]
   Wirts-Descemet und Guttae werden im Transplantatdurchmesser ersetzt; Transplantatfalten sind einstellbar.
 \end{description}
+
+\subsection{CAIRS: allogenes Ringsegment bei Keratokonus}\label{sec:cairs}
+
+Bei CAIRS (\emph{corneal allogenic intrastromal ring segments}) wird ein Bogen aus Spenderhornhaut in einen
+Stromatunnel geschoben. Die Hornhaut wird flacher, der Konus bildet sich teilweise zurück.
+
+\begin{achtung}
+Nur für Forschung sowie Aus- und Weiterbildung. Der Abschnitt zeigt die \emph{mittlere} Wirkung einer Kohorte und
+eignet sich nicht zur Auswahl von Dicke, Länge oder Lage eines Segments am Patienten.
+\end{achtung}
+
+\paragraph{Bedienung.} Der Keratokonus (Reiter \ui{Erkrankungen}) oder die importierten Karten (Pentacam, CSV)
+beschreiben den Zustand \emph{vor} dem Eingriff. In einer Karte sucht das Programm den Konus selbst. \ui{Segment auf die Konusseite legen}
+richtet das Segment nach ihm aus; ohne diese Option gilt die eingegebene Segmentmitte. Unter \ui{Kennzahlen} stehen K1, K2 und Kmax vorher
+und nachher (axiale Krümmung, Ring Ø \SI{3}{mm}), im \ui{Schnittbild} ist das Segment orange eingezeichnet, sofern es den
+senkrechten Schnitt kreuzt. Die Vorlagen \enquote{Keratokonus vor CAIRS} und \enquote{Keratokonus nach CAIRS}
+zeigen dasselbe Auge im Vergleich.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{schnitt_cairs}
+  \caption{Schnittbild der Vorlage \enquote{Keratokonus nach CAIRS}: Das Segment (orange) liegt unten, auf der Seite des Konus.}\label{abb:schnittcairs}
+\end{figure}
+
+\paragraph{Modell.} Die Form ändert sich in drei Teilen: allgemeine Abflachung (\SI{3.2}{dpt} am Scheitel, Breite $\sigma=\SI{2.2}{mm}$),
+Rückbildung des Konus um \SI{33}{\percent} und eine geringe Mehrdicke über dem Segment (\SI{1}{\percent} der Segmentdicke
+vorn, \SI{10}{\percent} hinten). Die zentrale Dicke nimmt um \SI{13.5}{\micro m} zu. Diese Werte gelten für das
+Standardsegment (Ø 4/6\,mm, 160°, \SI{470}{\micro m}); andere Segmente wirken im Modell proportional zu Dicke und
+Bogenlänge und umgekehrt zum Quadrat des mittleren Durchmessers. Liegt das Segment neben der Konusseite, nimmt die
+Rückbildung mit dem Kosinus der Abweichung ab. Eine Trübung am Segment streut nur im Ring und wirkt deshalb erst bei
+weiter Pupille.
+
+\paragraph{Vergleich mit klinischen Daten.} Abflachung und Rückbildung sind an 47~Augen sechs Monate nach
+CAIRS eingestellt (Veselý et al.\ 2026, Preprint). Das Modell ist daran \emph{kalibriert}, nicht unabhängig geprüft:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Änderung} & \textbf{Kohorte (95-\%-KI)} & \textbf{Modell}\\\midrule
+K1 & $-3{,}09$ ($-3{,}79$ bis $-2{,}39$)\dpt & $-3{,}2$\dpt\\
+K2 & $-3{,}30$ ($-4{,}19$ bis $-2{,}41$)\dpt & $-2{,}9$\dpt\\
+Kmax & $-4{,}94$ ($-6{,}21$ bis $-3{,}68$)\dpt & $-4{,}6$\dpt\\
+Koma & $-46$\,\% (Hornhaut, dpt) & $-56$ bis $-76$\,\% (ganzes Auge, \textmu{}m)\\
+Bestkorrigierter Visus & 0,48 $\rightarrow$ 0,29 logMAR & 0,14 $\rightarrow$ 0,08 logMAR (Vorlagen)\\
+Sphärisches Äquivalent & $+1{,}64$\dpt & $+3{,}9$\dpt{} (Vorlagen)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Modellwerte zu K1, K2 und Kmax: Mittel über drei Konuslagen (\texttt{TestCAIRSVesely}). Das Modell überschätzt die
+Abnahme von Koma und Myopie und unterschätzt den Visusverlust vor dem Eingriff, denn es kennt nur einen glatten Konus
+und keine feinere Unregelmäßigkeit. In einer anderen Kohorte mit \SI{59.2}{dpt} Kmax (65~Augen, zwölf Monate) sank
+Kmax nur um \SI{3.6}{dpt}; dort wäre die Vorhersage zu hoch.
+
+\paragraph{Annahmen ohne Messgrundlage.} Dosisgesetz (Dicke, Bogenlänge, Durchmesser), Einfluss der Fehllage und die
+Verteilung der Mehrdicke auf Vorder- und Rückfläche. Eine Gewebemechanik wird nicht gerechnet; die Tunneltiefe ändert nur
+Zeichnung und Warnung, nicht die Wirkung. Im Schnittbild ist das Segment schematisch in voller Dicke gezeichnet. Die Dicke
+\SI{470}{\micro m} stammt aus OCT-Messungen an frischem Spendergewebe, nicht aus der Kohorte.
+
+\paragraph{Warnungen.} Kein Konus gefunden, Segment nicht auf der Konusseite, Überkorrektur, weniger als
+\SI{150}{\micro m} Hornhaut unter dem Tunnel. Bei perforierender Keratoplastik wird CAIRS ignoriert.
+Test: \texttt{go test ./sim -run CAIRS -v}.
 
 \section{Reiter \enquote{Linse/IOL}}
 
@@ -1131,7 +1193,7 @@ EDOF (SA) & verbreiterter Gipfel zur Nähe hin\\
 Vertikaler Meridionalschnitt mit Hornhaut, Iris, Linse/IOL, Brille, Kontaktlinse und Netzhaut sowie
 sieben Strahlen (\SI{555}{nm}) durch die Pupille. Solange der Reiter sichtbar ist, wird das Bild beim
 Wählen des Reiters und kurz nach jeder Eingabe neu gezeichnet (nur Modell und Strahlengang, ohne
-Beugungsrechnung); Netzhautbild und Kennzahlen gelten weiter für die letzte Simulation. Ein DSAEK-Lentikel erscheint als orange gefülltes Band
+Beugungsrechnung); Netzhautbild und Kennzahlen gelten weiter für die letzte Simulation. Ein DSAEK-Lentikel oder CAIRS-Segment erscheint als orange gefülltes Band
 zwischen Interface und Transplantat-Rückfläche (mit Dezentrierung). Darunter die Hornhautschichten im Zentrum ($\pm\SI{1.5}{mm}$)
 mit stark überhöhter Tiefe – hier sieht man z.\,B.\ Epitheldicke, Keratokonus-Profil, LASIK-Flap oder
 DSAEK-Lentikel. Ganz unten zwei Profile entlang des vertikalen Meridians ($\pm\SI{4}{mm}$) wie bei der
@@ -1770,6 +1832,7 @@ Weite Pupille (3, 6, \SI{8}{mm}) & Pupille vollständig im Rechenfeld, auch in d
 PKP-Beispiel & Zylinder $-4{,}9$\dpt{} bei 20°\\
 Keratokonus (\SI{5}{mm}) & HOA \SI{1.5}{\micro m}, vertikale Koma \SI{-1.3}{\micro m}\\
 \quad mit formstabiler KL / weicher KL & HOA \SI{0.4}{\micro m} / unverändert\\
+CAIRS, Durchschnittsauge der Kohorte & K1 $-3{,}2$, K2 $-2{,}9$, Kmax $-4{,}6$\dpt{} (Kalibrierung, Abschnitt~\ref{sec:cairs})\\
 Defokuskurven & mono: 1 Gipfel; bifokal: 0 und $-2{,}5$\dpt; trifokal: 0, $-1{,}25$, $-2{,}5$\dpt\\
 IOLMaster-Bildanalyse (synthetisch) & Pupille 3,12\,mm (Soll 3,15\,mm); OCT-Index monoton mit Kerndichte\\
 \bottomrule
@@ -1798,6 +1861,8 @@ IOLMaster-Bildanalyse (synthetisch) & Pupille 3,12\,mm (Soll 3,15\,mm); OCT-Inde
   \item \textbf{Abtastgrenzen:} Sehr feine Strukturen (Guttae $<$ Pupillenabtastung) streuen über das ganze
         PSF-Feld; die Energie bleibt erhalten, die Winkelverteilung ist dann nur genähert. Größeres $N$ hilft.
   \item \textbf{Induzierte Aberration nach LASIK/PRK/SMILE:} Betrag je Dioptrie ist eine Annahme, nicht kalibriert.
+  \item \textbf{CAIRS:} mittlere Wirkung einer kleinen Kohorte (Preprint, 6 Monate), keine Biomechanik; Dosis, Fehllage und
+        Dickenverteilung sind Annahmen (Abschnitt~\ref{sec:cairs}). Einzelfälle weichen stark ab.
   \item \textbf{Rückfläche nach DMEK:} Das Modell kehrt zum gesunden Radienverhältnis zurück. Klinisch bleibt die
         Rückfläche im Mittel etwas steiler; der hyperope Shift gegenüber der Formelplanung nach Triple-DMEK wird
         deshalb unterschätzt.
@@ -1863,7 +1928,7 @@ Kapitel~\ref{kap:referenz}. Hauptbereiche:
 \toprule
 \textbf{Schlüssel} & \textbf{Inhalt}\\\midrule\endhead
 \cfg{eye} & Achslänge, Vorderkammertiefe, Netzhautradius, Irisebene, Indizes\\
-\cfg{cornea} & Schichten, Indizes, Flächen, \cfg{keratoconus}, \cfg{maps} (\cfg{anterior}, \cfg{posterior}, \cfg{pachy}, \cfg{epi}), \cfg{sicca}, \cfg{fuchs}, \cfg{ebmd}, \cfg{refractive}, \cfg{tearBreakup}, \cfg{guttae}, \cfg{folds}, \cfg{haze}, \cfg{layers} (Ebenen-Karten: \cfg{layer}, \cfg{kind}, Raster als base64-float32 oder \cfg{points}), \cfg{editor} (Zeichenprojekt)\\
+\cfg{cornea} & Schichten, Indizes, Flächen, \cfg{keratoconus}, \cfg{cairs}, \cfg{maps} (\cfg{anterior}, \cfg{posterior}, \cfg{pachy}, \cfg{epi}), \cfg{sicca}, \cfg{fuchs}, \cfg{ebmd}, \cfg{refractive}, \cfg{tearBreakup}, \cfg{guttae}, \cfg{folds}, \cfg{haze}, \cfg{layers} (Ebenen-Karten: \cfg{layer}, \cfg{kind}, Raster als base64-float32 oder \cfg{points}), \cfg{editor} (Zeichenprojekt)\\
 \cfg{keratoplasty} & \cfg{pk}, \cfg{dsaek}, \cfg{dmek}, jeweils mit \cfg{enable} (kombinierbar); das frühere \cfg{type} wird beim Laden übernommen\\
 \cfg{lens} & \cfg{type} (\texttt{navarro}, \texttt{grin}, \texttt{iol}, \texttt{aphakic}), \cfg{iol}, \cfg{cataract}, \cfg{thickMm}, \cfg{nOffset}\\
 \cfg{addon} & \cfg{enable}, \cfg{kind} (\texttt{sulcus}, \texttt{icl}), \cfg{iol}\\
@@ -1966,6 +2031,9 @@ Alle Felder der Oberfläche in der Reihenfolge der Reiter. Das Skript
       aberrations. \emph{J Vis} 2004;4(4):329--351. \href{https://doi.org/10.1167/4.4.9}{doi:10.1167/4.4.9}
 \item van den Berg TJTP, Franssen L, Coppens JE. Ocular media clarity and straylight. In:
       \emph{Encyclopedia of the Eye}. Academic Press 2010.
+\item Veselý P, Hložánková K, Feketeová V, et al. Corneal allogenic intrastromal ring segments for keratoconus: six-month
+      outcomes of single-segment implantation of preserved allograft tissue. Preprint, Research Square 2026.
+      \href{https://doi.org/10.21203/rs.3.rs-12095553/v1}{doi:10.21203/rs.3.rs-12095553/v1}
 \item Vos JJ. On the cause of disability glare and its dependence on glare angle, age and ocular pigmentation.
       \emph{Clin Exp Optom} 2003;86(6):363--370. \href{https://doi.org/10.1111/j.1444-0938.2003.tb03080.x}{doi:10.1111/j.1444-0938.2003.tb03080.x}
 \item Wacker K, McLaren JW, Amin SR, Baratz KH, Patel SV. Corneal high-order aberrations and backscatter in Fuchs'

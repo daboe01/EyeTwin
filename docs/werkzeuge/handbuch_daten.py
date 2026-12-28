@@ -29,6 +29,8 @@ ZEIGT = {
     "Keratokonus mit Brille": "beste sphärische Brille: die irregulären Anteile bleiben",
     "Keratokonus mit formstabiler KL": "Tränenlinse gleicht die Vorderfläche aus, Rest von der Rückfläche",
     "Keratokonus mit weicher KL": "weiche Linse schmiegt sich an: kein Ausgleich",
+    "Keratokonus vor CAIRS": "Durchschnittsauge der CAIRS-Kohorte von Veselý et al. vor dem Eingriff",
+    "Keratokonus nach CAIRS": "dasselbe Auge mit Ringsegment: flacher, weniger Koma, Astigmatismus bleibt",
     "Trockenes Auge": "Epitheldefekte und Tränenfilmaufriss; wechselt mit dem Lidschlag",
     "Fuchs-Dystrophie Stadium 5": "Guttae, Ödem mit Rückflächen-Vorwölbung, Streulicht; Ödemprognose unter Kennzahlen",
     "Fuchs Stadium 5 nach DMEK": "Guttae entfernt, Ödem nach Zander et al. zurückgebildet",

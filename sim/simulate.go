@@ -561,6 +561,9 @@ func Simulate(c eye.Config) (*Result, error) {
 	kv("Koma (vert./horiz.)", "%+.3f / %+.3f µm", zc[7], zc[8])
 	kv("Eintrittspupille Ø / Lage", "%.2f mm / %.2f mm hinter HH-Scheitel", 2*z.REP, z.ZEP)
 	kv("Irisöffnung Ø (physisch)", "%.2f mm", 2*z.IrisR)
+	if cr := pr.Model.CAIRS; cr != nil {
+		kv("CAIRS: Keratometrie vorher → nachher (K1 / K2 / Kmax)", "%.1f / %.1f / %.1f → %.1f / %.1f / %.1f dpt", cr.Before[0], cr.Before[1], cr.Before[2], cr.After[0], cr.After[1], cr.After[2])
+	}
 	kv("Netzhautmaßstab", "%.2f µm/′ (%.0f µm/°)", z.RetinaUmPerArcmin, z.RetinaUmPerArcmin*60)
 	{
 		g := fmt.Sprintf("%+.1f %% gegenüber emmetropem Standardauge", (z.RetinaUmPerArcmin/StdRetinaUmPerArcmin-1)*100)

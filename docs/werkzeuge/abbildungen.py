@@ -76,6 +76,9 @@ async def main(only=None):
             await rtab(2); await shot("kk_psf",RX,46,W-RX,520)
             await preset("Keratokonus mit formstabiler KL", "function(c){c.view.pupilMm=5;}"); await rtab(0); await shot("kk_rgp",RX,46,W-RX,890)
         @job
+        async def cairs():
+            await preset("Keratokonus nach CAIRS (Kmax 52 dpt)"); await rtab(5); await shot("schnitt_cairs",RX,46,W-RX,890); await rtab(0)
+        @job
         async def bifokal():
             await preset("Bifokale IOL bei großer Pupille (Halos)"); await ltab(4); await opensec("IOL im Kapselsack")
             await shot("parameter_linse",0,46,520,900)

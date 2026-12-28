@@ -138,6 +138,21 @@ Dezentrierung y (mm) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}dy} & 0 & 
 Stufe am Rand (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}step\allowbreak{}Um} & 15 & –\\
 Narbenbreite (mm) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}scar\allowbreak{}Mm} & 0,3 & –\\
 Narbentrübung OPD-RMS (\textmu{}m) & \cfg{keratoplasty.\allowbreak{}pk.\allowbreak{}scar\allowbreak{}Haze} & 0,3 & –\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{CAIRS (Ringsegment bei Keratokonus)}}\\
+aktiv & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}enable} & aus & ein / aus\\
+Segmentdicke (\textmu{}m) & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}thick\allowbreak{}Um} & 470 & 50 \dots{} 800\\
+Bogenlänge (°) & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}arc\allowbreak{}Deg} & 160 & 30 \dots{} 360\\
+Innendurchmesser (mm) & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}inner\allowbreak{}Mm} & 4 & 3 \dots{} 8\\
+Außendurchmesser (mm) & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}outer\allowbreak{}Mm} & 6 & 4 \dots{} 9\\
+Segment auf die Konusseite legen & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}auto\allowbreak{}Axis} & ein & ein / aus\\
+sonst Segmentmitte (°, 270 = unten) & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}axis\allowbreak{}Deg} & 270 & 0 \dots{} 360\\
+Wirkung im Einzelfall (\% des Mittels) & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}effect\allowbreak{}Pct} & 100 & 0 \dots{} 300\\
+\multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{Details: Lage im Stroma und Trübung}}\\
+Tunneltiefe (\textmu{}m) & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}depth\allowbreak{}Um} & 250 & 100 \dots{} 450\\
+Zunahme der zentralen Dicke (\textmu{}m) & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}central\allowbreak{}Um} & 13,5 & $-$50 \dots{} 100\\
+Anteil sichtbar an der Vorderfläche (\%) & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}front\allowbreak{}Pct} & 1 & 0 \dots{} 30\\
+Anteil Vorwölbung der Rückfläche (\%) & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}back\allowbreak{}Pct} & 10 & 0 \dots{} 60\\
+Trübung am Segment (Grad 0–4) & \cfg{cornea.\allowbreak{}cairs.\allowbreak{}haze\allowbreak{}Grade} & 0 & 0 \dots{} 4\\
 \multicolumn{4}{l}{\rule{0pt}{2.6ex}\textit{DSAEK}}\\
 aktiv & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}enable} & aus & ein / aus\\
 Lentikel-Durchmesser (mm) & \cfg{keratoplasty.\allowbreak{}dsaek.\allowbreak{}diam\allowbreak{}Mm} & 8,5 & 5 \dots{} 10\\

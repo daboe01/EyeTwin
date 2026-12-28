@@ -58,6 +58,7 @@ type CorneaCfg struct {
 	Sicca       SiccaCfg      `json:"sicca"`
 	EBMD        EBMDCfg       `json:"ebmd"`
 	Refractive  RefractiveCfg `json:"refractive"` // Zustand nach LASIK / PRK / SMILE
+	CAIRS       CAIRSCfg      `json:"cairs"`      // allogenes intrastromales Ringsegment bei Keratokonus
 	extraBumps  []bumpLayer   // aus Krankheitsbildern abgeleitete Punktbefunde (intern)
 	roughZones  []roughZone   // aus Krankheitsbildern abgeleitete raue Oberflächenbereiche (intern)
 	postEdema   postEdema     // Rückflächenform beim Fuchs-Ödem (intern)
@@ -404,6 +405,8 @@ func Default() Config {
 			EBMD:        EBMDCfg{Grade: 2, Central: true, Seed: 23},
 			Refractive: RefractiveCfg{Type: "lasik", SphD: -4, AutoAL: true, OZMm: 6.5, TZMm: 1.0, FlapUm: 110, EpiCompPct: 5,
 				Striae: "", InterfaceHaze: 0, HazeGrade: 0, Seed: 31},
+			CAIRS: CAIRSCfg{AutoAxis: true, AxisDeg: 270, ArcDeg: 160, InnerMm: 4, OuterMm: 6, ThickUm: 470, DepthUm: 250, EffectPct: 100,
+				FrontPct: 1, BackPct: 10, CentralUm: 13.5, Seed: 41},
 			Maps: MapsCfg{
 				Anterior:  MapCfg{Kind: "elevation_bfs", Units: "um", BFSR: 7.8, Step: 0.1},
 				Posterior: MapCfg{Kind: "elevation_bfs", Units: "um", BFSR: 6.4, Step: 0.1},

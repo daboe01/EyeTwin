@@ -52,6 +52,11 @@ Streuung und Absorption.
   Kontaktlinse; unter Kennzahlen steht die Vergrößerung durch die Korrektur.
 - **Keratoplastik kombinierbar:** PKP, DSAEK (Lentikel, Interface-Streuung und -Welligkeit) und DMEK lassen
   sich verbinden, z. B. DSAEK nach PKP.
+- **CAIRS bei Keratokonus:** allogenes Ringsegment mit Dicke, Bogenlänge, Durchmesser und Lage, auch auf importierten
+  Pentacam-Karten (der Konus wird darin gesucht). Unter Kennzahlen stehen K1, K2 und Kmax vorher und nachher. Gezeigt wird die
+  mittlere Wirkung nach 6 Monaten, eingestellt an 47 Augen von
+  [Veselý et al. 2026 (Preprint)](https://doi.org/10.21203/rs.3.rs-12095553/v1); Einzelfälle weichen stark ab, nicht zur
+  Planung von Eingriffen.
 - **Messdaten importieren:** Topographie-, Pachymetrie- und Epithelkarten (CSV) sowie **Hornhaut-OCT-Schnitte**
   (z. B. Tomey CASIA). Diese werden automatisch segmentiert und als Dickenkarte in den Hornhaut-Editor
   übernommen, etwa die Lentikelform nach DSAEK.
@@ -83,7 +88,7 @@ Streuung und Absorption.
   simulierten Hornhaut messen würde (Ring Ø 2,5 mm), also auch nach PKP, bei Keratokonus oder mit importierter Karte.
 - **Rechenraster passt sich an:** Bei weiter Pupille oder starker Unschärfe wird die Abtastung verfeinert bzw. das
   Raster vergrößert; reicht das nicht, erscheint eine Warnung.
-- **37 Beispielfälle**, darunter Vergleichspaare (Fuchs vor/nach DMEK, LASIK ohne/mit Makrostriae, Keratokonus mit
+- **39 Beispielfälle**, darunter Vergleichspaare (Fuchs vor/nach DMEK, Keratokonus vor/nach CAIRS, LASIK ohne/mit Makrostriae, Keratokonus mit
   Brille, formstabiler und weicher Linse, torische IOL ausgerichtet/verdreht).
 - **Handbuch** mit Bildschirmfotos und vollständiger Parameterreferenz, die aus der laufenden Anwendung erzeugt wird.
 - **IOLMaster 700 und 500:** Beide Ausdrucke werden erkannt, auch mit Radien statt Dioptrien und getrennten Seiten je Auge.
@@ -144,6 +149,7 @@ Standard-AppKit-Klassen.
 | Erkrankungen | Fuchs (Stadium ↔ Guttae, Ödem, Rückflächen-Vorwölbung), Keratokonus (Stadium ↔ Kmax, Ausdünnung), Sicca (Oxford, Tränenfilmaufriss), Map-Dot-Fingerprint, Descemetfalten, Stromatrübung |
 | Hornhautform | Bikonik (torisch, Q-Wert), synthetischer Keratokonus, **Import von Höhen-/Pachymetrie-/Epithelkarten** (CSV, z. B. Pentacam-Export) |
 | Keratoplastik | kombinierbar: **PKP** (Transplantatform, Dezentrierung, Stufe, Narbe), **DSAEK** (Lentikel zentral/Rand → negative Meniskuswirkung, Interface-Streuung/-Welligkeit, Wirtstrübung), **DMEK** (Guttae im Transplantat entfernt, Transplantatfalten, Ödemrückbildung nach Zander et al. 2021) |
+| CAIRS | Ringsegment bei Keratokonus: Abflachung und Teilrückbildung des Konus, empirisch an klinischen Mittelwerten eingestellt, keine Biomechanik |
 | Vorderkammer | n 1,3374 |
 | Iris | physische Aperturblende; Pupille wird als Eintrittspupille (klinisch gemessen) vorgegeben |
 | Linse | **Navarro** (akkommodationsabhängig), **GRIN** nach Liou-Brennan (RK4-Strahlintegration), **Katarakt** (Kern + Brunescence, Rinde, PSC) |
@@ -191,6 +197,7 @@ chromatische Aberration des Standardauges zwischen 450 und 650 nm beträgt 1,3 d
 - Zander-Modell reproduziert beide Rechenbeispiele der Arbeit (44 µm und 122 µm Ödemrückbildung)
 - Map-Dot-Fingerprint: Visus fällt mit der Pupille; formstabile Linse verbessert MDF und Sicca deutlich
 - Keratokonus (5 mm): HOA 1,5 µm, vertikale Koma −1,3 µm; mit formstabiler KL 0,4 µm; mit weicher KL unverändert
+- CAIRS am Durchschnittsauge der Kohorte: K1 −3,2, K2 −2,9, Kmax −4,6 dpt (Kohorte: −3,1, −3,3, −4,9; daran kalibriert)
 - Defokuskurven: monofokal (1 Gipfel), bifokal (0 und −2,5 dpt), trifokal (0 / −1,25 / −2,5 dpt), EDOF verbreitert
 
 ## Hornhaut-Editor (Reiter „Hornhaut-Editor“)
